@@ -145,7 +145,7 @@ def date_forms(value):
     }
 
 
-def _plain(html):
+def _lowered_text(html):
     return " ".join(re.sub(r"<[^>]+>", " ", html or "").split()).lower()
 
 
@@ -174,7 +174,7 @@ def unquotable_windows(conn):
 
     flagged, inert = [], 0
     for case_id, description, start_date, open_t, close_t, first_date in rows:
-        text = _plain(description)
+        text = _lowered_text(description)
         missing = [
             f"{label} {value}"
             for label, value in (("open", open_t), ("close", close_t))

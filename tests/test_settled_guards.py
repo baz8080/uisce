@@ -232,7 +232,7 @@ CATEGORIES = sorted({rule.slug for rule in pipeline.CATEGORY_RULES}) + [None]
 
 
 def test_the_site_never_reads_the_water_outage_flag():
-    assert "water_outage" not in inspect.getsource(site.load_cases)
+    assert "water_outage" not in inspect.getsource(site.select_cases)
 
 
 @pytest.mark.parametrize("work_type", ["Planned", "Unplanned", None])

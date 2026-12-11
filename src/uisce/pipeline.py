@@ -87,7 +87,7 @@ CASE_COLUMNS = {
 
 # Derived or stamped by this pipeline rather than fed by the ArcGIS response, so
 # they carry no value in a mapped case and are never part of the INSERT's value
-# tuple. load_cases sets first_seen / last_seen / closed_at / first_start_date
+# tuple. store_cases sets first_seen / last_seen / closed_at / first_start_date
 # explicitly; backfill_work_category fills work_category.
 STAMPED_CASE_COLUMNS = frozenset(
     {"work_category", "first_seen", "last_seen", "closed_at", "first_start_date", "vanished_at"}
@@ -202,7 +202,7 @@ def _cases_table(db_path):
 
 
 def unvanished_cases(db_path=DB_PATH):
-    """Rows load_cases would stamp vanished if the download held none of them."""
+    """Rows store_cases would stamp vanished if the download held none of them."""
     with _cases_table(db_path) as (conn, columns):
         if conn is None:
             return 0
@@ -297,7 +297,7 @@ def map_cases(cases_to_map):
 
         # attrs.get: a feature missing a field entirely maps to None rather
         # than producing a case dict with missing keys (which would KeyError
-        # later in load_cases). The feed uses '' and null interchangeably;
+        # later in store_cases). The feed uses '' and null interchangeably;
         # normalise to None so DB queries only need one representation.
         mapped_case = {
             mapped: (None if attrs.get(source) == "" else attrs.get(source))
@@ -511,7 +511,7 @@ def create_db(cases, db_path=DB_PATH):
         """)
 
         check_schema_version(conn, db_path)
-        vanished = load_cases(conn, cases)
+        vanished = store_cases(conn, cases)
         if vanished:
             # a purge is invisible otherwise: the 2026-08-10 one dropped 9,052
             # cases and was found a month later
@@ -555,7 +555,7 @@ def check_schema_version(conn, db_path=DB_PATH):
     conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
 
-def load_cases(conn, cases, now=None):
+def store_cases(conn, cases, now=None):
     cur = conn.cursor()
     now = now or datetime.now(timezone.utc).isoformat(timespec="seconds")
 

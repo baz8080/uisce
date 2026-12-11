@@ -236,14 +236,14 @@ class TestDownloadCases:
 
     def _vanished_live(self, feed):
         conn = make_cases_table(sqlite3.connect(":memory:"))
-        pipeline.load_cases(
+        pipeline.store_cases(
             conn,
             [case_record(id=i, status="Open") for i in feed.ids],
             now="2026-09-01T00:00:00+00:00",
         )
         features = download_cases(feed)
         pipeline.check_download_complete(features, len(feed.ids))
-        pipeline.load_cases(
+        pipeline.store_cases(
             conn,
             [case_record(id=i, status="Open") for i in self._ids(features)],
             now="2026-09-02T00:00:00+00:00",
@@ -286,10 +286,10 @@ class TestDownloadCases:
         assert pipeline.unvanished_cases(db_path) == 0
         assert not db_path.exists()
         conn = make_cases_table(sqlite3.connect(db_path))
-        pipeline.load_cases(
+        pipeline.store_cases(
             conn, [case_record(id=1, status="Open"), case_record(id=2, status="Closed")]
         )
-        pipeline.load_cases(
+        pipeline.store_cases(
             conn, [case_record(id=2, status="Closed"), case_record(id=3, status="Open")]
         )
         conn.commit()
@@ -969,23 +969,23 @@ class TestLoadCasesSeenStamps:
 
     def test_fresh_insert_stamps_first_and_last_seen(self):
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
         row = conn.execute("SELECT first_seen, last_seen FROM cases").fetchone()
         assert row == ("2026-07-01T00:00:00+00:00", "2026-07-01T00:00:00+00:00")
 
     def test_reload_advances_last_seen_but_preserves_first_seen(self):
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
-        pipeline.load_cases(conn, [self._record(status="Closed")], now="2026-07-08T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record(status="Closed")], now="2026-07-08T00:00:00+00:00")
         row = conn.execute("SELECT first_seen, last_seen, status FROM cases").fetchone()
         assert row == ("2026-07-01T00:00:00+00:00", "2026-07-08T00:00:00+00:00", "Closed")
 
     def test_case_absent_from_download_keeps_stale_last_seen(self):
         conn = self._conn()
-        pipeline.load_cases(
+        pipeline.store_cases(
             conn, [self._record(), self._record(id=2)], now="2026-07-01T00:00:00+00:00"
         )
-        pipeline.load_cases(conn, [self._record()], now="2026-07-08T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-08T00:00:00+00:00")
         stale = conn.execute("SELECT last_seen FROM cases WHERE id = 2").fetchone()
         assert stale == ("2026-07-01T00:00:00+00:00",)
 
@@ -1011,42 +1011,42 @@ class TestLoadCasesClosedAt:
 
     def test_open_to_closed_stamps_the_observing_build(self):
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
         assert self._closed_at(conn) is None
-        pipeline.load_cases(conn, [self._record(status="Closed")], now="2026-07-08T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record(status="Closed")], now="2026-07-08T00:00:00+00:00")
         assert self._closed_at(conn) == "2026-07-08T00:00:00+00:00"
 
     def test_stamp_does_not_advance_on_later_builds(self):
         # Once observed, the close time is fixed; re-seeing the closed case must
         # not drag it forward into whatever month the build runs in.
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
-        pipeline.load_cases(conn, [self._record(status="Closed")], now="2026-07-08T00:00:00+00:00")
-        pipeline.load_cases(conn, [self._record(status="Closed")], now="2026-09-20T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record(status="Closed")], now="2026-07-08T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record(status="Closed")], now="2026-09-20T00:00:00+00:00")
         assert self._closed_at(conn) == "2026-07-08T00:00:00+00:00"
 
     def test_case_first_seen_already_closed_gets_no_stamp(self):
         # We never saw it open, so we cannot claim to know when it closed. This
         # is why NULL is ambiguous and must be read alongside status.
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record(status="Closed")], now="2026-07-01T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record(status="Closed")], now="2026-07-01T00:00:00+00:00")
         assert self._closed_at(conn) is None
 
     def test_null_status_counts_as_closed(self):
         # A handful of live rows carry a NULL status; `!= 'Open'` would evaluate
         # to NULL for those and silently skip the stamp, so the SQL uses IS NOT.
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
-        pipeline.load_cases(conn, [self._record(status=None)], now="2026-07-08T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record(status=None)], now="2026-07-08T00:00:00+00:00")
         assert self._closed_at(conn) == "2026-07-08T00:00:00+00:00"
 
     def test_reopened_case_clears_the_stamp(self):
         # Otherwise a stale closed_at would hide a currently-open case from any
         # "open at end of month" query run over later months.
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
-        pipeline.load_cases(conn, [self._record(status="Closed")], now="2026-07-08T00:00:00+00:00")
-        pipeline.load_cases(conn, [self._record(status="Open")], now="2026-07-15T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record(status="Closed")], now="2026-07-08T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record(status="Open")], now="2026-07-15T00:00:00+00:00")
         assert self._closed_at(conn) is None
 
     def test_first_start_date_survives_a_re_stamped_start(self):
@@ -1055,12 +1055,12 @@ class TestLoadCasesClosedAt:
         upsert overwrites start_date on every download, so the publication time
         we first saw is only recoverable if it is kept here."""
         conn = self._conn()
-        pipeline.load_cases(
+        pipeline.store_cases(
             conn,
             [self._record(start_date="2026-05-01T09:00:00+00:00")],
             now="2026-07-01T00:00:00+00:00",
         )
-        pipeline.load_cases(
+        pipeline.store_cases(
             conn,
             [self._record(start_date="2026-06-01T09:00:00+00:00")],
             now="2026-07-08T00:00:00+00:00",
@@ -1074,12 +1074,12 @@ class TestLoadCasesClosedAt:
         install a bogus early start and inflate the duration. That rule was
         measured and rejected — notes/data-quality.md, 2026-07-20."""
         conn = self._conn()
-        pipeline.load_cases(
+        pipeline.store_cases(
             conn,
             [self._record(start_date="2026-06-01T09:00:00+00:00")],
             now="2026-07-01T00:00:00+00:00",
         )
-        pipeline.load_cases(
+        pipeline.store_cases(
             conn,
             [self._record(start_date="2026-05-01T09:00:00+00:00")],
             now="2026-07-08T00:00:00+00:00",
@@ -1088,8 +1088,8 @@ class TestLoadCasesClosedAt:
 
     def test_stays_open_leaves_no_stamp(self):
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
-        pipeline.load_cases(conn, [self._record()], now="2026-07-08T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-08T00:00:00+00:00")
         assert self._closed_at(conn) is None
 
 
@@ -1105,33 +1105,33 @@ class TestLoadCasesVanishedAt:
 
     def test_absence_from_a_download_is_stamped_once(self):
         conn = self._conn()
-        pipeline.load_cases(
+        pipeline.store_cases(
             conn, [self._record(), self._record(id=2)], now="2026-07-01T00:00:00+00:00"
         )
-        assert pipeline.load_cases(conn, [self._record()], now="2026-07-08T00:00:00+00:00") == 1
-        assert pipeline.load_cases(conn, [self._record()], now="2026-07-09T00:00:00+00:00") == 0
+        assert pipeline.store_cases(conn, [self._record()], now="2026-07-08T00:00:00+00:00") == 1
+        assert pipeline.store_cases(conn, [self._record()], now="2026-07-09T00:00:00+00:00") == 0
         assert self._vanished(conn, 1) is None
         assert self._vanished(conn, 2) == "2026-07-08T00:00:00+00:00"
 
     def test_a_vanished_case_never_gets_closed_at(self):
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
-        pipeline.load_cases(conn, [], now="2026-07-08T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
+        pipeline.store_cases(conn, [], now="2026-07-08T00:00:00+00:00")
         assert conn.execute("SELECT closed_at FROM cases").fetchone() == (None,)
 
     def test_a_case_that_comes_back_is_no_longer_vanished(self):
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
-        pipeline.load_cases(conn, [], now="2026-07-08T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
+        pipeline.store_cases(conn, [], now="2026-07-08T00:00:00+00:00")
         assert self._vanished(conn, 1) == "2026-07-08T00:00:00+00:00"
-        pipeline.load_cases(conn, [self._record()], now="2026-07-09T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-09T00:00:00+00:00")
         assert self._vanished(conn, 1) is None
 
     def test_a_closed_case_is_stamped_too(self):
         # the stamp says the feed dropped it, whatever its status was
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record(status="Closed")], now="2026-07-01T00:00:00+00:00")
-        pipeline.load_cases(conn, [], now="2026-07-08T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record(status="Closed")], now="2026-07-01T00:00:00+00:00")
+        pipeline.store_cases(conn, [], now="2026-07-08T00:00:00+00:00")
         assert self._vanished(conn, 1) == "2026-07-08T00:00:00+00:00"
 
 

@@ -144,7 +144,7 @@ def test_replayed_and_live_stamps_share_one_column(tmp_path):
 
     record = case_record()
     with sqlite3.connect(db) as conn:
-        pipeline.load_cases(
+        pipeline.store_cases(
             conn,
             [record | {"id": 1, "status": "Open"}, record | {"id": 2, "status": "Closed"}],
             now="2026-07-21T00:00:00+00:00",
@@ -154,7 +154,7 @@ def test_replayed_and_live_stamps_share_one_column(tmp_path):
     apply_stamps({2: "2026-07-06"}, db, write=True)
     # case 1 closes later, on the live path
     with sqlite3.connect(db) as conn:
-        pipeline.load_cases(
+        pipeline.store_cases(
             conn, [record | {"id": 1, "status": "Closed"}], now="2026-07-22T00:00:00+00:00"
         )
         stamps = dict(conn.execute("SELECT id, closed_at FROM cases ORDER BY id"))

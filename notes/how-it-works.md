@@ -27,7 +27,7 @@ Two committed lookups sit outside the loop: `data/sa_towns.csv`, the Census geog
 1. `download_cases` pulls every notice from the ArcGIS feature server, paged by `OBJECTID`. `run` first reads the feed's own count and refuses a short download, so it never reaches the DB; the guard is in `run`, not in `download_cases`.
 2. `map_cases` flattens attributes, converts epoch-ms timestamps, and derives the computed columns: `classify_category` turns a title into a `work_category` slug via the `CategoryRule` table, which also overrides `work_type` where the title is unambiguous (a burst main is never planned).
 3. `geocode_all` reverse-geocodes each *rounded* coordinate through LocationIQ, caching in `geocode_cache`. Rounding is what keeps this affordable; `--skip-geocode` writes placeholder rows for a network-free refresh.
-4. `load_cases` upserts into `cases`, stamps `closed_at` the first time a build observes a case stop being `Open`, and stamps `vanished_at` on a case the feed has dropped.
+4. `store_cases` upserts into `cases`, stamps `closed_at` the first time a build observes a case stop being `Open`, and stamps `vanished_at` on a case the feed has dropped.
 
 `create_db` declares the schema once (`CASE_COLUMNS`) and stamps `SCHEMA_VERSION` into `PRAGMA user_version`; `check_schema_version` runs every build and carries older DBs forward through `MIGRATIONS`. Migration is deliberately narrow, additive nullable columns only, and a DB missing a v1 column is refused rather than repaired.
 

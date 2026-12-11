@@ -39,7 +39,6 @@ from uisce.site import (
     event_area,
     event_windows,
     is_open,
-    load_cases,
     merge,
     month_bounds,
     month_list,
@@ -51,6 +50,7 @@ from uisce.site import (
     recurrence_report,
     recurring_events,
     resolve_case,
+    select_cases,
     supply_figures,
     write_site,
 )
@@ -3914,7 +3914,7 @@ class TestReleaseDb:
         self._v3_db(path)
         with sqlite3.connect(path) as conn:
             with pytest.raises(sqlite3.OperationalError, match="vanished_at"):
-                load_cases(conn)
+                select_cases(conn)
         rows, horizon = read_cases(path)
         assert [r["reference_num"] for r in rows] == ["CAR00000001"]
         assert rows[0]["vanished_at"] is None

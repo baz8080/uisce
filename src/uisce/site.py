@@ -2849,10 +2849,10 @@ def read_cases(db_path=DB_PATH):
     release predates every column added since the last data build."""
     with sqlite3.connect(db_path) as conn:
         check_schema_version(conn, db_path)
-        return load_cases(conn), data_horizon(conn)
+        return select_cases(conn), data_horizon(conn)
 
 
-def load_cases(conn):
+def select_cases(conn):
     conn.row_factory = sqlite3.Row
     return conn.execute(
         """

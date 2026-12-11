@@ -31,10 +31,10 @@ from uisce.site import (
     collect_lifts,
     describes_recurrence,
     event_windows,
-    load_cases,
     merge,
     recurring_events,
     resolve_case,
+    select_cases,
 )
 
 REVIEW_DIR = Path("data/eval")
@@ -66,7 +66,7 @@ def consequential(db_path=DB_PATH, now=None):
     """Every event whose recurrence call changes a published figure, worst first."""
     now = now or datetime.now(timezone.utc)
     with sqlite3.connect(db_path) as conn:
-        rows = load_cases(conn)
+        rows = select_cases(conn)
         descriptions = dict(conn.execute("SELECT id, description FROM cases"))
 
     lifts = collect_lifts(rows)

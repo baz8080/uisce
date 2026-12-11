@@ -138,7 +138,7 @@ SENTENCE_END = re.compile(r"(?<!\bCo)(?<!\bSt)[.!?](?=\s)")
 _TAGS = re.compile(r"<[^>]+>")
 
 
-def _plain(html):
+def _plain_text(html):
     return " ".join(_TAGS.sub(" ", html or "").split())
 
 
@@ -283,7 +283,7 @@ def extract(start_date, description):
     """
     if not description:
         return None
-    text = _plain(description)
+    text = _plain_text(description)
     segments = _segments(text)
 
     # Completion beats schedule, always (the prompt's step 1). The date and
