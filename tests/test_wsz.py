@@ -68,10 +68,14 @@ def test_committed_counties_sum_to_the_national_figure():
 
 
 def zone(code, authority="Cork", metres=1000.0):
-    return {"attributes": {
-        "SCHEME_COD": code, "SCHEME_NAM": code, "LOCALAUTHORITY": authority,
-        "DISMAINSLENGTH": metres,
-    }}
+    return {
+        "attributes": {
+            "SCHEME_COD": code,
+            "SCHEME_NAM": code,
+            "LOCALAUTHORITY": authority,
+            "DISMAINSLENGTH": metres,
+        }
+    }
 
 
 class FakeResponse:
@@ -91,8 +95,11 @@ def square(x0, y0, x1, y1):
 
 def layer_shape(code, geometry=True):
     polygon = {"type": "Polygon", "coordinates": [square(0, 0, 1, 1)]}
-    return {"type": "Feature", "properties": {"SCHEME_COD": code},
-            "geometry": polygon if geometry else None}
+    return {
+        "type": "Feature",
+        "properties": {"SCHEME_COD": code},
+        "geometry": polygon if geometry else None,
+    }
 
 
 class FakeSession:
@@ -100,9 +107,11 @@ class FakeSession:
 
     def __init__(self, count, features=(), error=None, shapes=None):
         self.count, self.features, self.error = count, list(features), error
-        self.shapes = shapes if shapes is not None else [
-            layer_shape(f["attributes"]["SCHEME_COD"]) for f in self.features
-        ]
+        self.shapes = (
+            shapes
+            if shapes is not None
+            else [layer_shape(f["attributes"]["SCHEME_COD"]) for f in self.features]
+        )
 
     def get(self, url, params, timeout):
         if self.error:
@@ -171,8 +180,11 @@ def test_known_pin_lands_in_its_zone(zones, lat, lon, code):
 
 
 def shape(code, geometry_type, coordinates):
-    return {"type": "Feature", "properties": {"code": code},
-            "geometry": {"type": geometry_type, "coordinates": coordinates}}
+    return {
+        "type": "Feature",
+        "properties": {"code": code},
+        "geometry": {"type": geometry_type, "coordinates": coordinates},
+    }
 
 
 def hole(x0, y0, x1, y1):
@@ -180,10 +192,18 @@ def hole(x0, y0, x1, y1):
 
 
 def test_a_hole_is_outside_and_a_second_part_inside():
-    lookup = ZoneLookup([shape("Z", "MultiPolygon", [
-        [square(0, 0, 10, 10), hole(4, 4, 6, 6)],
-        [square(20, 0, 22, 2)],
-    ])])
+    lookup = ZoneLookup(
+        [
+            shape(
+                "Z",
+                "MultiPolygon",
+                [
+                    [square(0, 0, 10, 10), hole(4, 4, 6, 6)],
+                    [square(20, 0, 22, 2)],
+                ],
+            )
+        ]
+    )
     assert lookup.zone(1, 1) == "Z"
     assert lookup.zone(5, 5) is None
     assert lookup.zone(1, 21) == "Z"
@@ -203,18 +223,22 @@ def test_overlapping_parts_of_one_zone_are_not_a_hole():
 
 
 def test_a_zone_with_holes_is_the_smaller_in_a_tie():
-    lookup = ZoneLookup([
-        shape("HOLED", "MultiPolygon", [[square(0, 0, 10, 10)], [hole(1, 1, 9, 9)]]),
-        shape("PLAIN", "Polygon", [square(0, 0, 7, 7)]),
-    ])
+    lookup = ZoneLookup(
+        [
+            shape("HOLED", "MultiPolygon", [[square(0, 0, 10, 10)], [hole(1, 1, 9, 9)]]),
+            shape("PLAIN", "Polygon", [square(0, 0, 7, 7)]),
+        ]
+    )
     assert lookup.zone(0.5, 0.5) == "HOLED"
 
 
 def test_a_pin_in_two_zones_goes_to_the_smaller():
-    lookup = ZoneLookup([
-        shape("RURAL", "Polygon", [square(0, 0, 10, 10)]),
-        shape("TOWN", "Polygon", [square(4, 4, 6, 6)]),
-    ])
+    lookup = ZoneLookup(
+        [
+            shape("RURAL", "Polygon", [square(0, 0, 10, 10)]),
+            shape("TOWN", "Polygon", [square(4, 4, 6, 6)]),
+        ]
+    )
     assert lookup.zone(5, 5) == "TOWN"
     assert lookup.zone(1, 1) == "RURAL"
 
@@ -229,10 +253,12 @@ def _first_in_cell(cells, deg, lat, lon):
 
 
 def test_a_zone_is_in_every_cell_its_bbox_touches_smallest_first():
-    lookup = ZoneLookup([
-        shape("RURAL", "Polygon", [square(0, 0, 10, 10)]),
-        shape("TOWN", "Polygon", [square(4, 4, 6, 6)]),
-    ])
+    lookup = ZoneLookup(
+        [
+            shape("RURAL", "Polygon", [square(0, 0, 10, 10)]),
+            shape("TOWN", "Polygon", [square(4, 4, 6, 6)]),
+        ]
+    )
     cells = lookup.cells(5)
     assert len(cells) == 9
     assert [code for code, _ in cells[1, 1]] == ["TOWN", "RURAL"]
@@ -300,8 +326,10 @@ class PagedSession:
 
 
 def test_geojson_pages_on_while_the_layer_says_there_is_more():
-    session = PagedSession({
-        0: {"features": [layer_shape("Z1")], "properties": {"exceededTransferLimit": True}},
-        1: {"features": [layer_shape("Z2")]},
-    })
+    session = PagedSession(
+        {
+            0: {"features": [layer_shape("Z1")], "properties": {"exceededTransferLimit": True}},
+            1: {"features": [layer_shape("Z2")]},
+        }
+    )
     assert [f["properties"]["SCHEME_COD"] for f in fetch_shapes(session)] == ["Z1", "Z2"]

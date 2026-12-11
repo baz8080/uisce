@@ -18,12 +18,12 @@ def make_cases_table(conn):
 
 
 def case_record(**overrides):
-    """A mapped case as load_cases expects one: every fed column, all None."""
+    """A mapped case as store_cases expects one: every fed column, all None."""
     return dict.fromkeys(pipeline.DB_CASE_COLUMNS) | overrides
 
 
 def site_case(**overrides):
-    """A row as `load_cases` hands one to `site.py`, with a plain closed burst
+    """A row as `select_cases` hands one to `site.py`, with a plain closed burst
     main as the default.
 
     Lives here rather than in a test module because test_site.py and

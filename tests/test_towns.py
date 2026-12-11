@@ -12,12 +12,12 @@ from uisce.towns import (
 )
 
 
-def _sa(guid, urban=None, lea="SOMEWHERE", ed="SOMEPARISH", county="CORK"):
+def _small_area(guid, urban=None, lea="SOMEWHERE", electoral_division="SOMEPARISH", county="CORK"):
     return {
         "SA_GUID_2022": guid,
         "SA_URBAN_AREA_NAME": urban,
         "CSO_LEA": lea,
-        "ED_ENGLISH": ed,
+        "ED_ENGLISH": electoral_division,
         "COUNTY_ENGLISH": county,
     }
 
@@ -39,12 +39,40 @@ class TestCountyName:
         from uisce.site import COUNTY_POP
 
         authorities = [
-            "CARLOW", "CAVAN", "CLARE", "CORK", "CORK CITY", "DONEGAL", "DUBLIN CITY",
-            "DUN LAOGHAIRE/RATHDOWN", "FINGAL", "GALWAY", "GALWAY CITY", "KERRY", "KILDARE",
-            "KILKENNY", "LAOIS", "LEITRIM", "LIMERICK", "LIMERICK CITY", "LONGFORD", "LOUTH",
-            "MAYO", "MEATH", "MONAGHAN", "NORTH TIPPERARY", "OFFALY", "ROSCOMMON", "SLIGO",
-            "SOUTH DUBLIN", "SOUTH TIPPERARY", "WATERFORD", "WATERFORD CITY", "WESTMEATH",
-            "WEXFORD", "WICKLOW",
+            "CARLOW",
+            "CAVAN",
+            "CLARE",
+            "CORK",
+            "CORK CITY",
+            "DONEGAL",
+            "DUBLIN CITY",
+            "DUN LAOGHAIRE/RATHDOWN",
+            "FINGAL",
+            "GALWAY",
+            "GALWAY CITY",
+            "KERRY",
+            "KILDARE",
+            "KILKENNY",
+            "LAOIS",
+            "LEITRIM",
+            "LIMERICK",
+            "LIMERICK CITY",
+            "LONGFORD",
+            "LOUTH",
+            "MAYO",
+            "MEATH",
+            "MONAGHAN",
+            "NORTH TIPPERARY",
+            "OFFALY",
+            "ROSCOMMON",
+            "SLIGO",
+            "SOUTH DUBLIN",
+            "SOUTH TIPPERARY",
+            "WATERFORD",
+            "WATERFORD CITY",
+            "WESTMEATH",
+            "WEXFORD",
+            "WICKLOW",
         ]
         assert {county_name(a) for a in authorities} == set(COUNTY_POP)
 
@@ -60,8 +88,8 @@ class TestResolveSettlements:
     def test_same_name_in_two_counties_stays_two_settlements(self):
         resolved = resolve_settlements(
             [
-                _sa("a", urban="Milltown", county="KERRY"),
-                _sa("b", urban="Milltown", county="KILDARE"),
+                _small_area("a", urban="Milltown", county="KERRY"),
+                _small_area("b", urban="Milltown", county="KILDARE"),
             ],
             self.SETTLEMENTS,
         )
@@ -72,15 +100,15 @@ class TestResolveSettlements:
         no (name, county) pair and must fall through to the name rather than
         splitting off a phantom settlement."""
         resolved = resolve_settlements(
-            [_sa("a", urban="Limerick city and suburbs", county="CLARE")], self.SETTLEMENTS
+            [_small_area("a", urban="Limerick city and suburbs", county="CLARE")], self.SETTLEMENTS
         )
         assert resolved == {"a": "20497"}
 
     def test_a_small_area_in_no_settlement_is_left_out(self):
-        assert resolve_settlements([_sa("a")], self.SETTLEMENTS) == {}
+        assert resolve_settlements([_small_area("a")], self.SETTLEMENTS) == {}
 
     def test_an_unknown_settlement_name_is_left_out(self):
-        assert resolve_settlements([_sa("a", urban="Nowhere")], self.SETTLEMENTS) == {}
+        assert resolve_settlements([_small_area("a", urban="Nowhere")], self.SETTLEMENTS) == {}
 
 
 class TestSplitLargeSettlements:
@@ -97,10 +125,10 @@ class TestSplitLargeSettlements:
         """
         return (
             [
-                _sa("core", urban="Bigton city and suburbs", lea="INNER BIGTON"),
-                _sa("clip", urban="Bigton city and suburbs", lea="FARAWAY"),
-                _sa("town", urban="Smallville", lea="SMALLVILLE"),
-                _sa("rural", lea="FARAWAY"),
+                _small_area("core", urban="Bigton city and suburbs", lea="INNER BIGTON"),
+                _small_area("clip", urban="Bigton city and suburbs", lea="FARAWAY"),
+                _small_area("town", urban="Smallville", lea="SMALLVILLE"),
+                _small_area("rural", lea="FARAWAY"),
             ],
             {"core": 60_000, "clip": clip_pop, "town": 900, "rural": outside_pop},
         )
@@ -146,7 +174,7 @@ class TestSplitLargeSettlements:
 class TestAreaRows:
     def test_a_settled_small_area_takes_the_settlements_name_and_county(self):
         rows = area_rows(
-            [_sa("a", urban="Naas", county="KILDARE")],
+            [_small_area("a", urban="Naas", county="KILDARE")],
             {"a": "06442"},
             {"06442": "Naas"},
             {"06442": "Kildare"},
@@ -156,14 +184,16 @@ class TestAreaRows:
     def test_an_unsettled_small_area_is_grouped_around_its_electoral_division(self):
         """Not bare "Celbridge": that Electoral Division is the parish around the
         town, and the town has its own row on the same page."""
-        rows = area_rows([_sa("a", ed="CELBRIDGE", county="KILDARE")], {}, {}, {})
+        rows = area_rows(
+            [_small_area("a", electoral_division="CELBRIDGE", county="KILDARE")], {}, {}, {}
+        )
         assert rows == [("a", "ed:Kildare:Celbridge", "Around Celbridge", "Kildare")]
 
     def test_a_straddling_settlement_keeps_one_county_across_both_sides(self):
         rows = area_rows(
             [
-                _sa("a", urban="Limerick city and suburbs", county="LIMERICK"),
-                _sa("b", urban="Limerick city and suburbs", county="CLARE"),
+                _small_area("a", urban="Limerick city and suburbs", county="LIMERICK"),
+                _small_area("b", urban="Limerick city and suburbs", county="CLARE"),
             ],
             {"a": "20497", "b": "20497"},
             {"20497": "Limerick city and suburbs"},
@@ -205,28 +235,34 @@ class TestLabels:
 
 class TestGeographyRows:
     def test_each_row_carries_its_centroid_and_population(self):
-        small_areas = [_sa("a") | {"centroid": (-6.9, 52.8)}]
+        small_areas = [_small_area("a") | {"centroid": (-6.9, 52.8)}]
         rows = geography_rows([("a", "T1", "Town", "Cork")], small_areas, {"a": 120})
         assert rows == [("a", "T1", "Town", "Cork", -6.9, 52.8, 120)]
 
     def test_a_small_area_with_no_centroid_or_population_is_left_out(self):
-        small_areas = [_sa("a") | {"centroid": None}, _sa("b") | {"centroid": (-6.9, 52.8)}]
+        small_areas = [
+            _small_area("a") | {"centroid": None},
+            _small_area("b") | {"centroid": (-6.9, 52.8)},
+        ]
         rows = [("a", "T1", "Town", "Cork"), ("b", "T1", "Town", "Cork")]
         assert geography_rows(rows, small_areas, {"a": 120}) == []
 
 
 class TestFetchSmallAreas:
     def test_the_centroid_rides_on_the_attributes(self, monkeypatch):
-        page = {"features": [
-            {"attributes": _sa("a"), "centroid": {"x": -6.1234567, "y": 53.7654321}},
-            {"attributes": _sa("b")},
-        ]}
+        page = {
+            "features": [
+                {"attributes": _small_area("a"), "centroid": {"x": -6.1234567, "y": 53.7654321}},
+                {"attributes": _small_area("b")},
+            ]
+        }
 
         class Session:
             def get(self, url, params, timeout):
                 assert params["returnCentroid"] == "true" and params["outSR"] == "4326"
-                return type("R", (), {"raise_for_status": lambda self: None,
-                                      "json": lambda self: page})()
+                return type(
+                    "R", (), {"raise_for_status": lambda self: None, "json": lambda self: page}
+                )()
 
         monkeypatch.setattr(towns, "PAGE_SIZE", 10)
         got = list(fetch_small_areas(Session()))

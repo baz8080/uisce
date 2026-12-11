@@ -19,12 +19,14 @@ class TestTruthFor:
         assert truth_for(row()) == ("completion_update", "2026-05-18", "20:00")
 
     def test_incorrect_row_uses_the_human_correction(self):
-        got = truth_for(row(
-            human_verdict="incorrect",
-            human_end_source="scheduled_end_with_time",
-            human_local_date="2026-08-17",
-            human_local_time="08:00",
-        ))
+        got = truth_for(
+            row(
+                human_verdict="incorrect",
+                human_end_source="scheduled_end_with_time",
+                human_local_date="2026-08-17",
+                human_local_time="08:00",
+            )
+        )
         assert got == ("scheduled_end_with_time", "2026-08-17", "08:00")
 
     def test_incorrect_row_keeps_model_fields_the_human_left_blank(self):

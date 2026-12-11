@@ -29,8 +29,15 @@ from uisce.rules import extract as rules_extract
 LAYOUTS = ("user", "split")
 OUT_DIR = Path("out")
 FIELDNAMES = [
-    "round", "layout", "case_id", "seconds", "prompt_tokens", "completion_tokens",
-    "verdict", "answer", "error",
+    "round",
+    "layout",
+    "case_id",
+    "seconds",
+    "prompt_tokens",
+    "completion_tokens",
+    "verdict",
+    "answer",
+    "error",
 ]
 
 
@@ -40,10 +47,12 @@ def split_payload(payload):
     body = message["content"]
     if not body.startswith(PROMPT):
         raise ValueError("payload does not start with PROMPT, so it cannot be split")
-    return payload | {"messages": [
-        {"role": "system", "content": PROMPT},
-        {"role": "user", "content": body[len(PROMPT):].lstrip("\n")},
-    ]}
+    return payload | {
+        "messages": [
+            {"role": "system", "content": PROMPT},
+            {"role": "user", "content": body[len(PROMPT) :].lstrip("\n")},
+        ]
+    }
 
 
 def payload_for(layout, start_date, description):
@@ -55,8 +64,8 @@ def residue_rows():
     """Labelled rows the rules abstain on, one per distinct description."""
     seen, rows = set(), []
     for path in round_files():
-        with open(path, newline="") as f:
-            reader = csv.DictReader(f)
+        with open(path, newline="") as csv_file:
+            reader = csv.DictReader(csv_file)
             if "human_verdict" not in (reader.fieldnames or ()):
                 continue
             for row in reader:
@@ -99,9 +108,14 @@ def run_block(session, layout, rows, rnd, writer):
         except Exception as exc:  # a failed call is a miss, not a crash
             error = str(exc)
         record = {
-            "round": rnd, "layout": layout, "case_id": row["case_id"], "seconds": seconds,
-            "prompt_tokens": prompt_tokens, "completion_tokens": completion_tokens,
-            "answer": answer, "error": error,
+            "round": rnd,
+            "layout": layout,
+            "case_id": row["case_id"],
+            "seconds": seconds,
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "answer": answer,
+            "error": error,
             "verdict": "error" if error else "match" if answer == truth_for(row) else "miss",
         }
         records.append(record)
@@ -111,19 +125,22 @@ def run_block(session, layout, rows, rnd, writer):
 
 def bootstrap_ci(deltas, resamples=2000, seed=0):
     rng = random.Random(seed)
-    means = sorted(
-        statistics.fmean(rng.choices(deltas, k=len(deltas))) for _ in range(resamples)
-    )
+    means = sorted(statistics.fmean(rng.choices(deltas, k=len(deltas))) for _ in range(resamples))
     return means[int(0.025 * resamples)], means[int(0.975 * resamples) - 1]
 
 
 def summarise(records):
     def ok(layout, rnd=None):
-        return [r for r in records if r["layout"] == layout and not r["error"]
-                and (rnd is None or r["round"] == rnd)]
+        return [
+            r
+            for r in records
+            if r["layout"] == layout and not r["error"] and (rnd is None or r["round"] == rnd)
+        ]
 
-    print(f"\n{'layout':<8} {'round':>5} {'n':>4} {'median s':>9} {'mean s':>7} {'p90 s':>7} "
-          f"{'prompt tok':>10} {'compl tok':>9} {'right':>6}")
+    print(
+        f"\n{'layout':<8} {'round':>5} {'n':>4} {'median s':>9} {'mean s':>7} {'p90 s':>7} "
+        f"{'prompt tok':>10} {'compl tok':>9} {'right':>6}"
+    )
     for layout in LAYOUTS:
         rounds = sorted({r["round"] for r in records if r["layout"] == layout})
         for rnd in [*rounds, None]:
@@ -132,44 +149,62 @@ def summarise(records):
                 continue
             secs = sorted(r["seconds"] for r in rows)
             right = sum(r["verdict"] == "match" for r in rows)
-            print(f"{layout:<8} {('all' if rnd is None else rnd):>5} {len(rows):>4} "
-                  f"{statistics.median(secs):>9.2f} {statistics.fmean(secs):>7.2f} "
-                  f"{secs[int(0.9 * (len(secs) - 1))]:>7.2f} "
-                  f"{statistics.fmean(r['prompt_tokens'] for r in rows):>10.0f} "
-                  f"{statistics.fmean(r['completion_tokens'] for r in rows):>9.1f} "
-                  f"{right:>3}/{len(rows):<2}")
+            print(
+                f"{layout:<8} {('all' if rnd is None else rnd):>5} {len(rows):>4} "
+                f"{statistics.median(secs):>9.2f} {statistics.fmean(secs):>7.2f} "
+                f"{secs[int(0.9 * (len(secs) - 1))]:>7.2f} "
+                f"{statistics.fmean(r['prompt_tokens'] for r in rows):>10.0f} "
+                f"{statistics.fmean(r['completion_tokens'] for r in rows):>9.1f} "
+                f"{right:>3}/{len(rows):<2}"
+            )
 
     by_key = {(r["layout"], r["round"], r["case_id"]): r for r in records if not r["error"]}
-    pairs = [(by_key[("user", rnd, cid)], by_key[("split", rnd, cid)])
-             for (layout, rnd, cid) in by_key
-             if layout == "user" and ("split", rnd, cid) in by_key]
+    pairs = [
+        (by_key[("user", rnd, cid)], by_key[("split", rnd, cid)])
+        for (layout, rnd, cid) in by_key
+        if layout == "user" and ("split", rnd, cid) in by_key
+    ]
     if not pairs:
         print("\nNo case answered under both layouts; nothing to compare.")
         return
     # Rounds repeat the same cases, so the CI resamples cases, not (round, case) pairs.
     per_case = {}
-    for u, s in pairs:
-        per_case.setdefault(u["case_id"], []).append(s["seconds"] - u["seconds"])
+    for user, split in pairs:
+        per_case.setdefault(user["case_id"], []).append(split["seconds"] - user["seconds"])
     deltas = [statistics.fmean(d) for d in per_case.values()]
     lo, hi = bootstrap_ci(deltas)
     faster = sum(d < 0 for d in deltas)
-    tok = statistics.fmean(s["completion_tokens"] - u["completion_tokens"] for u, s in pairs)
+    tok = statistics.fmean(
+        split["completion_tokens"] - user["completion_tokens"] for user, split in pairs
+    )
     print(f"\nPaired over {len(deltas)} cases ({len(pairs)} pairs), split minus user:")
-    print(f"  seconds: mean {statistics.fmean(deltas):+.2f}  median "
-          f"{statistics.median(deltas):+.2f}  95% CI of the mean [{lo:+.2f}, {hi:+.2f}]  "
-          f"split faster in {faster}/{len(deltas)} cases")
-    print(f"  completion tokens: mean {tok:+.1f}   prompt tokens: mean "
-          f"{statistics.fmean(s['prompt_tokens'] - u['prompt_tokens'] for u, s in pairs):+.1f}")
-    differ = sum(u["answer"] != s["answer"] for u, s in pairs)
+    print(
+        f"  seconds: mean {statistics.fmean(deltas):+.2f}  median "
+        f"{statistics.median(deltas):+.2f}  95% CI of the mean [{lo:+.2f}, {hi:+.2f}]  "
+        f"split faster in {faster}/{len(deltas)} cases"
+    )
+    print(
+        f"  completion tokens: mean {tok:+.1f}   prompt tokens: mean "
+        f"{
+            statistics.fmean(
+                split['prompt_tokens'] - user['prompt_tokens'] for user, split in pairs
+            ):+.1f}"
+    )
+    differ = sum(user["answer"] != split["answer"] for user, split in pairs)
     print(f"  answers that differ between layouts: {differ}/{len(pairs)}")
     print("  A CI straddling zero means no measured speed difference.")
 
 
 def run(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__,
-                                     formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--rounds", type=int, default=2,
-                        help="passes over the corpus per layout; order alternates (default 2)")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument(
+        "--rounds",
+        type=int,
+        default=2,
+        help="passes over the corpus per layout; order alternates (default 2)",
+    )
     parser.add_argument("--limit", type=int, default=None, help="use only the first N rows")
     parser.add_argument("--out", type=Path, default=None, help="per-call CSV to write")
     args = parser.parse_args(argv)
@@ -183,13 +218,13 @@ def run(argv=None):
 
     session = make_session()
     records = []
-    with open(out_path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=FIELDNAMES)
+    with open(out_path, "w", newline="") as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=FIELDNAMES)
         writer.writeheader()
         for rnd in range(args.rounds):
-            for layout in (LAYOUTS if rnd % 2 == 0 else reversed(LAYOUTS)):
+            for layout in LAYOUTS if rnd % 2 == 0 else reversed(LAYOUTS):
                 print(f"round {rnd}: {layout}")
                 records += run_block(session, layout, rows, rnd, writer)
-                f.flush()
+                csv_file.flush()
     summarise(records)
     print(f"\nPer-call results: {out_path}")

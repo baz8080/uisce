@@ -61,9 +61,9 @@ class TestDrawUniform:
 
     def test_draw_is_seeded_and_reproducible(self):
         rows = [make_case(i) for i in range(20)]
-        a = [r["id"] for r in draw_uniform(rows, 5, seed=7, hash_of=hash)]
-        b = [r["id"] for r in draw_uniform(rows, 5, seed=7, hash_of=hash)]
-        assert a == b
+        first_draw = [r["id"] for r in draw_uniform(rows, 5, seed=7, hash_of=hash)]
+        second_draw = [r["id"] for r in draw_uniform(rows, 5, seed=7, hash_of=hash)]
+        assert first_draw == second_draw
 
     def test_smaller_pool_than_requested_returns_what_there_is(self):
         rows = [make_case(i) for i in range(3)]

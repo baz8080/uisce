@@ -19,9 +19,7 @@ def _snapshot(tmp_path, tag, rows):
 def _live_db(tmp_path, rows):
     path = tmp_path / "live.db"
     with sqlite3.connect(path) as conn:
-        conn.execute(
-            "CREATE TABLE cases (id INTEGER PRIMARY KEY, status TEXT, closed_at TEXT)"
-        )
+        conn.execute("CREATE TABLE cases (id INTEGER PRIMARY KEY, status TEXT, closed_at TEXT)")
         conn.executemany("INSERT INTO cases VALUES (?, ?, ?)", rows)
     return path
 
@@ -146,16 +144,19 @@ def test_replayed_and_live_stamps_share_one_column(tmp_path):
 
     record = case_record()
     with sqlite3.connect(db) as conn:
-        pipeline.load_cases(conn, [record | {"id": 1, "status": "Open"},
-                                   record | {"id": 2, "status": "Closed"}],
-                            now="2026-07-21T00:00:00+00:00")
+        pipeline.store_cases(
+            conn,
+            [record | {"id": 1, "status": "Open"}, record | {"id": 2, "status": "Closed"}],
+            now="2026-07-21T00:00:00+00:00",
+        )
 
     # case 2 closed before we watched; replay recovers it from the snapshots
     apply_stamps({2: "2026-07-06"}, db, write=True)
     # case 1 closes later, on the live path
     with sqlite3.connect(db) as conn:
-        pipeline.load_cases(conn, [record | {"id": 1, "status": "Closed"}],
-                            now="2026-07-22T00:00:00+00:00")
+        pipeline.store_cases(
+            conn, [record | {"id": 1, "status": "Closed"}], now="2026-07-22T00:00:00+00:00"
+        )
         stamps = dict(conn.execute("SELECT id, closed_at FROM cases ORDER BY id"))
 
     assert stamps == {1: "2026-07-22T00:00:00+00:00", 2: "2026-07-06"}

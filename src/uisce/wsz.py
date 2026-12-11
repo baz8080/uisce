@@ -21,10 +21,32 @@ PAGE_SIZE = 1000
 COLUMNS = ["code", "name", "local_authority", "county", "mains_m"]
 
 COUNTIES = {
-    "Carlow", "Cavan", "Clare", "Cork", "Donegal", "Dublin", "Galway", "Kerry",
-    "Kildare", "Kilkenny", "Laois", "Leitrim", "Limerick", "Longford", "Louth",
-    "Mayo", "Meath", "Monaghan", "Offaly", "Roscommon", "Sligo", "Tipperary",
-    "Waterford", "Westmeath", "Wexford", "Wicklow",
+    "Carlow",
+    "Cavan",
+    "Clare",
+    "Cork",
+    "Donegal",
+    "Dublin",
+    "Galway",
+    "Kerry",
+    "Kildare",
+    "Kilkenny",
+    "Laois",
+    "Leitrim",
+    "Limerick",
+    "Longford",
+    "Louth",
+    "Mayo",
+    "Meath",
+    "Monaghan",
+    "Offaly",
+    "Roscommon",
+    "Sligo",
+    "Tipperary",
+    "Waterford",
+    "Westmeath",
+    "Wexford",
+    "Wicklow",
 }
 
 # The layer's 31 local authorities against the site's 26 counties; any other
@@ -46,7 +68,6 @@ def county_of(local_authority):
     if local_authority in COUNTIES:
         return local_authority
     raise ValueError(f"unmapped local authority: {local_authority!r}")
-
 
 
 def query(session, params):
@@ -116,8 +137,8 @@ def zone_rows(zones):
 
 
 def read_zones(path=WSZ_MAINS_PATH):
-    with open(path, newline="") as f:
-        return list(csv.DictReader(f))
+    with open(path, newline="") as csv_file:
+        return list(csv.DictReader(csv_file))
 
 
 def county_mains_km(rows):
@@ -139,18 +160,18 @@ def write_zones(session, path=WSZ_MAINS_PATH, shapes_path=WSZ_SHAPES_PATH):
     if len(rows) != expected:
         raise RuntimeError(f"fetched {len(rows)} zones, the layer reports {expected}; not writing")
     features = shape_features(fetch_shapes(session))
-    if [f["properties"]["code"] for f in features] != [r["code"] for r in rows]:
+    if [csv_file["properties"]["code"] for csv_file in features] != [r["code"] for r in rows]:
         raise RuntimeError("the boundaries are not the zones the mains table lists; not writing")
     try:
         old = read_shapes(shapes_path)
-    except (OSError, ValueError, KeyError):
+    except OSError, ValueError, KeyError:
         old = []  # a missing or broken file must not block the fetch that replaces it
-    with open(path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=COLUMNS)
+    with open(path, "w", newline="") as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=COLUMNS)
         writer.writeheader()
         writer.writerows(rows)
     # one zone a line, so a re-fetch diffs by zone
-    lines = ",\n".join(json.dumps(f, separators=(",", ":")) for f in features)
+    lines = ",\n".join(json.dumps(csv_file, separators=(",", ":")) for csv_file in features)
     shapes_path.write_text(f'{{"type":"FeatureCollection","features":[\n{lines}\n]}}\n')
     return rows, shape_diff(old, features)
 
@@ -168,8 +189,8 @@ def shape_features(features):
 
 
 def read_shapes(path=WSZ_SHAPES_PATH):
-    with open(path) as f:
-        return json.load(f)["features"]
+    with open(path) as geojson:
+        return json.load(geojson)["features"]
 
 
 def shape_diff(old, new):
@@ -194,14 +215,14 @@ def _signed_area(ring):
 
 def _winding(x, y, ring):
     """+1 or -1 for each time the ring winds around the point, by its direction."""
-    n = 0
+    winding = 0
     for (x0, y0), (x1, y1) in edges(ring):
         side = (x1 - x0) * (y - y0) - (x - x0) * (y1 - y0)
         if y0 <= y < y1 and side > 0:
-            n += 1
+            winding += 1
         elif y1 <= y < y0 and side < 0:
-            n -= 1
-    return n
+            winding -= 1
+    return winding
 
 
 def _bbox(points):
@@ -219,8 +240,8 @@ class ZoneLookup:
 
     def __init__(self, features):
         zones = []
-        for f in features:
-            geometry = f["geometry"]
+        for feature in features:
+            geometry = feature["geometry"]
             polygons = geometry["coordinates"]
             if geometry["type"] == "Polygon":
                 polygons = [polygons]
@@ -228,7 +249,7 @@ class ZoneLookup:
             bbox = _bbox([corner for b, _ in rings for corner in (b[:2], b[2:])])
             # holes wind against their outer ring, so they subtract
             area = abs(sum(_signed_area(ring) for _, ring in rings))
-            zones.append((area, f["properties"]["code"], bbox, rings))
+            zones.append((area, feature["properties"]["code"], bbox, rings))
         # smallest first, so a pin in two zones goes to the town inside its rural scheme
         zones.sort(key=lambda z: (z[0], z[1]))
         self._zones = [z[1:] for z in zones]

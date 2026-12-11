@@ -32,10 +32,16 @@ from uisce.rules import RULES_VERSION
 from uisce.rules import extract as rules_extract
 
 REPLAY_FIELDNAMES = [
-    "case_id", "verdict",
-    "truth_end_source", "truth_local_date", "truth_local_time",
-    "replay_end_source", "replay_local_date", "replay_local_time",
-    "replay_notes", "error",
+    "case_id",
+    "verdict",
+    "truth_end_source",
+    "truth_local_date",
+    "truth_local_time",
+    "replay_end_source",
+    "replay_local_date",
+    "replay_local_time",
+    "replay_notes",
+    "error",
 ]
 
 
@@ -94,40 +100,57 @@ def summarise(records):
     """
     per_class = defaultdict(Counter)
     for rec in records:
-        outcome = ("abstain" if rec.get("abstained")
-                   else "correct" if rec["match"] else "incorrect")
+        outcome = "abstain" if rec.get("abstained") else "correct" if rec["match"] else "incorrect"
         per_class[rec["truth"][0]][outcome] += 1
 
     total = Counter()
-    print(f"\n{'end_source (human truth)':<26} {'correct':>8} {'incorrect':>10} "
-          f"{'abstain':>8} {'accuracy':>9}")
+    print(
+        f"\n{'end_source (human truth)':<26} {'correct':>8} {'incorrect':>10} "
+        f"{'abstain':>8} {'accuracy':>9}"
+    )
     for source in sorted(per_class):
         counts = per_class[source]
         total.update(counts)
         judged = counts["correct"] + counts["incorrect"]
         acc = f"{100 * counts['correct'] / judged:.0f}%" if judged else "n/a"
-        print(f"{source:<26} {counts['correct']:>8} {counts['incorrect']:>10} "
-              f"{counts['abstain']:>8} {acc:>9}")
+        print(
+            f"{source:<26} {counts['correct']:>8} {counts['incorrect']:>10} "
+            f"{counts['abstain']:>8} {acc:>9}"
+        )
     judged = total["correct"] + total["incorrect"]
     acc = f"{100 * total['correct'] / judged:.1f}%" if judged else "n/a"
-    print(f"{'TOTAL':<26} {total['correct']:>8} {total['incorrect']:>10} "
-          f"{total['abstain']:>8} {acc:>9}")
+    print(
+        f"{'TOTAL':<26} {total['correct']:>8} {total['incorrect']:>10} "
+        f"{total['abstain']:>8} {acc:>9}"
+    )
     if total["abstain"]:
         answered = judged
-        print(f"Coverage: {answered}/{len(records)} answered "
-              f"({100 * answered / len(records):.1f}%), accuracy on answered {acc}")
+        print(
+            f"Coverage: {answered}/{len(records)} answered "
+            f"({100 * answered / len(records):.1f}%), accuracy on answered {acc}"
+        )
 
 
 def run(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--csv", type=Path, default=None,
-                        help="Labelled round file to replay (default: newest in data/eval)")
-    parser.add_argument("--out", type=Path, default=None,
-                        help="Where to write the replay results CSV")
-    parser.add_argument("--limit", type=int, default=None,
-                        help="Replay only the first N labelled rows (smoke test)")
-    parser.add_argument("--extractor", choices=("llm", "rules"), default="llm",
-                        help="Extraction backend to replay (default: llm)")
+    parser.add_argument(
+        "--csv",
+        type=Path,
+        default=None,
+        help="Labelled round file to replay (default: newest in data/eval)",
+    )
+    parser.add_argument(
+        "--out", type=Path, default=None, help="Where to write the replay results CSV"
+    )
+    parser.add_argument(
+        "--limit", type=int, default=None, help="Replay only the first N labelled rows (smoke test)"
+    )
+    parser.add_argument(
+        "--extractor",
+        choices=("llm", "rules"),
+        default="llm",
+        help="Extraction backend to replay (default: llm)",
+    )
     args = parser.parse_args(argv)
 
     path = args.csv
@@ -137,8 +160,8 @@ def run(argv=None):
             sys.exit(f"No round files in {EVAL_DIR} — run uisce-eval-sample first.")
         path = max(rounds, key=lambda p: p.stat().st_mtime)
 
-    with open(path, newline="") as f:
-        rows = [r for r in csv.DictReader(f) if r["human_verdict"].strip()]
+    with open(path, newline="") as csv_file:
+        rows = [r for r in csv.DictReader(csv_file) if r["human_verdict"].strip()]
     rows = [r for r in rows if r["human_verdict"].strip().lower() != "unsure"]
     if args.limit is not None:
         rows = rows[: args.limit]
@@ -160,8 +183,8 @@ def run(argv=None):
     print(f"  extractor {backend_label} -> {out_path}")
 
     records = []
-    with open(out_path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=REPLAY_FIELDNAMES)
+    with open(out_path, "w", newline="") as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=REPLAY_FIELDNAMES)
         writer.writeheader()
         for i, row in enumerate(rows, 1):
             truth = truth_for(row)
@@ -180,19 +203,21 @@ def run(argv=None):
             got = (source, local_date, local_time)
             match = not error and not abstained and matches(truth, got)
             records.append({"truth": truth, "match": match, "abstained": abstained})
-            writer.writerow({
-                "case_id": row["case_id"],
-                "verdict": "abstain" if abstained else "match" if match else "miss",
-                "truth_end_source": truth[0],
-                "truth_local_date": truth[1],
-                "truth_local_time": truth[2],
-                "replay_end_source": source,
-                "replay_local_date": local_date,
-                "replay_local_time": local_time,
-                "replay_notes": notes,
-                "error": error,
-            })
-            f.flush()
+            writer.writerow(
+                {
+                    "case_id": row["case_id"],
+                    "verdict": "abstain" if abstained else "match" if match else "miss",
+                    "truth_end_source": truth[0],
+                    "truth_local_date": truth[1],
+                    "truth_local_time": truth[2],
+                    "replay_end_source": source,
+                    "replay_local_date": local_date,
+                    "replay_local_time": local_time,
+                    "replay_notes": notes,
+                    "error": error,
+                }
+            )
+            csv_file.flush()
             if i % 10 == 0:
                 print(f"  {i}/{len(rows)} replayed")
 

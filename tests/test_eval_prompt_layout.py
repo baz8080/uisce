@@ -33,9 +33,15 @@ class TestSplitPayload:
 class TestSummarise:
     def record(self, layout, seconds, verdict="match", case_id="1", rnd=0):
         return {
-            "round": rnd, "layout": layout, "case_id": case_id, "seconds": seconds,
-            "prompt_tokens": 3000, "completion_tokens": 100, "verdict": verdict,
-            "answer": ("a", "b", "c"), "error": "",
+            "round": rnd,
+            "layout": layout,
+            "case_id": case_id,
+            "seconds": seconds,
+            "prompt_tokens": 3000,
+            "completion_tokens": 100,
+            "verdict": verdict,
+            "answer": ("a", "b", "c"),
+            "error": "",
         }
 
     def test_pairs_the_same_case_across_layouts(self, capsys):
@@ -45,10 +51,14 @@ class TestSummarise:
         assert "mean -0.50" in out
 
     def test_a_case_repeated_across_rounds_counts_once(self, capsys):
-        summarise([
-            self.record("user", 2.0, rnd=0), self.record("split", 1.0, rnd=0),
-            self.record("user", 2.0, rnd=1), self.record("split", 1.0, rnd=1),
-        ])
+        summarise(
+            [
+                self.record("user", 2.0, rnd=0),
+                self.record("split", 1.0, rnd=0),
+                self.record("user", 2.0, rnd=1),
+                self.record("split", 1.0, rnd=1),
+            ]
+        )
         assert "Paired over 1 cases (2 pairs)" in capsys.readouterr().out
 
     def test_reports_when_no_case_was_answered_under_both(self, capsys):

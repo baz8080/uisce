@@ -31,19 +31,30 @@ from uisce.site import (
     collect_lifts,
     describes_recurrence,
     event_windows,
-    load_cases,
     merge,
     recurring_events,
     resolve_case,
+    select_cases,
 )
 
 REVIEW_DIR = Path("data/eval")
 REVIEW_GLOB = "recurrence_review*.csv"
 
 FIELDNAMES = [
-    "case_id", "reference_num", "county", "title", "pins", "effect", "hours",
-    "text_says_recurring", "model_says_recurring", "model_window",
-    "human_verdict", "human_window", "human_notes", "description",
+    "case_id",
+    "reference_num",
+    "county",
+    "title",
+    "pins",
+    "effect",
+    "hours",
+    "text_says_recurring",
+    "model_says_recurring",
+    "model_window",
+    "human_verdict",
+    "human_window",
+    "human_notes",
+    "description",
 ]
 
 
@@ -55,7 +66,7 @@ def consequential(db_path=DB_PATH, now=None):
     """Every event whose recurrence call changes a published figure, worst first."""
     now = now or datetime.now(timezone.utc)
     with sqlite3.connect(db_path) as conn:
-        rows = load_cases(conn)
+        rows = select_cases(conn)
         descriptions = dict(conn.execute("SELECT id, description FROM cases"))
 
     lifts = collect_lifts(rows)
@@ -63,60 +74,71 @@ def consequential(db_path=DB_PATH, now=None):
     recurring = recurring_events(rows, shared)
 
     events = defaultdict(lambda: {"iv": [], "ids": [], "window": None})
-    for r in rows:
-        key = (r["county"], case_ref(r))
-        case = resolve_case(r, lifts, now, shared.get(key), key in recurring)
+    for row in rows:
+        key = (row["county"], case_ref(row))
+        case = resolve_case(row, lifts, now, shared.get(key), key in recurring)
         if case is None:
             continue
         event = events[key]
         event["iv"].extend(case.intervals)
-        event["ids"].append(r["id"])
+        event["ids"].append(row["id"])
         event["sev"] = case.sev
         # what the class would be if recurrence were never consulted
-        event["plain_sev"] = classify(r, recurring=False)
-        event["title"] = r["title"]
+        event["plain_sev"] = classify(row, recurring=False)
+        event["title"] = row["title"]
         # across every pin, not just the last: a multi-pin event states the
         # window in the notice that announced it and not in the one that
         # reported completion, and either is enough to want a human to look
-        text = plain(descriptions.get(r["id"]))
+        text = plain(descriptions.get(row["id"]))
         event["says_recurring"] = event.get("says_recurring") or describes_recurrence(text)
         if len(text) > len(event.get("text") or ""):
             event["text"] = text
-        if r["end_recurrence"] == RECURRING:
-            event["window"] = (r["end_window_open"], r["end_window_close"],
-                               r["end_window_first_date"])
+        if row["end_recurrence"] == RECURRING:
+            event["window"] = (
+                row["end_window_open"],
+                row["end_window_close"],
+                row["end_window_first_date"],
+            )
         elif shared.get(key) and event["window"] is None:
             event["window"] = shared[key]
 
     out = []
-    for (county, ref), e in events.items():
-        downgraded = e["plain_sev"] == "outage" and e["sev"] == "degraded"
-        missed = e["sev"] == "outage" and e["says_recurring"]
+    for (county, ref), event in events.items():
+        downgraded = event["plain_sev"] == "outage" and event["sev"] == "degraded"
+        missed = event["sev"] == "outage" and event["says_recurring"]
         if not (downgraded or missed):
             continue
         # covered hours the site has seen: the call's weight on the bars and counts
-        hours = sum(
-            max(0.0, (min(end, now) - max(start, COLLECTION_START)).total_seconds())
-            for start, end in merge(e["iv"])
-        ) / 3600
-        out.append({
-            "case_id": min(e["ids"]),
-            "reference_num": ref,
-            "county": county,
-            "title": e["title"],
-            "pins": len(e["ids"]),
-            "effect": "downgraded to restriction" if downgraded else "charged as outage",
-            "hours": round(hours),
-            "text_says_recurring": "yes" if e["says_recurring"] else "no",
-            "model_says_recurring": "yes" if e["window"] else "no",
-            "model_window": (f"{e['window'][0]}-{e['window'][1]} from {e['window'][2]}"
-                             if e["window"] else ""),
-            "human_verdict": "",
-            "human_window": "",
-            "human_notes": "",
-            "description": e["text"],
-        })
-    out.sort(key=lambda r: -r["hours"])
+        hours = (
+            sum(
+                max(0.0, (min(end, now) - max(start, COLLECTION_START)).total_seconds())
+                for start, end in merge(event["iv"])
+            )
+            / 3600
+        )
+        out.append(
+            {
+                "case_id": min(event["ids"]),
+                "reference_num": ref,
+                "county": county,
+                "title": event["title"],
+                "pins": len(event["ids"]),
+                "effect": "downgraded to restriction" if downgraded else "charged as outage",
+                "hours": round(hours),
+                "text_says_recurring": "yes" if event["says_recurring"] else "no",
+                "model_says_recurring": "yes" if event["window"] else "no",
+                "model_window": (
+                    f"{event['window'][0]}-{event['window'][1]} from {event['window'][2]}"
+                    if event["window"]
+                    else ""
+                ),
+                "human_verdict": "",
+                "human_window": "",
+                "human_notes": "",
+                "description": event["text"],
+            }
+        )
+    out.sort(key=lambda row: -row["hours"])
     return out
 
 
@@ -128,10 +150,10 @@ def unique_review_path(day, directory=REVIEW_DIR):
     you fix a rule and want to see what moved — so it has to be safe.
     """
     path = directory / f"recurrence_review_{day}.csv"
-    n = 1
+    attempt = 1
     while path.exists():
-        n += 1
-        path = directory / f"recurrence_review_{day}_r{n}.csv"
+        attempt += 1
+        path = directory / f"recurrence_review_{day}_r{attempt}.csv"
     return path
 
 
@@ -144,8 +166,8 @@ def review(argv=None):
     day = datetime.now(timezone.utc).date().isoformat()
     path = args.out or unique_review_path(day)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=FIELDNAMES)
+    with open(path, "w", newline="") as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=FIELDNAMES)
         writer.writeheader()
         writer.writerows(records)
 
@@ -170,26 +192,29 @@ def score(argv=None):
     # reviews written before 2026-10-06 are weighted in person-hours
     old = rows and "person_h" in rows[0]
     col, unit = ("person_h", "person-hours") if old else ("hours", "hours")
-    done = [r for r in rows if r["human_verdict"].strip()]
+    done = [row for row in rows if row["human_verdict"].strip()]
     print(f"{path}: {len(done)} of {len(rows)} row(s) reviewed")
     if not done:
         print("  Nothing labelled yet. Fill human_verdict with 'correct' or 'wrong'.")
         return
 
     for verdict in ("correct", "wrong"):
-        sel = [r for r in done if r["human_verdict"].strip().lower() == verdict]
+        sel = [row for row in done if row["human_verdict"].strip().lower() == verdict]
         if sel:
-            weight = sum(int(r[col]) for r in sel)
+            weight = sum(int(row[col]) for row in sel)
             print(f"  {verdict:<8} {len(sel):>3} event(s), {weight:>10,} {unit}")
-    wrong = [r for r in done if r["human_verdict"].strip().lower() == "wrong"]
+    wrong = [row for row in done if row["human_verdict"].strip().lower() == "wrong"]
     if wrong:
         print("\n  Calls to fix:")
-        for r in wrong:
-            print(f"    {r['reference_num'] or r['case_id']} ({r['county']}) — {r['effect']}, "
-                  f"{int(r[col]):,} {unit}")
-            if r["human_notes"]:
-                print(f"      {r['human_notes']}")
+        for row in wrong:
+            print(
+                f"    {row['reference_num'] or row['case_id']} ({row['county']}) "
+                f"— {row['effect']}, "
+                f"{int(row[col]):,} {unit}"
+            )
+            if row["human_notes"]:
+                print(f"      {row['human_notes']}")
     unreviewed = len(rows) - len(done)
     if unreviewed:
-        remaining = sum(int(r[col]) for r in rows if not r["human_verdict"].strip())
+        remaining = sum(int(row[col]) for row in rows if not row["human_verdict"].strip())
         print(f"\n  {unreviewed} row(s) left, {remaining:,} {unit} unreviewed")

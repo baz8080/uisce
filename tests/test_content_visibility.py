@@ -52,8 +52,8 @@ def test_a_search_draws_every_section_because_a_drawn_one_keeps_its_height():
 def test_nothing_skips_where_the_clip_margin_is_not_honoured():
     gate = "@supports (overflow-clip-margin: 6px)"
     for css in (CSS, AREAS):
-        for m in re.finditer("content-visibility: auto", css):
-            opened = css.rfind(gate, 0, m.start())
+        for match in re.finditer("content-visibility: auto", css):
+            opened = css.rfind(gate, 0, match.start())
             assert opened != -1
-            between = css[opened:m.start()]
+            between = css[opened : match.start()]
             assert between.count("{") - between.count("}") > 1

@@ -29,9 +29,16 @@ from uisce.inference import MODEL_NAME, hash_description, readable_latest
 from uisce.rules import RULES_VERSION, extract
 
 SHADOW_FIELDNAMES = [
-    "case_id", "kind",
-    "llm_end_source", "llm_local_date", "llm_local_time", "llm_recurrence",
-    "rules_end_source", "rules_local_date", "rules_local_time", "rules_notes",
+    "case_id",
+    "kind",
+    "llm_end_source",
+    "llm_local_date",
+    "llm_local_time",
+    "llm_recurrence",
+    "rules_end_source",
+    "rules_local_date",
+    "rules_local_time",
+    "rules_notes",
     "description",
 ]
 
@@ -62,9 +69,10 @@ def compare(llm_record, rules_result):
 def run(argv=None):
     # the model's own records only: a rules-v1 record on the other side would
     # compare the rules with themselves
-    with open(JSONL_PATH) as f:
+    with open(JSONL_PATH) as jsonl:
         by_case, _ = readable_latest(
-            r for r in (json.loads(line) for line in f if line.strip())
+            r
+            for r in (json.loads(line) for line in jsonl if line.strip())
             if r.get("model") == MODEL_NAME
         )
 
@@ -91,49 +99,60 @@ def run(argv=None):
 
     compared = sum(len(v) for v in outcomes.values())
     answered = compared - len(outcomes["abstain"])
-    print(f"{RULES_VERSION} over {compared} cases in {elapsed:.1f}s "
-          f"({stale} stale-hash skipped, {never_inferred} never inferred)")
+    print(
+        f"{RULES_VERSION} over {compared} cases in {elapsed:.1f}s "
+        f"({stale} stale-hash skipped, {never_inferred} never inferred)"
+    )
     print(f"Coverage: {answered}/{compared} answered ({100 * answered / compared:.1f}%)")
     agree = len(outcomes["agree"])
-    print(f"Agreement on answered: {agree}/{answered} ({100 * agree / answered:.2f}%) — "
-          f"{len(outcomes['disagree'])} disagree, "
-          f"{len(outcomes['recurrence'])} on LLM-recurring cases")
+    print(
+        f"Agreement on answered: {agree}/{answered} ({100 * agree / answered:.2f}%) — "
+        f"{len(outcomes['disagree'])} disagree, "
+        f"{len(outcomes['recurrence'])} on LLM-recurring cases"
+    )
 
     per_class = {}
     for kind, cases in outcomes.items():
         for _, record, _, _ in cases:
             source = record.get("end_source") or "?"
-            per_class.setdefault(source, {"agree": 0, "disagree": 0,
-                                          "recurrence": 0, "abstain": 0})[kind] += 1
-    print(f"\n{'LLM end_source':<26} {'agree':>7} {'disagree':>9} "
-          f"{'recurring':>10} {'abstain':>8} {'coverage':>9}")
+            per_class.setdefault(
+                source, {"agree": 0, "disagree": 0, "recurrence": 0, "abstain": 0}
+            )[kind] += 1
+    print(
+        f"\n{'LLM end_source':<26} {'agree':>7} {'disagree':>9} "
+        f"{'recurring':>10} {'abstain':>8} {'coverage':>9}"
+    )
     for source in sorted(per_class):
-        c = per_class[source]
-        n = sum(c.values())
-        answered_class = n - c["abstain"]
-        print(f"{source:<26} {c['agree']:>7} {c['disagree']:>9} "
-              f"{c['recurrence']:>10} {c['abstain']:>8} "
-              f"{100 * answered_class / n:>8.1f}%")
+        tally = per_class[source]
+        total = sum(tally.values())
+        answered_class = total - tally["abstain"]
+        print(
+            f"{source:<26} {tally['agree']:>7} {tally['disagree']:>9} "
+            f"{tally['recurrence']:>10} {tally['abstain']:>8} "
+            f"{100 * answered_class / total:>8.1f}%"
+        )
 
     EVAL_DIR.mkdir(parents=True, exist_ok=True)
     out_path = EVAL_DIR / f"rules_shadow_{date.today().isoformat()}.csv"
     disputed = outcomes["disagree"] + outcomes["recurrence"]
-    with open(out_path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=SHADOW_FIELDNAMES)
+    with open(out_path, "w", newline="") as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=SHADOW_FIELDNAMES)
         writer.writeheader()
         for kind in ("disagree", "recurrence"):
             for case_id, record, result, description in outcomes[kind]:
-                writer.writerow({
-                    "case_id": case_id,
-                    "kind": kind,
-                    "llm_end_source": record.get("end_source") or "",
-                    "llm_local_date": record.get("local_date") or "",
-                    "llm_local_time": record.get("local_time") or "",
-                    "llm_recurrence": record.get("recurrence") or "none",
-                    "rules_end_source": result.get("end_source") or "",
-                    "rules_local_date": result.get("local_date") or "",
-                    "rules_local_time": result.get("local_time") or "",
-                    "rules_notes": result.get("notes") or "",
-                    "description": description,
-                })
+                writer.writerow(
+                    {
+                        "case_id": case_id,
+                        "kind": kind,
+                        "llm_end_source": record.get("end_source") or "",
+                        "llm_local_date": record.get("local_date") or "",
+                        "llm_local_time": record.get("local_time") or "",
+                        "llm_recurrence": record.get("recurrence") or "none",
+                        "rules_end_source": result.get("end_source") or "",
+                        "rules_local_date": result.get("local_date") or "",
+                        "rules_local_time": result.get("local_time") or "",
+                        "rules_notes": result.get("notes") or "",
+                        "description": description,
+                    }
+                )
     print(f"\n{len(disputed)} disputed cases written to {out_path}")

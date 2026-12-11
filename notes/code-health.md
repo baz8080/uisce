@@ -1,0 +1,49 @@
+# Code health
+
+How the code is kept readable, what was measured before the first cleanup, and which cleanups
+were declined. The rules themselves are in [../docs/code-style.md](../docs/code-style.md).
+
+## The first cleanup (2026-12-11)
+
+**Simply put:** the code was reformatted once, a check now refuses new short names on the lines
+a branch changes, the short names already there were renamed, and the two longest functions
+were split. None of it changed what the site publishes: a site built from the 2026-12-11
+release with the clock frozen and `PYTHONHASHSEED=0` is byte-identical before and after, all
+1,683 files.
+
+Measured on `main` at `a74f9ac` before starting:
+
+- 24 app functions over 50 lines and none in the tests; `build_site` 313, `write_site` 276,
+  `resolve_case` 143.
+- No formatter: `ruff format` rewrote 37 of 43 files, about 4,400 lines.
+- One-letter names outside comprehensions and lambdas: 103 in app code, 31 in tests; two-letter
+  codes led by `ym` (20), `ns` (8), `iv` (4).
+- Two pairs of functions shared a name and did different jobs: `load_cases` (pipeline writes,
+  site reads) and `_plain` (build lowercases, rules does not).
+- Comments were 8% of the bytes and the dated ones point at `notes/`, so no comment sweep.
+- `site.css` and `bar.css` are 98 lines; the scale and shared looks are in `statusui`, so no CSS
+  pass.
+
+What was done: the format pass (in `.git-blame-ignore-revs`), `uisce-check-style` in CI and as
+a Claude Code edit hook, `store_cases`/`select_cases` and `_lowered_text`/`_plain_text`, the
+renames, `write_site` split to 102 lines and `build_site` to 256.
+
+To reproduce the byte-identical build: two builds of unchanged code already differ, in key
+order (string hashing is seeded per process) and in "52.5h so far" (the clock). Fix both
+(`PYTHONHASHSEED=0` and a `datetime.now` that returns one instant) and two builds of `main`
+match exactly.
+
+### Declined
+
+- **Splitting `resolve_case`.** 156 lines, of which 93 are code and about 30 of those its two
+  `Case(...)` constructions; the rest is docstring and the comments that record why each branch
+  is as it is. Its three branches share some ten mutable locals (`has_end`, `observed_end`,
+  `open_now`, `in_force`, `end`, `closed_by`, `capped` ...), so any helper would take and return
+  six or more of them, which reads worse than the branches do, on the function that decides
+  whether a case is open.
+- **Splitting `build_site` further by moves.** What is left is one pass over the rows feeding
+  about fifteen collections. It splits only by grouping those collections into an object, a
+  behaviour-neutral redesign rather than a move; it is on the roadmap, not done here.
+- **The zone payload as a helper.** It would take 15 parameters.
+- **`x` and `y` renamed.** They are plane coordinates in a winding-number test beside `x0`, `y0`,
+  `x1`, `y1`; the check allows them.

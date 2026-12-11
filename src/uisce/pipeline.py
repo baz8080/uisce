@@ -87,7 +87,7 @@ CASE_COLUMNS = {
 
 # Derived or stamped by this pipeline rather than fed by the ArcGIS response, so
 # they carry no value in a mapped case and are never part of the INSERT's value
-# tuple. load_cases sets first_seen / last_seen / closed_at / first_start_date
+# tuple. store_cases sets first_seen / last_seen / closed_at / first_start_date
 # explicitly; backfill_work_category fills work_category.
 STAMPED_CASE_COLUMNS = frozenset(
     {"work_category", "first_seen", "last_seen", "closed_at", "first_start_date", "vanished_at"}
@@ -131,6 +131,7 @@ def cases_ddl(sql_type=None):
     return ",\n                ".join(
         f"{name} {sql_type(name, declared)}" for name, declared in CASE_COLUMNS.items()
     )
+
 
 FIELD_MAP = {
     "OBJECTID": "id",
@@ -201,7 +202,7 @@ def _cases_table(db_path):
 
 
 def unvanished_cases(db_path=DB_PATH):
-    """Rows load_cases would stamp vanished if the download held none of them."""
+    """Rows store_cases would stamp vanished if the download held none of them."""
     with _cases_table(db_path) as (conn, columns):
         if conn is None:
             return 0
@@ -296,7 +297,7 @@ def map_cases(cases_to_map):
 
         # attrs.get: a feature missing a field entirely maps to None rather
         # than producing a case dict with missing keys (which would KeyError
-        # later in load_cases). The feed uses '' and null interchangeably;
+        # later in store_cases). The feed uses '' and null interchangeably;
         # normalise to None so DB queries only need one representation.
         mapped_case = {
             mapped: (None if attrs.get(source) == "" else attrs.get(source))
@@ -335,7 +336,7 @@ def map_cases(cases_to_map):
 def _coordinate(value):
     try:
         value = float(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     return value if math.isfinite(value) else None
 
@@ -366,10 +367,10 @@ def restore_pins(cases, db_path=DB_PATH):
     return kept, unplaced
 
 
-def _epoch_ms_to_iso(ms):
-    if ms is None:
+def _epoch_ms_to_iso(epoch_ms):
+    if epoch_ms is None:
         return None
-    return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).isoformat()
+    return datetime.fromtimestamp(epoch_ms / 1000, tz=timezone.utc).isoformat()
 
 
 # this many failures in a row means the service is down, not that a handful
@@ -410,16 +411,16 @@ def geocode_all(cases_to_geocode, api_key, db_path=DB_PATH, session=None):
         for lat, lon in remaining:
             try:
                 result = call_locationiq(session, lat, lon, api_key)
-            except requests.RequestException as e:
+            except requests.RequestException as error:
                 consecutive_failures += 1
                 if consecutive_failures >= GEOCODE_CIRCUIT_BREAKER:
                     raise RuntimeError(
                         f"{consecutive_failures} geocode failures in a row — the "
-                        f"geocoding service looks down, failing the build. Last error: {e}"
-                    ) from e
-                print(f"Failed at ({lat}, {lon}), storing a placeholder: {e}")
+                        f"geocoding service looks down, failing the build. Last error: {error}"
+                    ) from error
+                print(f"Failed at ({lat}, {lon}), storing a placeholder: {error}")
                 failed.append((lat, lon))
-                conn.execute(_GEOCODE_INSERT, geocode_failure_row(lat, lon, e))
+                conn.execute(_GEOCODE_INSERT, geocode_failure_row(lat, lon, error))
             else:
                 consecutive_failures = 0
                 conn.execute(_GEOCODE_INSERT, geocode_cache_row(lat, lon, result))
@@ -510,7 +511,7 @@ def create_db(cases, db_path=DB_PATH):
         """)
 
         check_schema_version(conn, db_path)
-        vanished = load_cases(conn, cases)
+        vanished = store_cases(conn, cases)
         if vanished:
             # a purge is invisible otherwise: the 2026-08-10 one dropped 9,052
             # cases and was found a month later
@@ -554,7 +555,7 @@ def check_schema_version(conn, db_path=DB_PATH):
     conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
 
 
-def load_cases(conn, cases, now=None):
+def store_cases(conn, cases, now=None):
     cur = conn.cursor()
     now = now or datetime.now(timezone.utc).isoformat(timespec="seconds")
 
@@ -906,17 +907,15 @@ def backfill_work_category(conn):
     values behind and needs its own migration."""
     rows = conn.execute("SELECT id, title FROM cases").fetchall()
     updates = [
-        (rule.slug, case_id)
-        for case_id, title in rows
-        if (rule := classify_category(title))
+        (rule.slug, case_id) for case_id, title in rows if (rule := classify_category(title))
     ]
     conn.executemany("UPDATE cases SET work_category = ? WHERE id = ?", updates)
 
     unmatched = unmatched_categories(conn)
     if unmatched:
         print(f"{sum(unmatched.values())} cases with no category rule:")
-        for prefix, n in unmatched.most_common(UNMATCHED_SHOWN):
-            print(f"  {n:>4}x {prefix}")
+        for prefix, count in unmatched.most_common(UNMATCHED_SHOWN):
+            print(f"  {count:>4}x {prefix}")
     return len(updates)
 
 
@@ -957,9 +956,7 @@ def backfill_reduced_pressure(conn):
         "SELECT id, description FROM cases "
         "WHERE description IS NOT NULL AND COALESCE(reduced_pressure, 0) = 0"
     ).fetchall()
-    updates = [
-        (case_id,) for case_id, description in rows if _PRESSURE_ONLY.search(description)
-    ]
+    updates = [(case_id,) for case_id, description in rows if _PRESSURE_ONLY.search(description)]
     conn.executemany("UPDATE cases SET reduced_pressure = 1 WHERE id = ?", updates)
     return len(updates)
 
@@ -1033,8 +1030,10 @@ def run(skip_geocode=False):
     mapped_cases, unplaced = restore_pins(mapped_cases)
     if unplaced:
         # surfaced on the Actions run: these are live notices missing from the site
-        print(f"::warning::{len(unplaced)} cases the feed has never pinned are left out "
-              f"until it does: {unplaced}")
+        print(
+            f"::warning::{len(unplaced)} cases the feed has never pinned are left out "
+            f"until it does: {unplaced}"
+        )
     CASES_MAPPED_PATH.parent.mkdir(parents=True, exist_ok=True)
     CASES_MAPPED_PATH.write_text(json.dumps(mapped_cases, indent=2))
 

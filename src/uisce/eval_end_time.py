@@ -37,10 +37,21 @@ QUOTAS = {
 }
 
 FIELDNAMES = [
-    "case_id", "county", "title", "start_date", "model", "prompt_version",
-    "model_end_source", "model_local_date", "model_local_time",
-    "human_verdict", "human_end_source", "human_local_date", "human_local_time",
-    "human_notes", "description",
+    "case_id",
+    "county",
+    "title",
+    "start_date",
+    "model",
+    "prompt_version",
+    "model_end_source",
+    "model_local_date",
+    "model_local_time",
+    "human_verdict",
+    "human_end_source",
+    "human_local_date",
+    "human_local_time",
+    "human_notes",
+    "description",
 ]
 
 
@@ -99,28 +110,30 @@ def unique_round_path(day, models, versions):
     """Round files are never overwritten; suffix _r2, _r3 ... if the name is taken."""
     base = round_filename(day, models, versions)
     out_path = EVAL_DIR / base
-    n = 1
+    attempt = 1
     while out_path.exists():
-        n += 1
-        out_path = EVAL_DIR / base.replace(".csv", f"_r{n}.csv")
+        attempt += 1
+        out_path = EVAL_DIR / base.replace(".csv", f"_r{attempt}.csv")
     return out_path
 
 
 def write_round(out_path, records):
     """Write a round file: the model's three fields, then blank human_* columns to fill."""
     EVAL_DIR.mkdir(parents=True, exist_ok=True)
-    with open(out_path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=FIELDNAMES)
+    with open(out_path, "w", newline="") as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=FIELDNAMES)
         writer.writeheader()
         for rec in records:
-            writer.writerow({
-                "human_verdict": "",
-                "human_end_source": "",
-                "human_local_date": "",
-                "human_local_time": "",
-                "human_notes": "",
-                **rec,
-            })
+            writer.writerow(
+                {
+                    "human_verdict": "",
+                    "human_end_source": "",
+                    "human_local_date": "",
+                    "human_local_time": "",
+                    "human_notes": "",
+                    **rec,
+                }
+            )
 
 
 def round_files():
@@ -131,8 +144,8 @@ def previously_sampled_ids():
     """Case ids drawn in any earlier round — never re-ask the labeller about them."""
     ids = set()
     for path in round_files():
-        with open(path, newline="") as f:
-            ids.update(int(row["case_id"]) for row in csv.DictReader(f))
+        with open(path, newline="") as csv_file:
+            ids.update(int(row["case_id"]) for row in csv.DictReader(csv_file))
     return ids
 
 
@@ -163,27 +176,32 @@ def sample(argv=None):
     versions = {row["end_prompt_version"] for row in picked}
     out_path = unique_round_path(date.today(), models, versions)
 
-    write_round(out_path, [
-        {
-            "case_id": row["case_id"],
-            "county": row["county"],
-            "title": row["title"],
-            "start_date": row["start_date"],
-            "model": row["end_model"],
-            "prompt_version": row["end_prompt_version"],
-            "model_end_source": row["end_source"],
-            "model_local_date": row["end_local_date"] or "",
-            "model_local_time": row["end_local_time"] or "",
-            "description": row["description"],
-        }
-        for row in picked
-    ])
+    write_round(
+        out_path,
+        [
+            {
+                "case_id": row["case_id"],
+                "county": row["county"],
+                "title": row["title"],
+                "start_date": row["start_date"],
+                "model": row["end_model"],
+                "prompt_version": row["end_prompt_version"],
+                "model_end_source": row["end_source"],
+                "model_local_date": row["end_local_date"] or "",
+                "model_local_time": row["end_local_time"] or "",
+                "description": row["description"],
+            }
+            for row in picked
+        ],
+    )
 
     counts = Counter(row["end_source"] for row in picked)
-    print(f"Wrote {len(picked)} rows to {out_path} (seed {args.seed}, "
-          f"{len(exclude)} previously sampled cases excluded)")
-    for source, n in sorted(counts.items()):
-        print(f"  {source}: {n}")
+    print(
+        f"Wrote {len(picked)} rows to {out_path} (seed {args.seed}, "
+        f"{len(exclude)} previously sampled cases excluded)"
+    )
+    for source, count in sorted(counts.items()):
+        print(f"  {source}: {count}")
     print("Label per notes/end-time-eval.md, then run: uv run uisce-eval-score")
 
 
@@ -197,8 +215,13 @@ def sample_fresh(argv=None):
     stratified, and the tradeoff that implies.
     """
     parser = argparse.ArgumentParser(description=sample_fresh.__doc__)
-    parser.add_argument("-n", "--size", type=int, default=120,
-                        help="Number of unseen cases to draw and infer (default 120)")
+    parser.add_argument(
+        "-n",
+        "--size",
+        type=int,
+        default=120,
+        help="Number of unseen cases to draw and infer (default 120)",
+    )
     parser.add_argument("--seed", type=int, default=42, help="RNG seed (default 42)")
     args = parser.parse_args(argv)
 
@@ -217,8 +240,10 @@ def sample_fresh(argv=None):
     if not picked:
         sys.exit("Nothing left to sample — all eligible cases appear in earlier rounds.")
 
-    print(f"Inferring {len(picked)} unseen cases with prompt v{PROMPT_VERSION}, "
-          f"model {MODEL_NAME} ({len(exclude)} previously sampled cases excluded)")
+    print(
+        f"Inferring {len(picked)} unseen cases with prompt v{PROMPT_VERSION}, "
+        f"model {MODEL_NAME} ({len(exclude)} previously sampled cases excluded)"
+    )
 
     session = make_session()
     records = []
@@ -231,18 +256,20 @@ def sample_fresh(argv=None):
         except Exception as exc:  # a failed call still gets a row, flagged for the labeller
             print(f"  case {row['id']} failed: {exc}")
             source, local_date, local_time = "", "", ""
-        records.append({
-            "case_id": row["id"],
-            "county": row["county"],
-            "title": row["title"],
-            "start_date": row["start_date"],
-            "model": MODEL_NAME,
-            "prompt_version": PROMPT_VERSION,
-            "model_end_source": source,
-            "model_local_date": local_date,
-            "model_local_time": local_time,
-            "description": row["description"],
-        })
+        records.append(
+            {
+                "case_id": row["id"],
+                "county": row["county"],
+                "title": row["title"],
+                "start_date": row["start_date"],
+                "model": MODEL_NAME,
+                "prompt_version": PROMPT_VERSION,
+                "model_end_source": source,
+                "model_local_date": local_date,
+                "model_local_time": local_time,
+                "description": row["description"],
+            }
+        )
         if i % 10 == 0:
             print(f"  {i}/{len(picked)} inferred")
 
@@ -251,15 +278,16 @@ def sample_fresh(argv=None):
 
     counts = Counter(rec["model_end_source"] for rec in records)
     print(f"\nWrote {len(records)} rows to {out_path} (seed {args.seed}, uniform draw)")
-    for source, n in sorted(counts.items()):
-        print(f"  {source or '(failed)'}: {n}")
+    for source, count in sorted(counts.items()):
+        print(f"  {source or '(failed)'}: {count}")
     print("Label per notes/end-time-eval.md, then run: uv run uisce-eval-score")
 
 
 def score(argv=None):
     parser = argparse.ArgumentParser(description="Score a labelled end-time eval CSV")
-    parser.add_argument("--csv", type=Path, default=None,
-                        help="Round file to score (default: newest in data/eval)")
+    parser.add_argument(
+        "--csv", type=Path, default=None, help="Round file to score (default: newest in data/eval)"
+    )
     args = parser.parse_args(argv)
 
     path = args.csv
@@ -269,12 +297,10 @@ def score(argv=None):
             sys.exit(f"No {ROUND_GLOB} files in {EVAL_DIR} — run uisce-eval-sample first.")
         path = max(rounds, key=lambda p: p.stat().st_mtime)
 
-    with open(path, newline="") as f:
-        rows = list(csv.DictReader(f))
+    with open(path, newline="") as csv_file:
+        rows = list(csv.DictReader(csv_file))
 
-    provenance = sorted({
-        (row.get("model", "?"), row.get("prompt_version", "?")) for row in rows
-    })
+    provenance = sorted({(row.get("model", "?"), row.get("prompt_version", "?")) for row in rows})
     prov = ", ".join(f"{m} pv{v}" for m, v in provenance)
     print(f"Scoring {path} ({prov})")
 
@@ -291,22 +317,29 @@ def score(argv=None):
     total = Counter()
     print(f"\n{'end_source':<26} {'correct':>8} {'incorrect':>10} {'unsure':>7} {'accuracy':>9}")
     for source in sorted(per_class):
-        c = per_class[source]
-        total.update(c)
-        judged = c["correct"] + c["incorrect"]
-        acc = f"{100 * c['correct'] / judged:.0f}%" if judged else "n/a"
-        print(f"{source:<26} {c['correct']:>8} {c['incorrect']:>10} {c['unsure']:>7} {acc:>9}")
+        tally = per_class[source]
+        total.update(tally)
+        judged = tally["correct"] + tally["incorrect"]
+        acc = f"{100 * tally['correct'] / judged:.0f}%" if judged else "n/a"
+        print(
+            f"{source:<26} {tally['correct']:>8} {tally['incorrect']:>10} "
+            f"{tally['unsure']:>7} {acc:>9}"
+        )
     judged = total["correct"] + total["incorrect"]
     acc = f"{100 * total['correct'] / judged:.1f}%" if judged else "n/a"
-    print(f"{'TOTAL':<26} {total['correct']:>8} {total['incorrect']:>10} "
-          f"{total['unsure']:>7} {acc:>9}")
+    print(
+        f"{'TOTAL':<26} {total['correct']:>8} {total['incorrect']:>10} "
+        f"{total['unsure']:>7} {acc:>9}"
+    )
 
     wrong = [r for r in labelled if r["human_verdict"].strip().lower() == "incorrect"]
     if wrong:
         print("\nIncorrect cases (model vs human):")
         for row in wrong:
             human = row["human_end_source"] or "?"
-            print(f"  case {row['case_id']}: {row['model_end_source']} "
-                  f"{row['model_local_date']} {row['model_local_time']} -> "
-                  f"{human} {row['human_local_date']} {row['human_local_time']} "
-                  f"| {row['human_notes'][:60]}")
+            print(
+                f"  case {row['case_id']}: {row['model_end_source']} "
+                f"{row['model_local_date']} {row['model_local_time']} -> "
+                f"{human} {row['human_local_date']} {row['human_local_time']} "
+                f"| {row['human_notes'][:60]}"
+            )

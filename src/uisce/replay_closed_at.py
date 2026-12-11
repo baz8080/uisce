@@ -74,33 +74,29 @@ def apply_stamps(closed_at, db_path, write):
         current = dict(conn.execute("SELECT id, status FROM cases"))
         existing = {
             case_id
-            for (case_id,) in conn.execute(
-                "SELECT id FROM cases WHERE closed_at IS NOT NULL"
-            )
+            for (case_id,) in conn.execute("SELECT id FROM cases WHERE closed_at IS NOT NULL")
         }
         updates = [
             (tag, case_id)
             for case_id, tag in closed_at.items()
-            if case_id in current
-            and case_id not in existing
-            and current[case_id] != "Open"
+            if case_id in current and case_id not in existing and current[case_id] != "Open"
         ]
         if write:
-            conn.executemany(
-                "UPDATE cases SET closed_at = ? WHERE id = ?", updates
-            )
+            conn.executemany("UPDATE cases SET closed_at = ? WHERE id = ?", updates)
     return updates, current
 
 
 def run(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--snapshots", required=True,
+        "--snapshots",
+        required=True,
         help="Directory of published uisce.db snapshots, named <release-tag>.db",
     )
     parser.add_argument("--db", default=DB_PATH, type=Path, help="DB to stamp")
     parser.add_argument(
-        "--write", action="store_true",
+        "--write",
+        action="store_true",
         help="Apply the stamps. Without it, report what would change and exit.",
     )
     args = parser.parse_args(argv)

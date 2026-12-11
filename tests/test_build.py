@@ -92,7 +92,9 @@ def test_readable_latest_keeps_newest_record():
     ]
     latest, unreadable = readable_latest(records)
     assert {c: r["inferred_at"] for c, r in latest.items()} == {
-        1: "2026-07-01T00:00:00+00:00", 2: "2026-06-15T00:00:00+00:00"}
+        1: "2026-07-01T00:00:00+00:00",
+        2: "2026-06-15T00:00:00+00:00",
+    }
     assert unreadable == []
 
 
@@ -168,8 +170,14 @@ class TestUnquotableWindows:
     so a prompt that began inventing windows would otherwise show up only as
     person-hours quietly falling."""
 
-    def _db(self, description, open_t="22:00", close_t="07:00",
-            first_date="2026-07-09", start_date="2026-07-09T14:00:00+00:00"):
+    def _db(
+        self,
+        description,
+        open_t="22:00",
+        close_t="07:00",
+        first_date="2026-07-09",
+        start_date="2026-07-09T14:00:00+00:00",
+    ):
         conn = sqlite3.connect(":memory:")
         conn.execute("""CREATE TABLE cases (id INTEGER PRIMARY KEY,
             description TEXT, start_date TEXT)""")
@@ -177,8 +185,9 @@ class TestUnquotableWindows:
             end_recurrence TEXT, end_window_open TEXT, end_window_close TEXT,
             end_window_first_date TEXT)""")
         conn.execute("INSERT INTO cases VALUES (1, ?, ?)", (description, start_date))
-        conn.execute("INSERT INTO inferred_cases VALUES (1, 'daily', ?, ?, ?)",
-                     (open_t, close_t, first_date))
+        conn.execute(
+            "INSERT INTO inferred_cases VALUES (1, 'daily', ?, ?, ?)", (open_t, close_t, first_date)
+        )
         return conn
 
     QUOTABLE = (
@@ -230,17 +239,23 @@ class TestUnquotableWindows:
 START = "2026-09-22T13:18:00+00:00"
 # case 244925 before and after its completion update: the rules abstain on
 # neither now, so the stale tests use a description they cannot read
-BOILERPLATE = (" We recommend that you allow 3-4 hours after the estimated restoration "
-               "time for your supply to fully return. Please take note of the following "
-               "reference number: GAL00121134. LA01")
-SCHEDULED = ("Mains repair works may cause supply disruptions to Shanbally and surrounding "
-             "areas in Co. Galway. Works are scheduled to take place from 2pm until "
-             "6:15pm on 22 September." + BOILERPLATE)
-COMPLETED = ("**11:31rn 23/09/2026 - Tá críoch leis an obair se o anois, agus beidh an "
-             "soláthar uisce ar ais chomh luath agus is féidir.** Seans go mbeidh cur "
-             "isteach ar an soláthar uisce i Shanbally. **Update 11:31am 23/09/2026** "
-             "Works are now complete and supply should have returned to all affected "
-             "areas. " + SCHEDULED)
+BOILERPLATE = (
+    " We recommend that you allow 3-4 hours after the estimated restoration "
+    "time for your supply to fully return. Please take note of the following "
+    "reference number: GAL00121134. LA01"
+)
+SCHEDULED = (
+    "Mains repair works may cause supply disruptions to Shanbally and surrounding "
+    "areas in Co. Galway. Works are scheduled to take place from 2pm until "
+    "6:15pm on 22 September." + BOILERPLATE
+)
+COMPLETED = (
+    "**11:31rn 23/09/2026 - Tá críoch leis an obair se o anois, agus beidh an "
+    "soláthar uisce ar ais chomh luath agus is féidir.** Seans go mbeidh cur "
+    "isteach ar an soláthar uisce i Shanbally. **Update 11:31am 23/09/2026** "
+    "Works are now complete and supply should have returned to all affected "
+    "areas. " + SCHEDULED
+)
 INVESTIGATING = "We are investigating reports of supply disruptions to Shanbally."
 
 
@@ -248,8 +263,10 @@ class TestRun:
     def _wire(self, tmp_path, monkeypatch, description, records):
         db, jsonl = tmp_path / "uisce.db", tmp_path / "inferred.jsonl"
         conn = make_cases_table(sqlite3.connect(db))
-        conn.execute("INSERT INTO cases (id, description, start_date, status) "
-                     "VALUES (1, ?, ?, 'Open')", (description, START))
+        conn.execute(
+            "INSERT INTO cases (id, description, start_date, status) VALUES (1, ?, ?, 'Open')",
+            (description, START),
+        )
         conn.commit()
         conn.close()
         jsonl.write_text("".join(json.dumps(r) + "\n" for r in records))
@@ -258,24 +275,31 @@ class TestRun:
             monkeypatch.setattr(module, "JSONL_PATH", jsonl)
         return db, jsonl
 
-    def _record(self, description=SCHEDULED, inferred_at="2026-09-22T20:00:00+00:00",
-                **result):
+    def _record(self, description=SCHEDULED, inferred_at="2026-09-22T20:00:00+00:00", **result):
         return inference.build_record(
-            1, description, START,
-            {"end_source": "scheduled_end_with_time", "local_date": "2026-09-22",
-             "local_time": "18:15"} | result,
-            inferred_at=inferred_at)
+            1,
+            description,
+            START,
+            {
+                "end_source": "scheduled_end_with_time",
+                "local_date": "2026-09-22",
+                "local_time": "18:15",
+            }
+            | result,
+            inferred_at=inferred_at,
+        )
 
     def _published(self, db):
-        return sqlite3.connect(db).execute(
-            "SELECT end_inferred_at, end_source, end_local_time FROM inferred_cases"
-        ).fetchall()
+        return (
+            sqlite3.connect(db)
+            .execute("SELECT end_inferred_at, end_source, end_local_time FROM inferred_cases")
+            .fetchall()
+        )
 
     def test_a_value_build_cannot_read_is_left_out_with_a_warning(
         self, tmp_path, monkeypatch, capsys
     ):
-        db, _ = self._wire(tmp_path, monkeypatch, SCHEDULED,
-                           [self._record(local_time="24:00")])
+        db, _ = self._wire(tmp_path, monkeypatch, SCHEDULED, [self._record(local_time="24:00")])
         build.run()
         assert self._published(db) == []
         out = capsys.readouterr().out
@@ -284,30 +308,41 @@ class TestRun:
     def test_an_unreadable_record_superseded_by_a_readable_one_is_not_warned(
         self, tmp_path, monkeypatch, capsys
     ):
-        self._wire(tmp_path, monkeypatch, SCHEDULED, [
-            self._record(local_time="24:00") | {"model": inference.MODEL_NAME},
-            self._record(inferred_at="2026-09-23T00:00:00+00:00")
-            | {"model": inference.MODEL_NAME},
-        ])
+        self._wire(
+            tmp_path,
+            monkeypatch,
+            SCHEDULED,
+            [
+                self._record(local_time="24:00") | {"model": inference.MODEL_NAME},
+                self._record(inferred_at="2026-09-23T00:00:00+00:00")
+                | {"model": inference.MODEL_NAME},
+            ],
+        )
         build.run()
         assert "::warning::" not in capsys.readouterr().out
 
-    def test_an_unreadable_window_falls_back_to_the_previous_record(
-        self, tmp_path, monkeypatch
-    ):
-        db, _ = self._wire(tmp_path, monkeypatch, SCHEDULED, [
-            self._record(),
-            self._record(inferred_at="2026-09-23T00:00:00+00:00", recurrence="daily",
-                         window_open="7:00", window_close="22:00",
-                         window_first_date="2026-09-22"),
-        ])
+    def test_an_unreadable_window_falls_back_to_the_previous_record(self, tmp_path, monkeypatch):
+        db, _ = self._wire(
+            tmp_path,
+            monkeypatch,
+            SCHEDULED,
+            [
+                self._record(),
+                self._record(
+                    inferred_at="2026-09-23T00:00:00+00:00",
+                    recurrence="daily",
+                    window_open="7:00",
+                    window_close="22:00",
+                    window_first_date="2026-09-22",
+                ),
+            ],
+        )
         build.run()
         assert self._published(db) == [
-            ("2026-09-22T20:00:00+00:00", "scheduled_end_with_time", "18:15")]
+            ("2026-09-22T20:00:00+00:00", "scheduled_end_with_time", "18:15")
+        ]
 
-    def test_a_failure_part_way_leaves_the_previous_table_standing(
-        self, tmp_path, monkeypatch
-    ):
+    def test_a_failure_part_way_leaves_the_previous_table_standing(self, tmp_path, monkeypatch):
         db, _ = self._wire(tmp_path, monkeypatch, SCHEDULED, [self._record()])
         build.run()
 
@@ -325,39 +360,41 @@ class TestRun:
         db, _ = self._wire(tmp_path, monkeypatch, INVESTIGATING, [self._record()])
         build.run()
         assert self._published(db) == [
-            ("2026-09-22T20:00:00+00:00", "scheduled_end_with_time", "18:15")]
+            ("2026-09-22T20:00:00+00:00", "scheduled_end_with_time", "18:15")
+        ]
         out = capsys.readouterr().out
         assert "::warning::1 case(s) publish a record uisce-infer would redo" in out
         assert out.rstrip().endswith(": 1")
 
-    def test_a_record_from_a_retired_extractor_is_warned_too(
-        self, tmp_path, monkeypatch, capsys
-    ):
-        self._wire(tmp_path, monkeypatch, SCHEDULED,
-                   [self._record() | {"model": "rules-v1"}])
+    def test_a_record_from_a_retired_extractor_is_warned_too(self, tmp_path, monkeypatch, capsys):
+        self._wire(tmp_path, monkeypatch, SCHEDULED, [self._record() | {"model": "rules-v1"}])
         build.run()
         assert "::warning::1 case(s)" in capsys.readouterr().out
 
     def test_an_implausible_start_is_named_in_a_warning(self, tmp_path, monkeypatch, capsys):
-        db, _ = self._wire(tmp_path, monkeypatch, SCHEDULED,
-                           [self._record() | {"model": inference.MODEL_NAME}])
+        db, _ = self._wire(
+            tmp_path, monkeypatch, SCHEDULED, [self._record() | {"model": inference.MODEL_NAME}]
+        )
         with sqlite3.connect(db) as conn:
-            conn.execute("INSERT INTO cases (id, start_date) VALUES (7, ?)",
-                         ("0206-08-10T10:15:00+00:00",))
+            conn.execute(
+                "INSERT INTO cases (id, start_date) VALUES (7, ?)", ("0206-08-10T10:15:00+00:00",)
+            )
         build.run()
         assert "::warning::1 case(s) carry a start_date before 2000" in capsys.readouterr().out
 
     def test_a_current_record_raises_no_warning(self, tmp_path, monkeypatch, capsys):
-        self._wire(tmp_path, monkeypatch, SCHEDULED,
-                   [self._record() | {"model": inference.MODEL_NAME}])
+        self._wire(
+            tmp_path, monkeypatch, SCHEDULED, [self._record() | {"model": inference.MODEL_NAME}]
+        )
         build.run()
         assert "::warning::" not in capsys.readouterr().out
 
     def test_a_bilingual_completion_reaches_the_table_from_a_rules_only_run(
         self, tmp_path, monkeypatch, capsys
     ):
-        db, jsonl = self._wire(tmp_path, monkeypatch, COMPLETED,
-                               [self._record() | {"model": "rules-v1"}])
+        db, jsonl = self._wire(
+            tmp_path, monkeypatch, COMPLETED, [self._record() | {"model": "rules-v1"}]
+        )
         inference.run(["--rules-only"])
         build.run()
         assert self._published(db)[0][1:] == ("completion_update", "11:31")

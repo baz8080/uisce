@@ -14,10 +14,10 @@ from pathlib import Path
 SITE_HTML = (Path(__file__).resolve().parent.parent / "src" / "uisce" / "site.html").read_text()
 
 
-def _view(fn, until):
+def _view(start, until):
     """The body of one render function, so a claim about the county view cannot
     be satisfied by wording that only appears in the area view."""
-    body = SITE_HTML[SITE_HTML.index(fn):]
+    body = SITE_HTML[SITE_HTML.index(start) :]
     return body[: body.index(until)]
 
 
@@ -88,7 +88,7 @@ def test_a_search_hit_is_a_link_to_the_page_and_not_just_a_county_jump():
     same href/click split the overview rows do: an area goes to its page, a
     county keeps the click in the app but still yields c/<county>.html."""
     assert (
-        "href: (c, t) => !t ? `c/${slug(c)}.html` : t.startsWith(\"z/\") ? t"
+        'href: (c, t) => !t ? `c/${slug(c)}.html` : t.startsWith("z/") ? t'
         " : `a/${slug(c)}/${t}.html`,"
     ) in SITE_HTML
     assert "pick: (c, t) => { if (t) return false; goCounty(c); return true; }" in SITE_HTML

@@ -129,7 +129,7 @@ Text: "Update 9:17am 2/06/2026: Works are now complete."
 
 Example (nothing found):
 {"notes":"No completion phrase and no scheduled end time or date in any block. No repeating window.","end_source":"not_found","local_date":null,"local_time":null,"recurrence":"none","window_open":null,"window_close":null,"window_first_date":null}
-""" # noqa: E501
+"""  # noqa: E501
 
 
 def hash_description(description):
@@ -153,12 +153,18 @@ def unreadable_fields(result):
     The prompt asks for "HH:MM" and "YYYY-MM-DD", and nothing made the model
     comply: a "24:00", "5pm" or "28/04/2026" written to the JSONL raised in
     build.py and failed every CI build after it."""
-    fields = [f for f in ("local_time", "window_open", "window_close")
-              if result.get(f) is not None
-              and not (isinstance(result[f], str) and _CLOCK.fullmatch(result[f]))]
-    fields += [f for f in ("local_date", "window_first_date")
-               if result.get(f) is not None
-               and not (isinstance(result[f], str) and _is_iso_date(result[f]))]
+    fields = [
+        f
+        for f in ("local_time", "window_open", "window_close")
+        if result.get(f) is not None
+        and not (isinstance(result[f], str) and _CLOCK.fullmatch(result[f]))
+    ]
+    fields += [
+        f
+        for f in ("local_date", "window_first_date")
+        if result.get(f) is not None
+        and not (isinstance(result[f], str) and _is_iso_date(result[f]))
+    ]
     return fields
 
 
@@ -176,8 +182,11 @@ def readable_latest(records):
         current = pick.get(record["case_id"])
         if current is None or record["inferred_at"] > current["inferred_at"]:
             pick[record["case_id"]] = record
-    newer = [r for case_id, r in bad.items()
-             if case_id not in latest or r["inferred_at"] > latest[case_id]["inferred_at"]]
+    newer = [
+        r
+        for case_id, r in bad.items()
+        if case_id not in latest or r["inferred_at"] > latest[case_id]["inferred_at"]
+    ]
     return latest, newer
 
 
@@ -196,17 +205,19 @@ def get_last_hash_by_case_id(jsonl_path):
     whose newest record build.py cannot read is left out, so it is redone."""
     if not jsonl_path.exists():
         return {}
-    with open(jsonl_path) as f:
-        return current_states(*readable_latest(json.loads(line) for line in f if line.strip()))
+    with open(jsonl_path) as jsonl:
+        return current_states(*readable_latest(json.loads(line) for line in jsonl if line.strip()))
 
 
 def is_current(state, description):
     if state is None:
         return False
     digest, version, model = state
-    return (digest == hash_description(description)
-            and version == PROMPT_VERSION
-            and model in (MODEL_NAME, RULES_VERSION))
+    return (
+        digest == hash_description(description)
+        and version == PROMPT_VERSION
+        and model in (MODEL_NAME, RULES_VERSION)
+    )
 
 
 def cases_needing_inference(conn, last_state_by_case_id, force=False):
@@ -273,10 +284,14 @@ def _normalise(result):
     if result.get("window_close") == "24:00":
         result["window_close"] = "00:00"
     local_date = result.get("local_date")
-    if result.get("local_time") == "24:00" and isinstance(local_date, str) \
-            and _is_iso_date(local_date):
-        result["local_date"] = (date.fromisoformat(result["local_date"])
-                                + timedelta(days=1)).isoformat()
+    if (
+        result.get("local_time") == "24:00"
+        and isinstance(local_date, str)
+        and _is_iso_date(local_date)
+    ):
+        result["local_date"] = (
+            date.fromisoformat(result["local_date"]) + timedelta(days=1)
+        ).isoformat()
         result["local_time"] = "00:00"
     return result
 
@@ -294,8 +309,7 @@ def parse_response(response_text):
     return result
 
 
-def build_record(case_id, description, start_date, result, model=MODEL_NAME,
-                 inferred_at=None):
+def build_record(case_id, description, start_date, result, model=MODEL_NAME, inferred_at=None):
     return {
         "case_id": case_id,
         "description_hash": hash_description(description),
@@ -318,21 +332,30 @@ def build_record(case_id, description, start_date, result, model=MODEL_NAME,
 
 def run(argv=None):
     parser = argparse.ArgumentParser(description="Infer end-time signals for cases")
-    parser.add_argument("--force", action="store_true",
-                        help="re-infer every case, even if description and prompt version match")
-    parser.add_argument("--limit", type=int, default=None,
-                        help="stop after N cases (useful on slow local hardware)")
-    parser.add_argument("--rules-only", action="store_true",
-                        help="answer what the rules cover and leave the rest for a run with "
-                             "a local LLM (what CI does, having no model)")
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="re-infer every case, even if description and prompt version match",
+    )
+    parser.add_argument(
+        "--limit", type=int, default=None, help="stop after N cases (useful on slow local hardware)"
+    )
+    parser.add_argument(
+        "--rules-only",
+        action="store_true",
+        help="answer what the rules cover and leave the rest for a run with "
+        "a local LLM (what CI does, having no model)",
+    )
     args = parser.parse_args(argv)
 
     last_state_by_case_id = get_last_hash_by_case_id(JSONL_PATH)
     cases = get_cases_needing_inference(DB_PATH, last_state_by_case_id, force=args.force)
     if args.limit is not None:
         cases = cases[: args.limit]
-    print(f"{len(cases)} cases to process ({RULES_VERSION} first, "
-          f"falling back to {MODEL_NAME} prompt v{PROMPT_VERSION})")
+    print(
+        f"{len(cases)} cases to process ({RULES_VERSION} first, "
+        f"falling back to {MODEL_NAME} prompt v{PROMPT_VERSION})"
+    )
 
     # Rules first, LLM fallback (notes/rules-vs-llm-end-times.md). The session
     # is only opened on the first abstention, so a run the rules fully cover
@@ -369,7 +392,10 @@ def run(argv=None):
                 counts[model] += 1
 
                 record = build_record(
-                    case["id"], case["description"], case["start_date"], result,
+                    case["id"],
+                    case["description"],
+                    case["start_date"],
+                    result,
                     model=model,
                 )
 
@@ -377,14 +403,16 @@ def run(argv=None):
                 out.flush()
                 if i % 5 == 0:
                     print(f"{i}/{len(cases)} done")
-            except Exception as e:
+            except Exception as error:
                 failed += 1
-                print(f"Failed case {case['id']}: {e}")
+                print(f"Failed case {case['id']}: {error}")
                 out.flush()
-    print(f"{counts[RULES_VERSION]} cases answered by {RULES_VERSION}, "
-          f"{counts[MODEL_NAME]} by {MODEL_NAME}"
-          + (f", {left_for_llm} left for the LLM" if args.rules_only else "")
-          + (f", {failed} failed" if failed else ""))
+    print(
+        f"{counts[RULES_VERSION]} cases answered by {RULES_VERSION}, "
+        f"{counts[MODEL_NAME]} by {MODEL_NAME}"
+        + (f", {left_for_llm} left for the LLM" if args.rules_only else "")
+        + (f", {failed} failed" if failed else "")
+    )
 
     # A failed case writes no record, so the next run picks it up again and the
     # corpus is short one answer until it does. Exiting 0 on that made a run

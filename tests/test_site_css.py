@@ -42,7 +42,7 @@ def _block(css, open_brace):
         elif css[i] == "}":
             depth -= 1
             if depth == 0:
-                return css[open_brace + 1:i], i + 1
+                return css[open_brace + 1 : i], i + 1
         i += 1
     raise AssertionError("unbalanced braces in stylesheet")
 
@@ -71,7 +71,7 @@ SPARES_UNTIL_FOUND = ':not([hidden="until-found"])'
 SIMPLE = r"\*|#[\w-]+|\.[\w-]+|\[[^\]]*\]|:not\([^)]*\)|::?[\w-]+|[a-zA-Z][\w-]*"
 
 
-def _matches(sel, el):
+def _matches(sel, element):
     """Does `sel` select `el`?
 
     Only the subject — the last compound selector — is read; an ancestor or
@@ -83,37 +83,39 @@ def _matches(sel, el):
         if simple == "*":
             continue
         if simple.startswith("#"):
-            if simple[1:] != el.get("id"):
+            if simple[1:] != element.get("id"):
                 return False
         elif simple.startswith("."):
-            if simple[1:] not in el.get("classes", ()):
+            if simple[1:] not in element.get("classes", ()):
                 return False
         elif simple.startswith("["):
             # the only attribute either page selects on
             if simple.strip("[]").split("=")[0].strip() != "hidden":
                 return False
         elif simple == SPARES_UNTIL_FOUND:
-            continue   # these pages set plain `hidden`, never until-found
+            continue  # these pages set plain `hidden`, never until-found
         elif simple.startswith(":"):
-            return False   # :hover, :focus-visible — not a resting state
-        elif simple != el.get("tag"):
+            return False  # :hover and :focus-visible are not resting states
+        elif simple != element.get("tag"):
             return False
     return True
 
 
 def _specificity(sel):
-    return (len(re.findall(r"#[\w-]+", sel)),
-            len(re.findall(r"\.[\w-]+|\[[^\]]*\]|:(?!:|not\()[\w-]+", sel)),
-            len(re.findall(r"(?:^|[\s>+~])([a-zA-Z][\w-]*)", sel)))
+    return (
+        len(re.findall(r"#[\w-]+", sel)),
+        len(re.findall(r"\.[\w-]+|\[[^\]]*\]|:(?!:|not\()[\w-]+", sel)),
+        len(re.findall(r"(?:^|[\s>+~])([a-zA-Z][\w-]*)", sel)),
+    )
 
 
-def _winning(rules, el, media):
+def _winning(rules, element, media):
     """The value the cascade gives `el` in `media`, or None where no author rule
     applies — for `display`, that is where the UA stylesheet's
     `[hidden] { display: none }` stands."""
     best, winner = None, None
     for order, (sel, value, important, rule_media) in enumerate(rules):
-        if rule_media not in (None, media) or not _matches(sel, el):
+        if rule_media not in (None, media) or not _matches(sel, element):
             continue
         key = (important, _specificity(sel), order)
         if best is None or key > best:
@@ -128,11 +130,11 @@ def _contexts(rules):
 
 def _assert_hidden_stays_hidden(path, elements):
     rules = _rules(_stylesheet(path))
-    for el in elements:
+    for element in elements:
         for media in _contexts(rules):
-            display = _winning(rules, el, media)
+            display = _winning(rules, element, media)
             assert display in (None, "none"), (
-                f"{path.name}: {el} is display:{display} while [hidden] is set"
+                f"{path.name}: {element} is display:{display} while [hidden] is set"
                 f"{'' if media is None else ' under ' + media}"
                 " — the UA rule for the hidden attribute needs an author rule to"
                 " beat this one, or the element stays on screen"
@@ -140,8 +142,9 @@ def _assert_hidden_stays_hidden(path, elements):
 
 
 def test_a_hidden_rule_that_spares_until_found_still_hides_these_pages():
-    rules = _rules('[hidden]:not([hidden="until-found"]) { display: none !important; }'
-                   " #v { display: flex; }")
+    rules = _rules(
+        '[hidden]:not([hidden="until-found"]) { display: none !important; } #v { display: flex; }'
+    )
     assert _winning(rules, {"tag": "div", "id": "v"}, None) == "none"
     assert _specificity('[hidden]:not([hidden="until-found"])') == (0, 2, 0)
 
@@ -158,7 +161,8 @@ class TestHiddenViews:
 
     def test_every_view_container_is_hidden_when_the_attribute_is_set(self):
         _assert_hidden_stays_hidden(
-            SITE_HTML, [{"tag": "div", "id": vid} for vid in self._view_ids()])
+            SITE_HTML, [{"tag": "div", "id": vid} for vid in self._view_ids()]
+        )
 
     def test_the_overview_still_reorders_itself_on_a_phone(self):
         # the flex column carries the narrow-screen ordering; the fix must not
@@ -167,16 +171,20 @@ class TestHiddenViews:
         narrow = [m for m in _contexts(rules) if m and "640px" in m]
         assert narrow, "the narrow-screen media query went missing"
         assert _winning(rules, {"tag": "div", "id": "overview"}, narrow[0]) == "none"
-        visible = [v for sel, v, _, m in rules
-                   if m == narrow[0] and sel.strip() == "#overview"]
+        visible = [v for sel, v, _, m in rules if m == narrow[0] and sel.strip() == "#overview"]
         assert visible == ["flex"]
 
     def test_the_search_filter_can_still_hide_a_row(self):
         # areas.html hides list rows, sections and the jump nav the same way
-        _assert_hidden_stays_hidden(AREAS_HTML, [
-            {"tag": "li"}, {"tag": "li", "classes": {"unplaced"}},
-            {"tag": "section"}, {"tag": "nav"},
-        ])
+        _assert_hidden_stays_hidden(
+            AREAS_HTML,
+            [
+                {"tag": "li"},
+                {"tag": "li", "classes": {"unplaced"}},
+                {"tag": "section"},
+                {"tag": "nav"},
+            ],
+        )
 
 
 class TestTheSharedSubLineRule:
@@ -212,9 +220,7 @@ class TestTheSharedSubLineRule:
             re.S,
         ), body[:300]
 
-    @pytest.mark.parametrize(
-        "prop,expected", [("color", "var(--muted)"), ("font-size", "12.5px")]
-    )
+    @pytest.mark.parametrize("prop,expected", [("color", "var(--muted)"), ("font-size", "12.5px")])
     def test_the_shared_values_win_in_every_media_context(self, prop, expected):
         """base.css also carries `header .sub`, which sets both of these. It
         loses on specificity — one class and one type against two classes — and
@@ -243,6 +249,7 @@ class TestTheSharedSubLineRule:
         statusui existed to end."""
         assert ".chead + .sub" in statusui.base_css()
         assert ".chead + .sub" not in SITE_CSS.read_text()
+
 
 class TestListsTakeBackTheUserAgentIndent:
     """base.css resets margin but not padding, so a bare <ul> keeps the user

@@ -50,8 +50,13 @@ class TestWhichAreasGetOne:
 
     @pytest.mark.parametrize(
         "code",
-        ["ed:Carlow:Agha", "ed:Cavan:Dunmakeever/Benbrack/Derrynananta",
-         "02341-rest", "17364-rest", UNPLACED],
+        [
+            "ed:Carlow:Agha",
+            "ed:Cavan:Dunmakeever/Benbrack/Derrynananta",
+            "02341-rest",
+            "17364-rest",
+            UNPLACED,
+        ],
         ids=["ed", "ed-with-slashes", "city-residual", "city-residual-cork", "unplaced"],
     )
     def test_a_bucket_that_is_not_a_place_does_not(self, code):
@@ -62,25 +67,25 @@ class TestWhichAreasGetOne:
         file changes shape these move, and the choice deserves re-making rather
         than inheriting."""
         codes = {}
-        with open(SA_TOWNS_PATH, newline="", encoding="utf-8") as fh:
-            for r in csv.DictReader(fh):
-                codes.setdefault(r["town_code"], (r["town_name"], r["town_county"]))
+        with open(SA_TOWNS_PATH, newline="", encoding="utf-8") as csv_file:
+            for row in csv.DictReader(csv_file):
+                codes.setdefault(row["town_code"], (row["town_name"], row["town_county"]))
         assert len(codes) == 3717
         assert sum(1 for c in codes if area_has_page(c)) == 904
         assert sum(1 for c in codes if c.startswith("ed:")) == 2808
         # every ED is "Around somewhere", which is why none of them is a page
-        assert all(n.startswith("Around ") for c, (n, _) in codes.items()
-                   if c.startswith("ed:"))
+        assert all(n.startswith("Around ") for c, (n, _) in codes.items() if c.startswith("ed:"))
 
     def test_the_path_is_unique_over_every_area_in_the_file(self):
         """A code is not a filename, so the path is keyed on county and name.
         Name alone is not enough — 185 repeat across counties."""
         codes = {}
-        with open(SA_TOWNS_PATH, newline="", encoding="utf-8") as fh:
-            for r in csv.DictReader(fh):
-                codes.setdefault(r["town_code"], (r["town_name"], r["town_county"]))
-        paths = [area_path(county, name) for code, (name, county) in codes.items()
-                 if area_has_page(code)]
+        with open(SA_TOWNS_PATH, newline="", encoding="utf-8") as csv_file:
+            for row in csv.DictReader(csv_file):
+                codes.setdefault(row["town_code"], (row["town_name"], row["town_county"]))
+        paths = [
+            area_path(county, name) for code, (name, county) in codes.items() if area_has_page(code)
+        ]
         assert len(set(paths)) == len(paths) == 904
         assert all(p.startswith("a/") and p.endswith(".html") for p in paths)
 
@@ -116,8 +121,8 @@ class TestThePage:
         page = (tmp_path / area_path("Carlow", "Testtown")).read_text()
         table = re.search(r'<section id="months">.*?</section>', page, re.S).group(0)
         assert '<th scope="row">2026-05</th>' in table
-        assert "<td>1</td>" in table          # the one outage
-        assert "2026-04" not in table         # no notice, no row
+        assert "<td>1</td>" in table  # the one outage
+        assert "2026-04" not in table  # no notice, no row
 
     def test_a_month_row_carries_the_four_counts_and_nothing_estimated(self, tmp_path):
         _write(tmp_path, [_case(work_category="essential_works")])
@@ -132,22 +137,35 @@ class TestThePage:
         assert "Burst Water Main - Carlow" in page
         assert "1,000 people" in page
 
-    @pytest.mark.parametrize("n,expected", [(2, "1 other area,"), (4, "3 other areas,")])
-    def test_it_says_when_a_notice_is_listed_in_more_than_one_area(self, n, expected):
+    @pytest.mark.parametrize("area_count,expected", [(2, "1 other area,"), (4, "3 other areas,")])
+    def test_it_says_when_a_notice_is_listed_in_more_than_one_area(self, area_count, expected):
         """One event published as pins in several areas appears in each of their
         histories. Meeting the same burst twice reads as double-counting unless
         the row says so — the app's area view carries the same note.
 
         The fixture corpus has one area, so the rule is exercised on the
         renderer rather than end to end."""
-        event = {"ref": "R", "title": "Burst", "sev": "outage",
-                 "start": "2026-05-01", "areas": n}
+        event = {
+            "ref": "R",
+            "title": "Burst",
+            "sev": "outage",
+            "start": "2026-05-01",
+            "areas": area_count,
+        }
         assert expected in _events_html([event], listed_in="area")
 
     def test_a_row_prints_no_estimate_of_the_people_affected(self):
         row = _events_html(
-            [{"ref": "R", "title": "Burst", "sev": "outage",
-              "start": "2026-05-01", "areas": 4, "people": 3775}],
+            [
+                {
+                    "ref": "R",
+                    "title": "Burst",
+                    "sev": "outage",
+                    "start": "2026-05-01",
+                    "areas": 4,
+                    "people": 3775,
+                }
+            ],
             listed_in="area",
         )
         assert "3,775" not in row and "people" not in row
@@ -156,8 +174,7 @@ class TestThePage:
         """It de-duplicates, so every event on it is there once and saying
         "also published in 3 other areas" would be answering a question the
         page has not raised."""
-        event = {"ref": "R", "title": "Burst", "sev": "outage",
-                 "start": "2026-05-01", "areas": 4}
+        event = {"ref": "R", "title": "Burst", "sev": "outage", "start": "2026-05-01", "areas": 4}
         assert "other area" not in _events_html([event])
 
     def test_the_description_is_true_of_an_uncapped_list(self, tmp_path):
@@ -218,8 +235,8 @@ MONTHS = ["2026-04", "2026-05", "2026-06"]
 
 class TestTheDayBar:
     def test_a_notice_colours_its_first_charged_day_to_its_last(self):
-        [(ym, cells)] = area_bars([_notice(end="2026-05-03")], MONTHS, "2026-05-10")
-        assert ym == "2026-05" and len(cells) == 31
+        [(month_key, cells)] = area_bars([_notice(end="2026-05-03")], MONTHS, "2026-05-10")
+        assert month_key == "2026-05" and len(cells) == 31
         assert cells[:4] == ["outage", "outage", "outage", ""]
 
     def test_a_window_that_opens_after_publication_starts_the_colour_there(self):
@@ -273,9 +290,7 @@ class TestTheRestOfTheSite:
 
     def test_the_county_page_links_one_directory_up(self, tmp_path):
         _write(tmp_path)
-        assert 'href="../a/carlow/testtown.html"' in (
-            tmp_path / "c" / "carlow.html"
-        ).read_text()
+        assert 'href="../a/carlow/testtown.html"' in (tmp_path / "c" / "carlow.html").read_text()
 
     def test_the_payload_carries_the_slug_exactly_when_there_is_a_page(self, tmp_path):
         site = build_site([_case()], NOW, TOWNS)

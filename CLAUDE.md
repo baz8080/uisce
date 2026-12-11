@@ -83,6 +83,7 @@ with the evidence that closed them.
 | **A supply notice is counted for the county its supply zone is run from**, where its main is counted, and for the county the feed names when no pin is in a zone (`counted_county`: most pins, the feed's county on a tie). It moved 265 of 12,783 notices and 18 of 156 letters by one; Meath went 25th to 24th. The lists, `outage_notices`, the median, the bar and the area pages stay with the feed's county, and the county page says how many of its notices count elsewhere. Leaving it, and splitting crossing zones' mains by Census population, were measured and rejected. | statuspage-methodology.md - "A notice counted by its zone's county" (2026-11-23) |
 | The county bar is red when an outage notice stands anywhere in the county, and stays so: it disagrees with a rate by construction (38 of 67 A and B months red on half their days) and the page says what red means. Shading a day by places hit (48% of red county-days have one or two) and grading each day on the letter's cuts (57% within a band of the month's) were measured and rejected. | statuspage-methodology.md - "Every supply notice per 100 km of main" (2026-11-23) |
 | **The letter counts every supply notice per 100 km of main**: events that are not quality notices, planned works included ("repairs are fair game", owner), `planned` split off by `work_type`. Cuts are **A below 2, B below 3, C below 4, D below 6, E below 8, F at 8**, fixed whole numbers re-fitted yearly; even steps and archive quantiles were declined. All 847 investigations count: pairing them off moves 5 of 156 letters. A re-cut of the outage count, a letter per zone, per area or on time to complete, and no letter at all were measured and rejected. Re-measure with `uv run uisce-eval-grading`. **Do not tune the letter to one county's reputation**: no figure the feed supports makes Kildare a bad county. | statuspage-methodology.md - "Every supply notice per 100 km of main" (2026-11-23); the letter it replaced is archive/outage-letter.md |
+| `resolve_case` is not split, and `build_site` is split no further by moves (grouping its accumulators is on the roadmap). Formatting and short names are guarded on changed lines by `uisce-check-style`. | code-health.md - "Declined" (2026-12-11) |
 | A purge (cases gone from the feed in one build, over the guard's 1%) and an odd month (the newest finished month's national rate outside 3 to 5.5) are raised as **GitHub issues** by the data build's last step, `uisce-check`, once per occurrence: a title any issue already carries, open or closed, is skipped. A log `::warning::` (missed), failing the build and "none while one is open" were rejected. | data-quality.md - "The build raises an issue for a purge, and for an odd month" (2026-11-23) |
 | A notice that Uisce Éireann is **investigating reports of lost supply is an outage notice** (owner, 2026-11-23): red on the bars, in `outage_notices`, the median and the ten longest. It restated the median upward by 0.2h to 2.7h in each month from May to October and took the notices that never report an end to about one in ten. 201 of 847 are probably one incident published twice and are counted twice; pairing stays unbuilt. A display-only class of its own was rejected. | data-quality.md - "an investigation is an outage notice, and still is not paired" (2026-11-23) |
 
@@ -114,8 +115,9 @@ with the evidence that closed them.
   re-stamped `start_date` or a `status` the extraction outranks is what that looks like in code.
   One line where one will do; a paragraph of reasoning belongs in the commit message or `notes/`.
   No docstring on a test whose name already says what it asserts.
-- `uv run ruff check` and `uv run pytest` before anything ships, in that order — it is the order
-  CI runs them in, and ruff failing first means the suite never runs there at all. The payload-shape tests in `tests/test_site.py` are guards:
+- `uv run ruff format --check`, `uv run ruff check`, `uv run uisce-check-style` and `uv run pytest`
+  before anything ships, in that order - it is the order CI runs them in, and a failure early
+  means the suite never runs there at all. Names and layout follow [docs/code-style.md](docs/code-style.md). The payload-shape tests in `tests/test_site.py` are guards:
   when one fails because a key was added, that is the guard working.
 - The `cases` schema is declared once, as `CASE_COLUMNS` in `pipeline.py`. `create_db`,
   `DB_CASE_COLUMNS`, the `V1`/`REQUIRED` migration sets and the test fixtures all derive from it.
@@ -146,5 +148,6 @@ uv run uisce-build-inferred  # rebuild inferred_cases from the JSONL
 uv run uisce-site            # build out/site/
 uv run uisce-eval-grading    # re-measure what the letter rests on; --cuts tries others
 uv run uisce-check           # the data build's last step: findings for scripts/open-check-issues.sh
+uv run uisce-check-style     # short names and dated-owner comments on the branch's changed lines
 uv run pytest
 ```

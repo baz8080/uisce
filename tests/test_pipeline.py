@@ -116,8 +116,11 @@ class TestMapCases:
 class TestRestorePins:
     def _db(self, tmp_path):
         db_path = tmp_path / "u.db"
-        cases = [case_record(
-            id=1, full_lat=53.123456, full_lon=-6.5, rounded_lat=53.1235, rounded_lon=-6.5)]
+        cases = [
+            case_record(
+                id=1, full_lat=53.123456, full_lon=-6.5, rounded_lat=53.1235, rounded_lon=-6.5
+            )
+        ]
         skip_geocoding(cases, db_path)
         pipeline.create_db(cases, db_path)
         return db_path
@@ -130,8 +133,7 @@ class TestRestorePins:
 
     def test_a_case_never_pinned_is_set_aside(self, tmp_path):
         pinned = case_record(id=3, full_lat=1.0, full_lon=2.0, rounded_lat=1.0, rounded_lon=2.0)
-        kept, unplaced = pipeline.restore_pins(
-            [case_record(id=2), pinned], self._db(tmp_path))
+        kept, unplaced = pipeline.restore_pins([case_record(id=2), pinned], self._db(tmp_path))
         assert unplaced == [2]
         assert kept == [pinned]
 
@@ -200,17 +202,19 @@ class LiveFeed:
         if params.get("returnCountOnly"):
             return FakeResponse({"count": len(self.ids)})
         after = int(re.fullmatch(r"OBJECTID > (-?\d+)", params["where"]).group(1))
-        n = min(params["resultRecordCount"], self.cap or params["resultRecordCount"])
+        page_size = min(params["resultRecordCount"], self.cap or params["resultRecordCount"])
         # storage order unless asked, and a server that ignores the ask
         by_key = params.get("orderByFields") == "OBJECTID" and self.ordered
         rest = [i for i in (sorted(self.ids) if by_key else self.ids) if i > after]
         self.pages += 1
         if self.pages == 1 and self.after_first_page:
             self.after_first_page(self)
-        return FakeResponse({
-            "features": [{"attributes": {"OBJECTID": i}} for i in rest[:n]],
-            "exceededTransferLimit": len(rest) > n,
-        })
+        return FakeResponse(
+            {
+                "features": [{"attributes": {"OBJECTID": i}} for i in rest[:page_size]],
+                "exceededTransferLimit": len(rest) > page_size,
+            }
+        )
 
 
 class TestDownloadCases:
@@ -232,15 +236,21 @@ class TestDownloadCases:
 
     def _vanished_live(self, feed):
         conn = make_cases_table(sqlite3.connect(":memory:"))
-        pipeline.load_cases(conn, [case_record(id=i, status="Open") for i in feed.ids],
-                            now="2026-09-01T00:00:00+00:00")
+        pipeline.store_cases(
+            conn,
+            [case_record(id=i, status="Open") for i in feed.ids],
+            now="2026-09-01T00:00:00+00:00",
+        )
         features = download_cases(feed)
         pipeline.check_download_complete(features, len(feed.ids))
-        pipeline.load_cases(conn, [case_record(id=i, status="Open")
-                                   for i in self._ids(features)],
-                            now="2026-09-02T00:00:00+00:00")
+        pipeline.store_cases(
+            conn,
+            [case_record(id=i, status="Open") for i in self._ids(features)],
+            now="2026-09-02T00:00:00+00:00",
+        )
         return sorted(
-            i for (i,) in conn.execute("SELECT id FROM cases WHERE vanished_at IS NOT NULL")
+            i
+            for (i,) in conn.execute("SELECT id FROM cases WHERE vanished_at IS NOT NULL")
             if i in set(feed.ids)
         )
 
@@ -276,10 +286,12 @@ class TestDownloadCases:
         assert pipeline.unvanished_cases(db_path) == 0
         assert not db_path.exists()
         conn = make_cases_table(sqlite3.connect(db_path))
-        pipeline.load_cases(conn, [case_record(id=1, status="Open"),
-                                   case_record(id=2, status="Closed")])
-        pipeline.load_cases(conn, [case_record(id=2, status="Closed"),
-                                   case_record(id=3, status="Open")])
+        pipeline.store_cases(
+            conn, [case_record(id=1, status="Open"), case_record(id=2, status="Closed")]
+        )
+        pipeline.store_cases(
+            conn, [case_record(id=2, status="Closed"), case_record(id=3, status="Open")]
+        )
         conn.commit()
         assert pipeline.unvanished_cases(db_path) == 2
 
@@ -295,8 +307,12 @@ class TestDownloadCases:
         def first_page_again(url, params=None, timeout=None):
             served.append(params["where"])
             assert len(served) < 5, "kept paging over the same rows"
-            return FakeResponse({"features": [{"attributes": {"OBJECTID": i}} for i in (3, 7)],
-                                 "exceededTransferLimit": True})
+            return FakeResponse(
+                {
+                    "features": [{"attributes": {"OBJECTID": i}} for i in (3, 7)],
+                    "exceededTransferLimit": True,
+                }
+            )
 
         feed = LiveFeed([3, 7, 9])
         feed.get = first_page_again
@@ -545,8 +561,11 @@ class TestCategoryClassification:
         """The feed reserves "Interruption" for lost supply, so cleaning and
         upgrade works must not share a slug with it — reservoir_interruption and
         water_treatment_plant_interruption are both in HARD_CATS."""
-        for title in ("Reservoir Cleaning - Louth", "Reservoir Works - Cork",
-                      "Reservoir Upgrade Works - Kerry"):
+        for title in (
+            "Reservoir Cleaning - Louth",
+            "Reservoir Works - Cork",
+            "Reservoir Upgrade Works - Kerry",
+        ):
             assert classify_category(title).slug == "reservoir_works", title
         assert classify_category("Reservoir Interruption – Cork").slug == "reservoir_interruption"
         upgrade = classify_category("Water Treatment Plant Upgrade – Clare")
@@ -555,8 +574,10 @@ class TestCategoryClassification:
     def test_a_do_not_consume_lift_is_not_an_issued_notice(self):
         """Both spellings must reach the lift. One case was stored as an issued
         do-not-consume notice, which is the opposite claim and knocks a grade."""
-        for title in ("Lifting of Do Not Consume - Cork",
-                      "Lifting of Do Not Consume Notice - Cork"):
+        for title in (
+            "Lifting of Do Not Consume - Cork",
+            "Lifting of Do Not Consume Notice - Cork",
+        ):
             assert classify_category(title).slug == "consumption_notice_lifted", title
         assert classify_category("Do Not Consume – Cork").slug == "consumption_notice_issued"
 
@@ -618,12 +639,12 @@ class TestWorkTypeBackfill:
         conn.executemany(
             "INSERT INTO cases VALUES (?, ?, ?)",
             [
-                (1, "Burst Water Main – Cork", None),          # override fills the NULL
-                (2, "Burst Water Main – Cork", "Planned"),     # override wins over the feed
+                (1, "Burst Water Main – Cork", None),  # override fills the NULL
+                (2, "Burst Water Main – Cork", "Planned"),  # override wins over the feed
                 (3, "Essential Works – Dublin", "Unplanned"),  # override to Planned
-                (4, "Mains Repair Works – Cork", None),        # slug-only rule: stays NULL
-                (5, "Mains Repair Works – Cork", "Planned"),   # slug-only rule: feed kept
-                (6, "Something Novel – Kerry", "Unplanned"),   # no rule: untouched
+                (4, "Mains Repair Works – Cork", None),  # slug-only rule: stays NULL
+                (5, "Mains Repair Works – Cork", "Planned"),  # slug-only rule: feed kept
+                (6, "Something Novel – Kerry", "Unplanned"),  # no rule: untouched
             ],
         )
 
@@ -642,9 +663,7 @@ class TestWorkTypeBackfill:
 
     def test_backfill_work_category_sets_slug_for_known_categories(self):
         conn = sqlite3.connect(":memory:")
-        conn.execute(
-            "CREATE TABLE cases (id INTEGER PRIMARY KEY, title TEXT, work_category TEXT)"
-        )
+        conn.execute("CREATE TABLE cases (id INTEGER PRIMARY KEY, title TEXT, work_category TEXT)")
         conn.executemany(
             "INSERT INTO cases VALUES (?, ?, ?)",
             [
@@ -667,9 +686,7 @@ class TestWorkTypeBackfill:
         metrics. The feed keeps inventing spellings, so this is a standing
         condition and every backfill prints what it could not place."""
         conn = sqlite3.connect(":memory:")
-        conn.execute(
-            "CREATE TABLE cases (id INTEGER PRIMARY KEY, title TEXT, work_category TEXT)"
-        )
+        conn.execute("CREATE TABLE cases (id INTEGER PRIMARY KEY, title TEXT, work_category TEXT)")
         conn.executemany(
             "INSERT INTO cases VALUES (?, ?, ?)",
             [
@@ -692,8 +709,7 @@ def _cases_db(db_path, version=pipeline.SCHEMA_VERSION):
     it at the time. `version=0` is the pre-versioning shape: structurally v1 but
     unstamped."""
     cols = ", ".join(
-        f"{c} TEXT" if c != "id" else "id INTEGER PRIMARY KEY"
-        for c in pipeline.DB_CASE_COLUMNS
+        f"{c} TEXT" if c != "id" else "id INTEGER PRIMARY KEY" for c in pipeline.DB_CASE_COLUMNS
     )
     extra = ["work_category TEXT", "first_seen TEXT", "last_seen TEXT"]
     if version >= 2:
@@ -953,23 +969,23 @@ class TestLoadCasesSeenStamps:
 
     def test_fresh_insert_stamps_first_and_last_seen(self):
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
         row = conn.execute("SELECT first_seen, last_seen FROM cases").fetchone()
         assert row == ("2026-07-01T00:00:00+00:00", "2026-07-01T00:00:00+00:00")
 
     def test_reload_advances_last_seen_but_preserves_first_seen(self):
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
-        pipeline.load_cases(conn, [self._record(status="Closed")],
-                            now="2026-07-08T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record(status="Closed")], now="2026-07-08T00:00:00+00:00")
         row = conn.execute("SELECT first_seen, last_seen, status FROM cases").fetchone()
         assert row == ("2026-07-01T00:00:00+00:00", "2026-07-08T00:00:00+00:00", "Closed")
 
     def test_case_absent_from_download_keeps_stale_last_seen(self):
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record(), self._record(id=2)],
-                            now="2026-07-01T00:00:00+00:00")
-        pipeline.load_cases(conn, [self._record()], now="2026-07-08T00:00:00+00:00")
+        pipeline.store_cases(
+            conn, [self._record(), self._record(id=2)], now="2026-07-01T00:00:00+00:00"
+        )
+        pipeline.store_cases(conn, [self._record()], now="2026-07-08T00:00:00+00:00")
         stale = conn.execute("SELECT last_seen FROM cases WHERE id = 2").fetchone()
         assert stale == ("2026-07-01T00:00:00+00:00",)
 
@@ -983,9 +999,7 @@ class TestLoadCasesClosedAt:
     _record = TestLoadCasesSeenStamps._record
 
     def _closed_at(self, conn, case_id=1):
-        return conn.execute(
-            "SELECT closed_at FROM cases WHERE id = ?", (case_id,)
-        ).fetchone()[0]
+        return conn.execute("SELECT closed_at FROM cases WHERE id = ?", (case_id,)).fetchone()[0]
 
     def _first_start(self, conn, case_id=1):
         return conn.execute(
@@ -993,55 +1007,46 @@ class TestLoadCasesClosedAt:
         ).fetchone()[0]
 
     def _start(self, conn, case_id=1):
-        return conn.execute(
-            "SELECT start_date FROM cases WHERE id = ?", (case_id,)
-        ).fetchone()[0]
+        return conn.execute("SELECT start_date FROM cases WHERE id = ?", (case_id,)).fetchone()[0]
 
     def test_open_to_closed_stamps_the_observing_build(self):
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
         assert self._closed_at(conn) is None
-        pipeline.load_cases(conn, [self._record(status="Closed")],
-                            now="2026-07-08T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record(status="Closed")], now="2026-07-08T00:00:00+00:00")
         assert self._closed_at(conn) == "2026-07-08T00:00:00+00:00"
 
     def test_stamp_does_not_advance_on_later_builds(self):
         # Once observed, the close time is fixed; re-seeing the closed case must
         # not drag it forward into whatever month the build runs in.
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
-        pipeline.load_cases(conn, [self._record(status="Closed")],
-                            now="2026-07-08T00:00:00+00:00")
-        pipeline.load_cases(conn, [self._record(status="Closed")],
-                            now="2026-09-20T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record(status="Closed")], now="2026-07-08T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record(status="Closed")], now="2026-09-20T00:00:00+00:00")
         assert self._closed_at(conn) == "2026-07-08T00:00:00+00:00"
 
     def test_case_first_seen_already_closed_gets_no_stamp(self):
         # We never saw it open, so we cannot claim to know when it closed. This
         # is why NULL is ambiguous and must be read alongside status.
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record(status="Closed")],
-                            now="2026-07-01T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record(status="Closed")], now="2026-07-01T00:00:00+00:00")
         assert self._closed_at(conn) is None
 
     def test_null_status_counts_as_closed(self):
         # A handful of live rows carry a NULL status; `!= 'Open'` would evaluate
         # to NULL for those and silently skip the stamp, so the SQL uses IS NOT.
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
-        pipeline.load_cases(conn, [self._record(status=None)],
-                            now="2026-07-08T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record(status=None)], now="2026-07-08T00:00:00+00:00")
         assert self._closed_at(conn) == "2026-07-08T00:00:00+00:00"
 
     def test_reopened_case_clears_the_stamp(self):
         # Otherwise a stale closed_at would hide a currently-open case from any
         # "open at end of month" query run over later months.
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
-        pipeline.load_cases(conn, [self._record(status="Closed")],
-                            now="2026-07-08T00:00:00+00:00")
-        pipeline.load_cases(conn, [self._record(status="Open")],
-                            now="2026-07-15T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record(status="Closed")], now="2026-07-08T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record(status="Open")], now="2026-07-15T00:00:00+00:00")
         assert self._closed_at(conn) is None
 
     def test_first_start_date_survives_a_re_stamped_start(self):
@@ -1050,10 +1055,16 @@ class TestLoadCasesClosedAt:
         upsert overwrites start_date on every download, so the publication time
         we first saw is only recoverable if it is kept here."""
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record(start_date="2026-05-01T09:00:00+00:00")],
-                            now="2026-07-01T00:00:00+00:00")
-        pipeline.load_cases(conn, [self._record(start_date="2026-06-01T09:00:00+00:00")],
-                            now="2026-07-08T00:00:00+00:00")
+        pipeline.store_cases(
+            conn,
+            [self._record(start_date="2026-05-01T09:00:00+00:00")],
+            now="2026-07-01T00:00:00+00:00",
+        )
+        pipeline.store_cases(
+            conn,
+            [self._record(start_date="2026-06-01T09:00:00+00:00")],
+            now="2026-07-08T00:00:00+00:00",
+        )
         assert self._first_start(conn) == "2026-05-01T09:00:00+00:00"
         assert self._start(conn) == "2026-06-01T09:00:00+00:00"  # still tracks the feed
 
@@ -1063,16 +1074,22 @@ class TestLoadCasesClosedAt:
         install a bogus early start and inflate the duration. That rule was
         measured and rejected — notes/data-quality.md, 2026-07-20."""
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record(start_date="2026-06-01T09:00:00+00:00")],
-                            now="2026-07-01T00:00:00+00:00")
-        pipeline.load_cases(conn, [self._record(start_date="2026-05-01T09:00:00+00:00")],
-                            now="2026-07-08T00:00:00+00:00")
+        pipeline.store_cases(
+            conn,
+            [self._record(start_date="2026-06-01T09:00:00+00:00")],
+            now="2026-07-01T00:00:00+00:00",
+        )
+        pipeline.store_cases(
+            conn,
+            [self._record(start_date="2026-05-01T09:00:00+00:00")],
+            now="2026-07-08T00:00:00+00:00",
+        )
         assert self._first_start(conn) == "2026-06-01T09:00:00+00:00"
 
     def test_stays_open_leaves_no_stamp(self):
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
-        pipeline.load_cases(conn, [self._record()], now="2026-07-08T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-08T00:00:00+00:00")
         assert self._closed_at(conn) is None
 
 
@@ -1084,39 +1101,37 @@ class TestLoadCasesVanishedAt:
     _record = TestLoadCasesSeenStamps._record
 
     def _vanished(self, conn, case_id):
-        return conn.execute(
-            "SELECT vanished_at FROM cases WHERE id = ?", (case_id,)
-        ).fetchone()[0]
+        return conn.execute("SELECT vanished_at FROM cases WHERE id = ?", (case_id,)).fetchone()[0]
 
     def test_absence_from_a_download_is_stamped_once(self):
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record(), self._record(id=2)],
-                            now="2026-07-01T00:00:00+00:00")
-        assert pipeline.load_cases(conn, [self._record()], now="2026-07-08T00:00:00+00:00") == 1
-        assert pipeline.load_cases(conn, [self._record()], now="2026-07-09T00:00:00+00:00") == 0
+        pipeline.store_cases(
+            conn, [self._record(), self._record(id=2)], now="2026-07-01T00:00:00+00:00"
+        )
+        assert pipeline.store_cases(conn, [self._record()], now="2026-07-08T00:00:00+00:00") == 1
+        assert pipeline.store_cases(conn, [self._record()], now="2026-07-09T00:00:00+00:00") == 0
         assert self._vanished(conn, 1) is None
         assert self._vanished(conn, 2) == "2026-07-08T00:00:00+00:00"
 
     def test_a_vanished_case_never_gets_closed_at(self):
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
-        pipeline.load_cases(conn, [], now="2026-07-08T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
+        pipeline.store_cases(conn, [], now="2026-07-08T00:00:00+00:00")
         assert conn.execute("SELECT closed_at FROM cases").fetchone() == (None,)
 
     def test_a_case_that_comes_back_is_no_longer_vanished(self):
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
-        pipeline.load_cases(conn, [], now="2026-07-08T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-01T00:00:00+00:00")
+        pipeline.store_cases(conn, [], now="2026-07-08T00:00:00+00:00")
         assert self._vanished(conn, 1) == "2026-07-08T00:00:00+00:00"
-        pipeline.load_cases(conn, [self._record()], now="2026-07-09T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record()], now="2026-07-09T00:00:00+00:00")
         assert self._vanished(conn, 1) is None
 
     def test_a_closed_case_is_stamped_too(self):
         # the stamp says the feed dropped it, whatever its status was
         conn = self._conn()
-        pipeline.load_cases(conn, [self._record(status="Closed")],
-                            now="2026-07-01T00:00:00+00:00")
-        pipeline.load_cases(conn, [], now="2026-07-08T00:00:00+00:00")
+        pipeline.store_cases(conn, [self._record(status="Closed")], now="2026-07-01T00:00:00+00:00")
+        pipeline.store_cases(conn, [], now="2026-07-08T00:00:00+00:00")
         assert self._vanished(conn, 1) == "2026-07-08T00:00:00+00:00"
 
 
@@ -1129,8 +1144,10 @@ class TestBackfillReducedPressure:
         conn = sqlite3.connect(":memory:")
         conn.execute("""CREATE TABLE cases (id INTEGER PRIMARY KEY,
             description TEXT, reduced_pressure INTEGER DEFAULT 0)""")
-        conn.executemany("INSERT INTO cases (id, description) VALUES (?, ?)",
-                         list(enumerate(descriptions, start=1)))
+        conn.executemany(
+            "INSERT INTO cases (id, description) VALUES (?, ?)",
+            list(enumerate(descriptions, start=1)),
+        )
         return conn
 
     def test_a_notice_describing_only_low_pressure_sets_the_flag(self):
@@ -1141,7 +1158,7 @@ class TestBackfillReducedPressure:
         assert conn.execute("SELECT reduced_pressure FROM cases").fetchone()[0] == 1
 
     def test_a_notice_describing_both_is_left_alone(self):
-        """"...low pressure AND supply disruptions" announces both, and the supply
+        """ "...low pressure AND supply disruptions" announces both, and the supply
         loss is the part that accrues. 100 cases say this; only 2 say pressure
         alone, so matching loosely here would reclassify fifty times too much."""
         conn = self._conn(

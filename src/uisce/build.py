@@ -68,8 +68,7 @@ def reported_end_utc(local_date, local_time):
     else:
         hour, minute, second = 23, 59, 59
 
-    return datetime(year, month, day, hour, minute, second,
-                    tzinfo=DUBLIN).astimezone(timezone.utc)
+    return datetime(year, month, day, hour, minute, second, tzinfo=DUBLIN).astimezone(timezone.utc)
 
 
 def compute_notice_to_end_seconds(start_date, end_source, local_date, local_time):
@@ -92,8 +91,20 @@ def compute_notice_to_end_seconds(start_date, end_source, local_date, local_time
     return elapsed if elapsed >= 0 else None
 
 
-MONTHS = ("January", "February", "March", "April", "May", "June",
-          "July", "August", "September", "October", "November", "December")
+MONTHS = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
 
 
 def time_forms(value):
@@ -103,12 +114,12 @@ def time_forms(value):
     a spelling this misses reads as a value the text does not contain, so the
     cost of a gap here is a false alarm, not a missed one.
     """
-    t = time.fromisoformat(value)
-    hour12 = t.hour % 12 or 12
-    meridiem = "am" if t.hour < 12 else "pm"
-    forms = {f"{t.hour:02d}:{t.minute:02d}", f"{t.hour}:{t.minute:02d}"}
-    if t.minute:
-        stem = [f"{hour12}:{t.minute:02d}", f"{hour12}.{t.minute:02d}"]
+    clock = time.fromisoformat(value)
+    hour12 = clock.hour % 12 or 12
+    meridiem = "am" if clock.hour < 12 else "pm"
+    forms = {f"{clock.hour:02d}:{clock.minute:02d}", f"{clock.hour}:{clock.minute:02d}"}
+    if clock.minute:
+        stem = [f"{hour12}:{clock.minute:02d}", f"{hour12}.{clock.minute:02d}"]
     else:
         stem = [f"{hour12}", f"{hour12}:00", f"{hour12}.00"]
     forms |= {f"{s}{sep}{meridiem}" for s in stem for sep in ("", " ")}
@@ -117,18 +128,26 @@ def time_forms(value):
 
 def date_forms(value):
     """Ways a notice might write a date, given "YYYY-MM-DD"."""
-    d = date.fromisoformat(value)
-    month = MONTHS[d.month - 1]
-    suffix = "th" if 4 <= d.day % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(d.day % 10, "th")
+    day = date.fromisoformat(value)
+    month = MONTHS[day.month - 1]
+    suffix = (
+        "th" if 4 <= day.day % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(day.day % 10, "th")
+    )
     return {
-        f"{d.day} {month}", f"{d.day:02d} {month}", f"{d.day} {month[:3]}",
-        f"{d.day}{suffix} {month}", f"{d.day}{suffix} of {month}",
-        f"{d.day}/{d.month:02d}", f"{d.day:02d}/{d.month:02d}",
-        f"{d.day}/{d.month}", f"{d.day}-{d.month:02d}", f"{d.day:02d}-{d.month:02d}",
+        f"{day.day} {month}",
+        f"{day.day:02d} {month}",
+        f"{day.day} {month[:3]}",
+        f"{day.day}{suffix} {month}",
+        f"{day.day}{suffix} of {month}",
+        f"{day.day}/{day.month:02d}",
+        f"{day.day:02d}/{day.month:02d}",
+        f"{day.day}/{day.month}",
+        f"{day.day}-{day.month:02d}",
+        f"{day.day:02d}-{day.month:02d}",
     }
 
 
-def _plain(html):
+def _lowered_text(html):
     return " ".join(re.sub(r"<[^>]+>", " ", html or "").split()).lower()
 
 
@@ -157,7 +176,7 @@ def unquotable_windows(conn):
 
     flagged, inert = [], 0
     for case_id, description, start_date, open_t, close_t, first_date in rows:
-        text = _plain(description)
+        text = _lowered_text(description)
         missing = [
             f"{label} {value}"
             for label, value in (("open", open_t), ("close", close_t))
@@ -187,9 +206,12 @@ def first_start_date_per_case(records):
 
 
 def implausible_starts(conn):
-    return [case_id for (case_id,) in conn.execute(
-        "SELECT id FROM cases WHERE start_date < ? ORDER BY id", (str(EARLIEST_START_YEAR),)
-    )]
+    return [
+        case_id
+        for (case_id,) in conn.execute(
+            "SELECT id FROM cases WHERE start_date < ? ORDER BY id", (str(EARLIEST_START_YEAR),)
+        )
+    ]
 
 
 def count_never_inferred(conn):
@@ -212,7 +234,8 @@ def stale_cases(conn, latest, unreadable):
     the best answer there is until a run replaces it."""
     redo_unreadable = {r["case_id"] for r in unreadable}
     return sorted(
-        row["id"] for row in cases_needing_inference(conn, current_states(latest, unreadable))
+        row["id"]
+        for row in cases_needing_inference(conn, current_states(latest, unreadable))
         if row["id"] in latest and row["id"] not in redo_unreadable
     )
 
@@ -230,8 +253,8 @@ def check_cases_cover(conn, case_ids):
 
 
 def run():
-    with open(JSONL_PATH) as f:
-        records = [json.loads(line) for line in f if line.strip()]
+    with open(JSONL_PATH) as jsonl:
+        records = [json.loads(line) for line in jsonl if line.strip()]
 
     first_start_dates = first_start_date_per_case(records)
     latest_by_case, unreadable = readable_latest(records)
@@ -291,13 +314,17 @@ def run():
     if unreadable:
         shown = ", ".join(str(r["case_id"]) for r in unreadable[:STALE_SHOWN])
         more = f" and {len(unreadable) - STALE_SHOWN} more" if len(unreadable) > STALE_SHOWN else ""
-        print(f"::warning::{len(unreadable)} case(s) have a newest record in {JSONL_PATH} "
-              "that build cannot read; each publishes its previous record, if any, until "
-              f"uisce-infer redoes it: {shown}{more}")
+        print(
+            f"::warning::{len(unreadable)} case(s) have a newest record in {JSONL_PATH} "
+            "that build cannot read; each publishes its previous record, if any, until "
+            f"uisce-infer redoes it: {shown}{more}"
+        )
     if implausible:
-        print(f"::warning::{len(implausible)} case(s) carry a start_date before "
-              f"{EARLIEST_START_YEAR}; no span is measured from one and the site dates the "
-              f"notice from first_seen: {', '.join(str(case_id) for case_id in implausible)}")
+        print(
+            f"::warning::{len(implausible)} case(s) carry a start_date before "
+            f"{EARLIEST_START_YEAR}; no span is measured from one and the site dates the "
+            f"notice from first_seen: {', '.join(str(case_id) for case_id in implausible)}"
+        )
     if unquotable:
         print(f"{len(unquotable)} recurring window(s) with a value not in the notice's own text:")
         for case_id, missing in unquotable[:UNQUOTABLE_SHOWN]:

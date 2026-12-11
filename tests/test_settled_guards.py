@@ -27,26 +27,36 @@ class TestFirstInferenceStartIsPinned:
 
     def _inference(self, inferred_at, start_date):
         return {
-            "case_id": 1, "description_hash": "h", "start_date": start_date,
-            "model": "rules", "prompt_version": 3, "notes": None,
-            "end_source": "completion_update", "local_date": "2026-06-02",
-            "local_time": "10:00", "inferred_at": inferred_at,
+            "case_id": 1,
+            "description_hash": "h",
+            "start_date": start_date,
+            "model": "rules",
+            "prompt_version": 3,
+            "notes": None,
+            "end_source": "completion_update",
+            "local_date": "2026-06-02",
+            "local_time": "10:00",
+            "inferred_at": inferred_at,
         }
 
-    def test_build_stores_and_measures_from_the_first_inference_start(
-        self, tmp_path, monkeypatch
-    ):
+    def test_build_stores_and_measures_from_the_first_inference_start(self, tmp_path, monkeypatch):
         jsonl = tmp_path / "inferred.jsonl"
-        jsonl.write_text("".join(json.dumps(r) + "\n" for r in [
-            self._inference("2026-06-05T12:00:00+00:00", self.BACKWARD_RESTAMP),
-            self._inference("2026-06-01T12:00:00+00:00", self.FIRST),
-        ]))
+        jsonl.write_text(
+            "".join(
+                json.dumps(r) + "\n"
+                for r in [
+                    self._inference("2026-06-05T12:00:00+00:00", self.BACKWARD_RESTAMP),
+                    self._inference("2026-06-01T12:00:00+00:00", self.FIRST),
+                ]
+            )
+        )
         db = tmp_path / "uisce.db"
         with sqlite3.connect(db) as conn:
             make_cases_table(conn)
             conn.execute(
                 "INSERT INTO cases (id, description, status, start_date) VALUES (1, 'x', "
-                "'Closed', ?)", (self.BACKWARD_RESTAMP,),
+                "'Closed', ?)",
+                (self.BACKWARD_RESTAMP,),
             )
         monkeypatch.setattr(build, "JSONL_PATH", jsonl)
         monkeypatch.setattr(build, "DB_PATH", db)
@@ -63,9 +73,13 @@ class TestFirstInferenceStartIsPinned:
 
     def test_the_site_dates_the_event_from_the_pinned_start(self):
         # the feed later moved start_date a month back; the site must not follow
-        row = _case(start_date=self.BACKWARD_RESTAMP, end_input_start_date=self.FIRST,
-                    notice_to_end_seconds=24 * 3600.0, end_local_date="2026-06-02",
-                    end_local_time="10:00")
+        row = _case(
+            start_date=self.BACKWARD_RESTAMP,
+            end_input_start_date=self.FIRST,
+            notice_to_end_seconds=24 * 3600.0,
+            end_local_date="2026-06-02",
+            end_local_time="10:00",
+        )
         case = resolve_case(row, {}, NOW)
         assert case.start == site.parse_dt(self.FIRST)
         assert case.intervals[0][0] == site.parse_dt(self.FIRST)
@@ -167,8 +181,12 @@ class TestOneNamePerThing:
 
     def test_every_kind_of_page_is_checked(self, pages):
         assert {
-            "index.html", "areas.html", "zones.html",
-            "c/carlow.html", "a/carlow/testtown.html", "z/testzone.html",
+            "index.html",
+            "areas.html",
+            "zones.html",
+            "c/carlow.html",
+            "a/carlow/testtown.html",
+            "z/testzone.html",
         } <= set(pages)
 
     def test_every_footer_carries_the_credit(self, pages):
@@ -214,14 +232,15 @@ CATEGORIES = sorted({rule.slug for rule in pipeline.CATEGORY_RULES}) + [None]
 
 
 def test_the_site_never_reads_the_water_outage_flag():
-    assert "water_outage" not in inspect.getsource(site.load_cases)
+    assert "water_outage" not in inspect.getsource(site.select_cases)
 
 
 @pytest.mark.parametrize("work_type", ["Planned", "Unplanned", None])
 @pytest.mark.parametrize("category", CATEGORIES)
 def test_the_water_outage_flag_changes_nothing(category, work_type):
-    off, on = (_case(work_category=category, work_type=work_type, water_outage=flag)
-               for flag in (0, 1))
+    off, on = (
+        _case(work_category=category, work_type=work_type, water_outage=flag) for flag in (0, 1)
+    )
     assert classify(off) == classify(on)
     assert classify(off, recurring=True) == classify(on, recurring=True)
     assert knocks_grade(off) == knocks_grade(on)

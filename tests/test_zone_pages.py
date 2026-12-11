@@ -28,21 +28,44 @@ from uisce.wsz import ZoneLookup, read_zones
 
 
 def _square(code, lat, lon, half=0.005):
-    ring = [[lon - half, lat - half], [lon + half, lat - half], [lon + half, lat + half],
-            [lon - half, lat + half], [lon - half, lat - half]]
-    return {"type": "Feature", "properties": {"code": code},
-            "geometry": {"type": "Polygon", "coordinates": [ring]}}
+    ring = [
+        [lon - half, lat - half],
+        [lon + half, lat - half],
+        [lon + half, lat + half],
+        [lon - half, lat + half],
+        [lon - half, lat - half],
+    ]
+    return {
+        "type": "Feature",
+        "properties": {"code": code},
+        "geometry": {"type": "Polygon", "coordinates": [ring]},
+    }
 
 
 # one zone around the default pin (52.836, -6.926), one beside it, one with no pins
 ZONES = ZoneLookup([_square("SZT1", 52.836, -6.926), _square("SZT2", 52.836, -6.910)])
 ZONE_ROWS = [
-    {"code": "SZT1", "name": "Testzone", "local_authority": "Carlow", "county": "Carlow",
-     "mains_m": "12000"},
-    {"code": "SZT2", "name": "Nextzone", "local_authority": "Carlow", "county": "Carlow",
-     "mains_m": "4300"},
-    {"code": "SZT3", "name": "Quiet Zone ", "local_authority": "Carlow", "county": "Carlow",
-     "mains_m": "0"},
+    {
+        "code": "SZT1",
+        "name": "Testzone",
+        "local_authority": "Carlow",
+        "county": "Carlow",
+        "mains_m": "12000",
+    },
+    {
+        "code": "SZT2",
+        "name": "Nextzone",
+        "local_authority": "Carlow",
+        "county": "Carlow",
+        "mains_m": "4300",
+    },
+    {
+        "code": "SZT3",
+        "name": "Quiet Zone ",
+        "local_authority": "Carlow",
+        "county": "Carlow",
+        "mains_m": "0",
+    },
 ]
 NEXT = {"full_lat": 52.836, "full_lon": -6.910}
 OUTSIDE = {"full_lat": 52.836, "full_lon": -6.880}
@@ -75,9 +98,9 @@ class TestThePath:
 
 class TestRepeatSpots:
     def test_two_notices_within_200_m_are_a_spot(self):
-        a, b = (52.0, -7.0), (52.0015, -7.0)
-        assert km_apart(a, b) < SPOT_KM
-        [(_centre, _coords, keys)] = repeat_spots([(a, "R1"), (b, "R2")])
+        here, nearby = (52.0, -7.0), (52.0015, -7.0)
+        assert km_apart(here, nearby) < SPOT_KM
+        [(_centre, _coords, keys)] = repeat_spots([(here, "R1"), (nearby, "R2")])
         assert keys == {"R1", "R2"}
 
     def test_one_notice_pinned_twice_is_not(self):
@@ -104,8 +127,7 @@ class TestTheFigures:
             _case(),
             _case(id=2, reference_num="CAR2", notice_to_end_seconds=3 * 3600.0),
             _case(id=3, reference_num="CAR3", end_source="scheduled_end_with_time"),
-            _case(id=4, reference_num="CAR4", work_category="planned_works",
-                  work_type="Planned"),
+            _case(id=4, reference_num="CAR4", work_category="planned_works", work_type="Planned"),
         ]
         zone = _build(rows)["zones"]["SZT1"]
         assert zone["outage_n"] == 3
@@ -115,8 +137,7 @@ class TestTheFigures:
     def test_the_zone_counts_every_supply_notice_and_how_many_were_planned(self):
         rows = [
             _case(),
-            _case(id=2, reference_num="CAR2", work_category="essential_works",
-                  work_type="Planned"),
+            _case(id=2, reference_num="CAR2", work_category="essential_works", work_type="Planned"),
             _case(id=3, reference_num="CAR3", work_category="water_conservation"),
             _case(id=4, reference_num="CAR4", work_category="discolouration"),
         ]
@@ -128,8 +149,9 @@ class TestTheFigures:
         rows = [_case(work_category="essential_works", work_type="Planned")]
         _write_zoned(tmp_path, rows)
         text = _text((tmp_path / "z/testzone.html").read_text())
-        assert ("Since 20 April 2026: 1 supply notice , 1 of them planned; "
-                "no outage notice among them.") in text
+        assert (
+            "Since 20 April 2026: 1 supply notice , 1 of them planned; no outage notice among them."
+        ) in text
         assert "1 supply notice" in _text((tmp_path / "zones.html").read_text())
 
     def test_a_notice_published_before_collection_began_is_not_counted(self):
@@ -150,16 +172,30 @@ class TestTheFigures:
         assert len(site["zones"]["SZT1"]["events"]) == 1
 
     def test_an_active_boil_notice_raises_the_marker(self):
-        row = _case(work_category="boil_notice_issued", status="Open", end_source=None,
-                    notice_to_end_seconds=None, end_local_date=None, end_local_time=None)
+        row = _case(
+            work_category="boil_notice_issued",
+            status="Open",
+            end_source=None,
+            notice_to_end_seconds=None,
+            end_local_date=None,
+            end_local_time=None,
+        )
         zone = _build([row])["zones"]["SZT1"]
         assert zone["health_now"] == 1
         assert '<span class="health">1 active health notice</span>' in _zone_summary_html(zone)
 
     def test_repeat_spots_are_outage_pins_named_for_the_nearest_area(self):
-        rows = [_case(), _case(id=2, reference_num="CAR2", full_lat=52.837),
-                _case(id=3, reference_num="CAR3", full_lat=52.8365,
-                      work_category="planned_works", work_type="Planned")]
+        rows = [
+            _case(),
+            _case(id=2, reference_num="CAR2", full_lat=52.837),
+            _case(
+                id=3,
+                reference_num="CAR3",
+                full_lat=52.8365,
+                work_category="planned_works",
+                work_type="Planned",
+            ),
+        ]
         [spot] = _build(rows)["zones"]["SZT1"]["spots"]
         assert (spot["name"], spot["n"], spot["loc"]) == ("Testtown", 2, "Somewhere")
 
@@ -185,8 +221,10 @@ class TestThePages:
         text = _text((tmp_path / "z/testzone.html").read_text())
         assert "Water Supply Zone SZT1 · Co. Carlow · 12 km of water main" in text
         assert "4.3 km of water main" in _text((tmp_path / "z/nextzone.html").read_text())
-        assert ("Since 20 April 2026: 1 supply notice , 0 of them planned; "
-                "1 outage notice , typical time to") in text
+        assert (
+            "Since 20 April 2026: 1 supply notice , 0 of them planned; "
+            "1 outage notice , typical time to"
+        ) in text
         assert "Every notice published here · 1 notice" in text
         quiet = _text((tmp_path / "z/quiet-zone.html").read_text())
         assert "No supply notice since 20 April 2026." in quiet
@@ -202,8 +240,13 @@ class TestThePages:
         assert _mains_text(0.022) == "22&nbsp;m" and _mains_text(0.564) == "564&nbsp;m"
 
     def test_two_zones_that_would_share_a_page_are_refused(self, tmp_path):
-        site = build_site([_case()], NOW, TOWNS, zones=ZONES,
-                          zone_rows=ZONE_ROWS + [dict(ZONE_ROWS[0], code="SZT4")])
+        site = build_site(
+            [_case()],
+            NOW,
+            TOWNS,
+            zones=ZONES,
+            zone_rows=ZONE_ROWS + [dict(ZONE_ROWS[0], code="SZT4")],
+        )
         site.pop("recurrence_report")
         with pytest.raises(ValueError, match="share a page"):
             write_site(site, tmp_path, TOWNS)
@@ -215,7 +258,8 @@ class TestThePages:
     def test_a_repeat_spot_links_the_area_page(self, tmp_path):
         _write_zoned(tmp_path, [_case(), _case(id=2, reference_num="CAR2", full_lat=52.837)])
         spots = re.search(
-            r'<section id="spots">.*?</section>', (tmp_path / "z/testzone.html").read_text(),
+            r'<section id="spots">.*?</section>',
+            (tmp_path / "z/testzone.html").read_text(),
             re.S,
         ).group(0)
         assert '<a href="../a/carlow/testtown.html">Testtown</a>' in spots
@@ -247,7 +291,6 @@ class TestThePages:
         payload = json.loads(data.removeprefix("window.UISCE_DATA = ").removesuffix(";"))
         assert "zones" not in payload and "unzoned" not in payload
         assert "Testzone" not in data
-
 
 
 class TestSearchReachesTheZone:
@@ -292,7 +335,8 @@ class TestWhichZoneAmIIn:
         body = (tmp_path / "zs" / f"{key}.js").read_text()
         entries = json.loads(body.split(" = ", 1)[1].rstrip(";"))
         assert sorted(e[:2] for e in entries) == [
-            ["Nextzone", "z/nextzone.html"], ["Testzone", "z/testzone.html"],
+            ["Nextzone", "z/nextzone.html"],
+            ["Testzone", "z/testzone.html"],
         ]
 
     @pytest.mark.parametrize("page", ["index.html", "zones.html"])
@@ -312,10 +356,11 @@ class TestWhichZoneAmIIn:
         body = (tmp_path / "zs" / f"{key}.js").read_text()
         entries = json.loads(body.split(" = ", 1)[1].rstrip(";"))
         assert sorted((e[0] or "", e[1] or "") for e in entries) == [
-            ("", ""), ("Testzone", "z/testzone.html"),
+            ("", ""),
+            ("Testzone", "z/testzone.html"),
         ]
-        n, total, largest = written
-        assert n >= 1 and 0 < largest <= total
+        cells, total, largest = written
+        assert cells >= 1 and 0 < largest <= total
 
 
 # the zone beside the default pin is run from Kilkenny
@@ -372,8 +417,10 @@ class TestTheLetterCountsByZone:
     def test_the_county_page_says_what_counts_elsewhere(self, tmp_path):
         write_site(_crossing([_case(**NEXT)]), tmp_path, TOWNS)
         carlow = _text((tmp_path / "c" / "carlow.html").read_text())
-        assert ("1 of the supply notices listed on this page is pinned in a supply zone "
-                "run from Co. Kilkenny and counts toward its grade") in carlow
+        assert (
+            "1 of the supply notices listed on this page is pinned in a supply zone "
+            "run from Co. Kilkenny and counts toward its grade"
+        ) in carlow
         kilkenny = _text((tmp_path / "c" / "kilkenny.html").read_text())
         assert "1 listed under Co. Carlow counts toward Co. Kilkenny's" in kilkenny
 
@@ -386,6 +433,7 @@ class TestTheLetterCountsByZone:
         assert "counted_elsewhere" not in (tmp_path / "data.js").read_text()
 
     def test_the_line_names_a_county_only_when_it_holds_most_of_them(self):
-        line = _counted_elsewhere_html("Meath", {"out": {"Louth": 80, "Dublin": 4},
-                                                 "in": {"Westmeath": 1, "Dublin": 1}})
+        line = _counted_elsewhere_html(
+            "Meath", {"out": {"Louth": 80, "Dublin": 4}, "in": {"Westmeath": 1, "Dublin": 1}}
+        )
         assert "grade, 80 of them Co. Louth's; 2 listed under other counties count" in line

@@ -45,11 +45,12 @@ def vanished_finding(conn, tolerance=FEED_COUNT_TOLERANCE):
         return None
     gone = conn.execute(
         "SELECT substr(start_date, 1, 7), status, COUNT(*) FROM cases "
-        "WHERE vanished_at = ? GROUP BY 1, 2 ORDER BY 1, 2", (stamp,)
+        "WHERE vanished_at = ? GROUP BY 1, 2 ORDER BY 1, 2",
+        (stamp,),
     ).fetchall()
-    n = sum(count for _, _, count in gone)
+    vanished = sum(count for _, _, count in gone)
     (served,) = conn.execute("SELECT COUNT(*) FROM cases WHERE vanished_at IS NULL").fetchone()
-    if n <= tolerance * (served + n):
+    if vanished <= tolerance * (served + vanished):
         return None
     still_open = sum(count for _, status, count in gone if status == "Open")
     by_month = {}
@@ -58,9 +59,10 @@ def vanished_finding(conn, tolerance=FEED_COUNT_TOLERANCE):
     rows = "\n".join(f"| {month or 'no start'} | {count:,} |" for month, count in by_month.items())
     day = local_date(parse_dt(stamp))
     return Finding(
-        f"Data check: {n:,} cases vanished from the feed on {day}",
-        f"The build that read the feed at `{stamp}` found {n:,} of the {served + n:,} cases "
-        f"the feed had been serving gone from it: {n / (served + n):.1%}, against the "
+        f"Data check: {vanished:,} cases vanished from the feed on {day}",
+        f"The build that read the feed at `{stamp}` found {vanished:,} of the "
+        f"{served + vanished:,} cases the feed had been serving gone from it: "
+        f"{vanished / (served + vanished):.1%}, against the "
         f"{tolerance:.0%} the download guard tolerates. {still_open:,} of them were still "
         f"`Open`.\n\n"
         f"They are stamped `vanished_at` and the site treats them as closed with no end. "
@@ -71,20 +73,23 @@ def vanished_finding(conn, tolerance=FEED_COUNT_TOLERANCE):
         f"the board: the table above.\n"
         f"- Whether the month pages changed: a purge of open cases closes them on the site "
         f"with no completion.\n"
-        f"- [data-quality.md]({NOTES}/data-quality.md), \"The feed purged 9,052 cases on "
-        f"2026-08-10\", for what the last one did and how it was handled.\n\n"
+        f'- [data-quality.md]({NOTES}/data-quality.md), "The feed purged 9,052 cases on '
+        f'2026-08-10", for what the last one did and how it was handled.\n\n'
         f"Close this when it has been read. It is raised once for this build and not again.",
     )
 
 
 def band_finding(site, band=NATIONAL_BAND):
     """The newest month seen whole, when its national rate is outside `band`."""
-    whole = [ym for ym in site["months"]
-             if site["national"][ym]["supply_per_100km"] is not None]
+    whole = [
+        month_key
+        for month_key in site["months"]
+        if site["national"][month_key]["supply_per_100km"] is not None
+    ]
     if not whole:
         return None
-    ym = whole[-1]
-    month = site["national"][ym]
+    month_key = whole[-1]
+    month = site["national"][month_key]
     rate = month["supply_per_100km"]
     if band[0] <= rate <= band[1]:
         return None
@@ -99,7 +104,7 @@ def band_finding(site, band=NATIONAL_BAND):
         earlier = [cdata["months"][m]["supply_per_100km"] for m in whole[-4:-1]]
         if earlier:
             usual = sum(earlier) / len(earlier)
-            now = cdata["months"][ym]
+            now = cdata["months"][month_key]
             movers.append((now["supply_per_100km"] - usual, county, usual, now))
     movers.sort(key=lambda mover: -abs(mover[0]))
     counties = "\n".join(
@@ -107,9 +112,9 @@ def band_finding(site, band=NATIONAL_BAND):
         f"{now['supply_notices']:,} | {now['planned']:,} |"
         for _, county, usual, now in movers[:6]
     )
-    label = statusui.month_label(ym)
+    label = statusui.month_label(month_key)
     return Finding(
-        f"Data check: national rate of {rate:.2f} in {ym} is outside "
+        f"Data check: national rate of {rate:.2f} in {month_key} is outside "
         f"{band[0]:g} to {band[1]:g}",
         f"{label} closed at {rate:.2f} supply notices per 100 km of water main nationally "
         f"({month['supply_notices']:,} notices, {month['planned']:,} of them planned), "
@@ -121,7 +126,7 @@ def band_finding(site, band=NATIONAL_BAND):
         f"above the record are for.\n\n"
         f"| month | supply notices | planned | per 100 km |\n|---|---|---|---|\n{recent}\n\n"
         f"The counties furthest from their own previous three months:\n\n"
-        f"| county | usual rate | {ym} | supply notices | planned |\n|---|---|---|---|---|\n"
+        f"| county | usual rate | {month_key} | supply notices | planned |\n|---|---|---|---|---|\n"
         f"{counties}\n\n"
         f"**What to check**\n\n"
         f"- Is the move in a few counties or all of them? One region changing how it "
@@ -129,8 +134,8 @@ def band_finding(site, band=NATIONAL_BAND):
         f"- Is it in the planned share? Compare the planned column with the months before.\n"
         f"- `uv run uisce-eval-grading` prints the repeated planned works and the "
         f"investigations beside an outage notice, the two places a publishing change shows.\n"
-        f"- [statuspage-methodology.md]({NOTES}/statuspage-methodology.md), \"Every supply "
-        f"notice per 100 km of main\", for the rule.\n\n"
+        f'- [statuspage-methodology.md]({NOTES}/statuspage-methodology.md), "Every supply '
+        f'notice per 100 km of main", for the rule.\n\n'
         f"Close this when it has been read. It is raised once for {label} and not again.",
     )
 

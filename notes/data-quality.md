@@ -173,7 +173,7 @@ The four more than 30 days before are one event, `WME00115938` (38.1 days), whos
 5. *Dropping the pin.* A single-pin event would vanish from the count, and the DB would stop recording what the feed said.
 6. *An upper bound on the start.* 118 cases start after the last build, by at most 10.5 days, all within the advance-publication range already described above. Nothing to catch, and a threshold would have to be picked without a case to fit it to.
 
-Not touched: the 7 cases with no `start_date` at all stay excluded by `load_cases`. Six are closed with no `first_seen`; the seventh, 243084, is an `Open` Cork burst main first seen 2026-08-31.
+Not touched: the 7 cases with no `start_date` at all stay excluded by `select_cases`. Six are closed with no `first_seen`; the seventh, 243084, is an `Open` Cork burst main first seen 2026-08-31.
 
 ## Multi-pin events inflate per-case statistics
 
@@ -359,7 +359,7 @@ data horizon, 9 of them by more than 14 days, all `low_pressure` (6) or `water_c
 transition the feed sends, and these will never send one, so they sat in every "open now"
 count and coloured every day bar as restrictions, and the set could only grow.
 
-`cases.vanished_at` (schema v4) is stamped by `load_cases` on the first build whose download
+`cases.vanished_at` (schema v4) is stamped by `store_cases` on the first build whose download
 lacks a case, and cleared by the upsert if it comes back. `site.py`'s `is_open` reads it
 beside `status` and the extracted end, so a vanished case is closed with no end signal: it takes the one-second token any such case takes, and appears in
 neither the open list nor the closed-in-month list, which is keyed on `closed_at` and would
