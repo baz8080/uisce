@@ -13,9 +13,25 @@ import sys
 import tokenize
 from pathlib import Path
 
-LOOP_COUNTERS = {"i", "j", "k"}
+COUNTERS = {"i", "j", "k"}
+COORDINATES = {"x", "y", "xs", "ys"}
 # Short words that read as what they are; everything else of two letters is a code.
-TWO_LETTER_WORDS = {"db", "id", "ok", "lo", "hi", "km", "tz", "io", "os", "re", "ui", "to", "at"}
+TWO_LETTER_WORDS = {
+    "db",
+    "id",
+    "ok",
+    "lo",
+    "hi",
+    "km",
+    "tz",
+    "io",
+    "os",
+    "re",
+    "ui",
+    "to",
+    "at",
+    "on",
+}
 COORDINATE = re.compile(r"[a-z]\d")
 DATE = re.compile(r"\b20\d\d-\d\d-\d\d\b")
 PERSON = re.compile(r"\bowner\b|(?<![\w.])@[A-Za-z]", re.IGNORECASE)
@@ -68,6 +84,8 @@ def changed_lines(base):
 
 def is_cryptic(name):
     bare = name.lstrip("_")
+    if bare in COORDINATES:
+        return False
     if len(bare) == 1:
         return True
     return len(bare) == 2 and bare not in TWO_LETTER_WORDS and not COORDINATE.fullmatch(bare)
@@ -82,12 +100,14 @@ def bound_names(tree):
     for node in ast.walk(tree):
         if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
             for target in node.targets if isinstance(node, ast.Assign) else [node.target]:
-                yield from ((line, name, "variable") for line, name in targets(target))
+                for line, name in targets(target):
+                    if name not in COUNTERS:
+                        yield line, name, "variable"
         elif isinstance(node, ast.NamedExpr):
             yield node.target.lineno, node.target.id, "variable"
         elif isinstance(node, (ast.For, ast.AsyncFor)):
             for line, name in targets(node.target):
-                if name not in LOOP_COUNTERS:
+                if name not in COUNTERS:
                     yield line, name, "loop variable"
         elif isinstance(node, ast.withitem) and node.optional_vars is not None:
             yield from ((line, name, "with target") for line, name in targets(node.optional_vars))

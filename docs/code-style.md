@@ -6,10 +6,10 @@ The rules for Python in `src/` and `tests/`. Comments, punctuation and where dec
 ## The rules
 
 1. **Names say what a thing is.** No one-letter names outside a comprehension or a lambda;
-   `for i in range(...)` counters (`i`, `j`, `k`) are fine. Two-letter codes are out too:
-   `ym` is `month`, `ns` is `notices`, `iv` is `interval`. Short words that are the word itself
-   (`db`, `id`, `lo`, `hi`, `km`, `tz`) and coordinate pairs (`x0`, `y1`) are fine. Functions are
-   named for what they return or do.
+   counters and scan positions (`i`, `j`, `k`) and plane coordinates (`x`, `y`, `xs`, `ys`) are
+   fine. Two-letter codes are out too: `ym` is `month_key`, `ns` is `namespaces`, `iv` is
+   `intervals`. Short words that are the word itself (`db`, `id`, `lo`, `hi`, `km`, `tz`, `on`)
+   and coordinate pairs (`x0`, `y1`) are fine. Functions are named for what they return or do.
 2. **One name, one job.** Two functions with one name must do the same thing. Look for a helper
    before writing one: `plausible_start` in `config.py`, `local_midnight` and `local_date` in
    `site.py`, and the UI helpers in `statusui`.

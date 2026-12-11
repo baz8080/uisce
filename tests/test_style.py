@@ -34,12 +34,15 @@ def test_a_short_name_is_refused(source):
     "source",
     [
         "for i in range(3):\n    pass\n",
+        "i = 0\nwhile i < 3:\n    i += 1\n",
+        "off, on = 0, 1\n",
         "names = [n for n in rows]\n",
         "key = lambda r: r.id\n",
         "_ = 1\n",
         "db = connect()\n",
         "lo, hi = 0, 1\n",
         "x0, y1 = 0, 1\n",
+        "def winding(x, y, ring):\n    pass\n",
         "obj.x = 1\n",
     ],
 )
