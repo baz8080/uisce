@@ -62,12 +62,12 @@ def supply_events(rows, now, zones=None, zone_rows=()):
     shared = event_windows(rows)
     recurring = recurring_events(rows, shared)
     held = {}
-    for r in rows:
-        key = (r["county"], case_ref(r))
-        case = resolve_case(r, lifts, now, shared.get(key), key in recurring)
+    for row in rows:
+        key = (row["county"], case_ref(row))
+        case = resolve_case(row, lifts, now, shared.get(key), key in recurring)
         if case is None:
             continue
-        e = held.setdefault(
+        event = held.setdefault(
             key,
             {
                 "sev": case.sev,
@@ -78,25 +78,25 @@ def supply_events(rows, now, zones=None, zone_rows=()):
                 "votes": [],
             },
         )
-        e["sev"] = min(e["sev"], case.sev, key=SEV_ORDER.index)
-        e["first"] = min(e["first"], case.start)
-        e["planned"] &= r["work_type"] == "Planned"
-        e["inv"] |= r["work_category"] == "investigation"
-        e["pins"].append((r["full_lat"], r["full_lon"]))
+        event["sev"] = min(event["sev"], case.sev, key=SEV_ORDER.index)
+        event["first"] = min(event["first"], case.start)
+        event["planned"] &= row["work_type"] == "Planned"
+        event["inv"] |= row["work_category"] == "investigation"
+        event["pins"].append((row["full_lat"], row["full_lon"]))
         if zones is not None:
-            zone = zones.zone(r["full_lat"], r["full_lon"])
-            e["votes"].append((case.start, r["id"], zone_county.get(zone, key[0])))
+            zone = zones.zone(row["full_lat"], row["full_lon"])
+            event["votes"].append((case.start, row["id"], zone_county.get(zone, key[0])))
     return {
         key: Event(
-            counted_county(key[0], e["votes"]) if e["votes"] else key[0],
-            e["sev"],
-            e["first"],
-            e["planned"],
-            e["inv"],
-            tuple(e["pins"]),
+            counted_county(key[0], event["votes"]) if event["votes"] else key[0],
+            event["sev"],
+            event["first"],
+            event["planned"],
+            event["inv"],
+            tuple(event["pins"]),
         )
-        for key, e in held.items()
-        if e["sev"] != "quality"
+        for key, event in held.items()
+        if event["sev"] != "quality"
     }
 
 
@@ -111,9 +111,9 @@ def month_of(event):
 def monthly_counts(events, months, skip=frozenset()):
     """{(county, ym): supply notices} over `months`, less the events in `skip`."""
     counts = Counter()
-    for key, e in events.items():
-        if key not in skip and month_of(e) in months:
-            counts[e.county, month_of(e)] += 1
+    for key, event in events.items():
+        if key not in skip and month_of(event) in months:
+            counts[event.county, month_of(event)] += 1
     return counts
 
 
@@ -131,8 +131,8 @@ def near_another(events, candidates, others, km, days):
     window = timedelta(days=days)
     hits = set()
     for key in candidates:
-        e = events[key]
-        for pin in e.pins:
+        event = events[key]
+        for pin in event.pins:
             i, j = _cell(*pin)
             close = (
                 other
@@ -141,7 +141,7 @@ def near_another(events, candidates, others, km, days):
                 for spot, other in grid.get((i + di, j + dj), ())
                 if other != key
                 and km_apart(pin, spot) <= km
-                and abs(events[other].first_pub - e.first_pub) <= window
+                and abs(events[other].first_pub - event.first_pub) <= window
             )
             if next(close, None) is not None:
                 hits.add(key)
@@ -157,10 +157,10 @@ def outside_band(national, band=NATIONAL_BAND):
 def red_half(site, months, letters):
     """(A and B county-months red on half their days or more, A and B county-months)."""
     red = total = 0
-    for (county, ym), grade in letters.items():
-        if grade not in "AB" or ym not in months:
+    for (county, month_key), grade in letters.items():
+        if grade not in "AB" or month_key not in months:
             continue
-        days = [d[0] for d in site["counties"][county]["months"][ym]["days"] if d[0] != "nd"]
+        days = [d[0] for d in site["counties"][county]["months"][month_key]["days"] if d[0] != "nd"]
         total += 1
         red += 2 * days.count("outage") >= len(days)
     return red, total
@@ -275,5 +275,5 @@ def run(argv=None):
         f"{REPEAT_DAYS} days {len(repeats):,} ({len(repeats) / max(len(works), 1):.0%})"
     )
 
-    red, ab = red_half(site, set(months), letters)
-    print(f"A and B county-months red on half their days or more: {red} of {ab}")
+    red, a_or_b = red_half(site, set(months), letters)
+    print(f"A and B county-months red on half their days or more: {red} of {a_or_b}")

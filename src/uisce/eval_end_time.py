@@ -110,18 +110,18 @@ def unique_round_path(day, models, versions):
     """Round files are never overwritten; suffix _r2, _r3 ... if the name is taken."""
     base = round_filename(day, models, versions)
     out_path = EVAL_DIR / base
-    n = 1
+    attempt = 1
     while out_path.exists():
-        n += 1
-        out_path = EVAL_DIR / base.replace(".csv", f"_r{n}.csv")
+        attempt += 1
+        out_path = EVAL_DIR / base.replace(".csv", f"_r{attempt}.csv")
     return out_path
 
 
 def write_round(out_path, records):
     """Write a round file: the model's three fields, then blank human_* columns to fill."""
     EVAL_DIR.mkdir(parents=True, exist_ok=True)
-    with open(out_path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=FIELDNAMES)
+    with open(out_path, "w", newline="") as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=FIELDNAMES)
         writer.writeheader()
         for rec in records:
             writer.writerow(
@@ -144,8 +144,8 @@ def previously_sampled_ids():
     """Case ids drawn in any earlier round — never re-ask the labeller about them."""
     ids = set()
     for path in round_files():
-        with open(path, newline="") as f:
-            ids.update(int(row["case_id"]) for row in csv.DictReader(f))
+        with open(path, newline="") as csv_file:
+            ids.update(int(row["case_id"]) for row in csv.DictReader(csv_file))
     return ids
 
 
@@ -200,8 +200,8 @@ def sample(argv=None):
         f"Wrote {len(picked)} rows to {out_path} (seed {args.seed}, "
         f"{len(exclude)} previously sampled cases excluded)"
     )
-    for source, n in sorted(counts.items()):
-        print(f"  {source}: {n}")
+    for source, count in sorted(counts.items()):
+        print(f"  {source}: {count}")
     print("Label per notes/end-time-eval.md, then run: uv run uisce-eval-score")
 
 
@@ -278,8 +278,8 @@ def sample_fresh(argv=None):
 
     counts = Counter(rec["model_end_source"] for rec in records)
     print(f"\nWrote {len(records)} rows to {out_path} (seed {args.seed}, uniform draw)")
-    for source, n in sorted(counts.items()):
-        print(f"  {source or '(failed)'}: {n}")
+    for source, count in sorted(counts.items()):
+        print(f"  {source or '(failed)'}: {count}")
     print("Label per notes/end-time-eval.md, then run: uv run uisce-eval-score")
 
 
@@ -297,8 +297,8 @@ def score(argv=None):
             sys.exit(f"No {ROUND_GLOB} files in {EVAL_DIR} — run uisce-eval-sample first.")
         path = max(rounds, key=lambda p: p.stat().st_mtime)
 
-    with open(path, newline="") as f:
-        rows = list(csv.DictReader(f))
+    with open(path, newline="") as csv_file:
+        rows = list(csv.DictReader(csv_file))
 
     provenance = sorted({(row.get("model", "?"), row.get("prompt_version", "?")) for row in rows})
     prov = ", ".join(f"{m} pv{v}" for m, v in provenance)
@@ -317,11 +317,14 @@ def score(argv=None):
     total = Counter()
     print(f"\n{'end_source':<26} {'correct':>8} {'incorrect':>10} {'unsure':>7} {'accuracy':>9}")
     for source in sorted(per_class):
-        c = per_class[source]
-        total.update(c)
-        judged = c["correct"] + c["incorrect"]
-        acc = f"{100 * c['correct'] / judged:.0f}%" if judged else "n/a"
-        print(f"{source:<26} {c['correct']:>8} {c['incorrect']:>10} {c['unsure']:>7} {acc:>9}")
+        tally = per_class[source]
+        total.update(tally)
+        judged = tally["correct"] + tally["incorrect"]
+        acc = f"{100 * tally['correct'] / judged:.0f}%" if judged else "n/a"
+        print(
+            f"{source:<26} {tally['correct']:>8} {tally['incorrect']:>10} "
+            f"{tally['unsure']:>7} {acc:>9}"
+        )
     judged = total["correct"] + total["incorrect"]
     acc = f"{100 * total['correct'] / judged:.1f}%" if judged else "n/a"
     print(

@@ -205,8 +205,8 @@ def get_last_hash_by_case_id(jsonl_path):
     whose newest record build.py cannot read is left out, so it is redone."""
     if not jsonl_path.exists():
         return {}
-    with open(jsonl_path) as f:
-        return current_states(*readable_latest(json.loads(line) for line in f if line.strip()))
+    with open(jsonl_path) as jsonl:
+        return current_states(*readable_latest(json.loads(line) for line in jsonl if line.strip()))
 
 
 def is_current(state, description):
@@ -403,9 +403,9 @@ def run(argv=None):
                 out.flush()
                 if i % 5 == 0:
                     print(f"{i}/{len(cases)} done")
-            except Exception as e:
+            except Exception as error:
                 failed += 1
-                print(f"Failed case {case['id']}: {e}")
+                print(f"Failed case {case['id']}: {error}")
                 out.flush()
     print(
         f"{counts[RULES_VERSION]} cases answered by {RULES_VERSION}, "

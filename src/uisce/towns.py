@@ -262,8 +262,15 @@ def area_rows(small_areas, assignment, names, counties):
         if code is not None:
             rows.append((guid, code, names[code], counties.get(code, county)))
         else:
-            ed = area["ED_ENGLISH"].title()
-            rows.append((guid, f"ed:{county}:{ed}", around_label(ed), county))
+            electoral_division = area["ED_ENGLISH"].title()
+            rows.append(
+                (
+                    guid,
+                    f"ed:{county}:{electoral_division}",
+                    around_label(electoral_division),
+                    county,
+                )
+            )
     return rows
 
 
@@ -351,8 +358,8 @@ def run():
     written = geography_rows(rows, small_areas, sa_pop)
     if len(written) < len(rows):
         print(f"WARNING: {len(rows) - len(written)} Small Areas lack a centroid or population")
-    with open(SA_TOWNS_PATH, "w", newline="") as f:
-        writer = csv.writer(f)
+    with open(SA_TOWNS_PATH, "w", newline="") as csv_file:
+        writer = csv.writer(csv_file)
         writer.writerow(["guid", "town_code", "town_name", "town_county", "lon", "lat", "pop"])
         writer.writerows(written)
     print(f"Wrote {SA_TOWNS_PATH}")

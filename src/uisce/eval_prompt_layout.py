@@ -64,8 +64,8 @@ def residue_rows():
     """Labelled rows the rules abstain on, one per distinct description."""
     seen, rows = set(), []
     for path in round_files():
-        with open(path, newline="") as f:
-            reader = csv.DictReader(f)
+        with open(path, newline="") as csv_file:
+            reader = csv.DictReader(csv_file)
             if "human_verdict" not in (reader.fieldnames or ()):
                 continue
             for row in reader:
@@ -169,12 +169,14 @@ def summarise(records):
         return
     # Rounds repeat the same cases, so the CI resamples cases, not (round, case) pairs.
     per_case = {}
-    for u, s in pairs:
-        per_case.setdefault(u["case_id"], []).append(s["seconds"] - u["seconds"])
+    for user, split in pairs:
+        per_case.setdefault(user["case_id"], []).append(split["seconds"] - user["seconds"])
     deltas = [statistics.fmean(d) for d in per_case.values()]
     lo, hi = bootstrap_ci(deltas)
     faster = sum(d < 0 for d in deltas)
-    tok = statistics.fmean(s["completion_tokens"] - u["completion_tokens"] for u, s in pairs)
+    tok = statistics.fmean(
+        split["completion_tokens"] - user["completion_tokens"] for user, split in pairs
+    )
     print(f"\nPaired over {len(deltas)} cases ({len(pairs)} pairs), split minus user:")
     print(
         f"  seconds: mean {statistics.fmean(deltas):+.2f}  median "
@@ -183,9 +185,12 @@ def summarise(records):
     )
     print(
         f"  completion tokens: mean {tok:+.1f}   prompt tokens: mean "
-        f"{statistics.fmean(s['prompt_tokens'] - u['prompt_tokens'] for u, s in pairs):+.1f}"
+        f"{
+            statistics.fmean(
+                split['prompt_tokens'] - user['prompt_tokens'] for user, split in pairs
+            ):+.1f}"
     )
-    differ = sum(u["answer"] != s["answer"] for u, s in pairs)
+    differ = sum(user["answer"] != split["answer"] for user, split in pairs)
     print(f"  answers that differ between layouts: {differ}/{len(pairs)}")
     print("  A CI straddling zero means no measured speed difference.")
 
@@ -213,13 +218,13 @@ def run(argv=None):
 
     session = make_session()
     records = []
-    with open(out_path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=FIELDNAMES)
+    with open(out_path, "w", newline="") as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=FIELDNAMES)
         writer.writeheader()
         for rnd in range(args.rounds):
             for layout in LAYOUTS if rnd % 2 == 0 else reversed(LAYOUTS):
                 print(f"round {rnd}: {layout}")
                 records += run_block(session, layout, rows, rnd, writer)
-                f.flush()
+                csv_file.flush()
     summarise(records)
     print(f"\nPer-call results: {out_path}")

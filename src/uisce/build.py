@@ -114,12 +114,12 @@ def time_forms(value):
     a spelling this misses reads as a value the text does not contain, so the
     cost of a gap here is a false alarm, not a missed one.
     """
-    t = time.fromisoformat(value)
-    hour12 = t.hour % 12 or 12
-    meridiem = "am" if t.hour < 12 else "pm"
-    forms = {f"{t.hour:02d}:{t.minute:02d}", f"{t.hour}:{t.minute:02d}"}
-    if t.minute:
-        stem = [f"{hour12}:{t.minute:02d}", f"{hour12}.{t.minute:02d}"]
+    clock = time.fromisoformat(value)
+    hour12 = clock.hour % 12 or 12
+    meridiem = "am" if clock.hour < 12 else "pm"
+    forms = {f"{clock.hour:02d}:{clock.minute:02d}", f"{clock.hour}:{clock.minute:02d}"}
+    if clock.minute:
+        stem = [f"{hour12}:{clock.minute:02d}", f"{hour12}.{clock.minute:02d}"]
     else:
         stem = [f"{hour12}", f"{hour12}:00", f"{hour12}.00"]
     forms |= {f"{s}{sep}{meridiem}" for s in stem for sep in ("", " ")}
@@ -128,20 +128,22 @@ def time_forms(value):
 
 def date_forms(value):
     """Ways a notice might write a date, given "YYYY-MM-DD"."""
-    d = date.fromisoformat(value)
-    month = MONTHS[d.month - 1]
-    suffix = "th" if 4 <= d.day % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(d.day % 10, "th")
+    day = date.fromisoformat(value)
+    month = MONTHS[day.month - 1]
+    suffix = (
+        "th" if 4 <= day.day % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(day.day % 10, "th")
+    )
     return {
-        f"{d.day} {month}",
-        f"{d.day:02d} {month}",
-        f"{d.day} {month[:3]}",
-        f"{d.day}{suffix} {month}",
-        f"{d.day}{suffix} of {month}",
-        f"{d.day}/{d.month:02d}",
-        f"{d.day:02d}/{d.month:02d}",
-        f"{d.day}/{d.month}",
-        f"{d.day}-{d.month:02d}",
-        f"{d.day:02d}-{d.month:02d}",
+        f"{day.day} {month}",
+        f"{day.day:02d} {month}",
+        f"{day.day} {month[:3]}",
+        f"{day.day}{suffix} {month}",
+        f"{day.day}{suffix} of {month}",
+        f"{day.day}/{day.month:02d}",
+        f"{day.day:02d}/{day.month:02d}",
+        f"{day.day}/{day.month}",
+        f"{day.day}-{day.month:02d}",
+        f"{day.day:02d}-{day.month:02d}",
     }
 
 
@@ -251,8 +253,8 @@ def check_cases_cover(conn, case_ids):
 
 
 def run():
-    with open(JSONL_PATH) as f:
-        records = [json.loads(line) for line in f if line.strip()]
+    with open(JSONL_PATH) as jsonl:
+        records = [json.loads(line) for line in jsonl if line.strip()]
 
     first_start_dates = first_start_date_per_case(records)
     latest_by_case, unreadable = readable_latest(records)

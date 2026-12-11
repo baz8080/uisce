@@ -69,10 +69,10 @@ def compare(llm_record, rules_result):
 def run(argv=None):
     # the model's own records only: a rules-v1 record on the other side would
     # compare the rules with themselves
-    with open(JSONL_PATH) as f:
+    with open(JSONL_PATH) as jsonl:
         by_case, _ = readable_latest(
             r
-            for r in (json.loads(line) for line in f if line.strip())
+            for r in (json.loads(line) for line in jsonl if line.strip())
             if r.get("model") == MODEL_NAME
         )
 
@@ -123,20 +123,20 @@ def run(argv=None):
         f"{'recurring':>10} {'abstain':>8} {'coverage':>9}"
     )
     for source in sorted(per_class):
-        c = per_class[source]
-        n = sum(c.values())
-        answered_class = n - c["abstain"]
+        tally = per_class[source]
+        total = sum(tally.values())
+        answered_class = total - tally["abstain"]
         print(
-            f"{source:<26} {c['agree']:>7} {c['disagree']:>9} "
-            f"{c['recurrence']:>10} {c['abstain']:>8} "
-            f"{100 * answered_class / n:>8.1f}%"
+            f"{source:<26} {tally['agree']:>7} {tally['disagree']:>9} "
+            f"{tally['recurrence']:>10} {tally['abstain']:>8} "
+            f"{100 * answered_class / total:>8.1f}%"
         )
 
     EVAL_DIR.mkdir(parents=True, exist_ok=True)
     out_path = EVAL_DIR / f"rules_shadow_{date.today().isoformat()}.csv"
     disputed = outcomes["disagree"] + outcomes["recurrence"]
-    with open(out_path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=SHADOW_FIELDNAMES)
+    with open(out_path, "w", newline="") as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=SHADOW_FIELDNAMES)
         writer.writeheader()
         for kind in ("disagree", "recurrence"):
             for case_id, record, result, description in outcomes[kind]:

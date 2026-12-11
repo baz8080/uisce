@@ -142,17 +142,19 @@ def _plain_text(html):
     return " ".join(_TAGS.sub(" ", html or "").split())
 
 
-def _match_time(m):
+def _match_time(match):
     """The "HH:MM" a _TIME match states, or None if it is not a valid clock time."""
-    if m.group("word"):
-        return {"midday": "12:00", "noon": "12:00", "midnight": "00:00"}[m.group("word").lower()]
-    if m.group("h24"):
-        hour, minute = int(m.group("h24")), int(m.group("min24"))
+    if match.group("word"):
+        return {"midday": "12:00", "noon": "12:00", "midnight": "00:00"}[
+            match.group("word").lower()
+        ]
+    if match.group("h24"):
+        hour, minute = int(match.group("h24")), int(match.group("min24"))
         if hour > 23 or minute > 59:
             return None
         return f"{hour:02d}:{minute:02d}"
-    hour, minute = int(m.group("h")), int(m.group("min") or 0)
-    meridiem = (m.group("mer") or m.group("gmer")).lower()
+    hour, minute = int(match.group("h")), int(match.group("min") or 0)
+    meridiem = (match.group("mer") or match.group("gmer")).lower()
     if 13 <= hour <= 23 and meridiem in ("pm", "ppm") and minute <= 59:
         # "16:59pm" (case 245025): a 24-hour time with a redundant meridiem
         return f"{hour:02d}:{minute:02d}"
@@ -185,20 +187,20 @@ def _resolve_year(day, month, start_date):
     return min(candidates, key=lambda d: abs((d - published).days))
 
 
-def _match_date(m, start_date):
+def _match_date(match, start_date):
     """The "YYYY-MM-DD" a _DATE match states, or None if invalid."""
-    if m.group("d1"):
-        day, month, year = int(m.group("d1")), int(m.group("mo1")), int(m.group("y1"))
+    if match.group("d1"):
+        day, month, year = int(match.group("d1")), int(match.group("mo1")), int(match.group("y1"))
         if year < 100:
             year += 2000
         try:
             return date(year, month, day).isoformat()
         except ValueError:
             return None
-    day, month = int(m.group("d2")), MONTH_NUMBERS[m.group("mname").lower()]
-    if m.group("y2"):
+    day, month = int(match.group("d2")), MONTH_NUMBERS[match.group("mname").lower()]
+    if match.group("y2"):
         try:
-            return date(int(m.group("y2")), month, day).isoformat()
+            return date(int(match.group("y2")), month, day).isoformat()
         except ValueError:
             return None
     resolved = _resolve_year(day, month, start_date)
@@ -212,11 +214,13 @@ def _midnight_end_date(before, end_date, start_date, said_midnight):
     it the end of D, so the instant is D+1 00:00. After a start the day before,
     only "12am on D" is the start of D ("from 9pm on 21 May until 12am on 22
     May"); the word "midnight" there still leaves it open."""
-    m = FROM_BEFORE.search(before)
-    from_time = m and _match_time(m)
+    match = FROM_BEFORE.search(before)
+    from_time = match and _match_time(match)
     if not from_time or from_time == "00:00":
         return None
-    from_date = _match_date(m, start_date) if m.group("d1") or m.group("d2") else end_date
+    from_date = (
+        _match_date(match, start_date) if match.group("d1") or match.group("d2") else end_date
+    )
     if from_date is None:
         return None
     end = date.fromisoformat(end_date)
@@ -233,8 +237,8 @@ def _block_date(header, block, start_date):
     22/09/2026", case 244845)."""
     if header is not None:
         return _match_date(header, start_date)
-    m = LEADING_DATE.match(block)
-    return _match_date(m, start_date) if m else None
+    match = LEADING_DATE.match(block)
+    return _match_date(match, start_date) if match else None
 
 
 def _about_alternative_supply(before):
@@ -341,22 +345,22 @@ def extract(start_date, description):
         return None
 
     candidates = {}
-    for m in scheduled_matches + list(ESTIMATED_END.finditer(newest)):
-        before = newest[: m.start()]
+    for match in scheduled_matches + list(ESTIMATED_END.finditer(newest)):
+        before = newest[: match.start()]
         # The tanker's hours are never the works' end, and dropping them could
         # leave one candidate where two would have abstained (a revising update
         # over the original schedule), so the model reads these.
         if _about_alternative_supply(before):
             return None
-        local_time = _match_time(m)
-        local_date = _match_date(m, start_date)
+        local_time = _match_time(match)
+        local_date = _match_date(match, start_date)
         if local_time == "00:00" and local_date:
             local_date = _midnight_end_date(
-                before, local_date, start_date, (m.group("word") or "").lower() == "midnight"
+                before, local_date, start_date, (match.group("word") or "").lower() == "midnight"
             )
         if not local_time or not local_date:
             return None
-        candidates[(local_date, local_time)] = m.group(0).strip()
+        candidates[(local_date, local_time)] = match.group(0).strip()
     if len(candidates) != 1:
         return None
     (local_date, local_time), matched = candidates.popitem()

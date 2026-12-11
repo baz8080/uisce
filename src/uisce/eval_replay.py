@@ -160,8 +160,8 @@ def run(argv=None):
             sys.exit(f"No round files in {EVAL_DIR} — run uisce-eval-sample first.")
         path = max(rounds, key=lambda p: p.stat().st_mtime)
 
-    with open(path, newline="") as f:
-        rows = [r for r in csv.DictReader(f) if r["human_verdict"].strip()]
+    with open(path, newline="") as csv_file:
+        rows = [r for r in csv.DictReader(csv_file) if r["human_verdict"].strip()]
     rows = [r for r in rows if r["human_verdict"].strip().lower() != "unsure"]
     if args.limit is not None:
         rows = rows[: args.limit]
@@ -183,8 +183,8 @@ def run(argv=None):
     print(f"  extractor {backend_label} -> {out_path}")
 
     records = []
-    with open(out_path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=REPLAY_FIELDNAMES)
+    with open(out_path, "w", newline="") as csv_file:
+        writer = csv.DictWriter(csv_file, fieldnames=REPLAY_FIELDNAMES)
         writer.writeheader()
         for i, row in enumerate(rows, 1):
             truth = truth_for(row)
@@ -217,7 +217,7 @@ def run(argv=None):
                     "error": error,
                 }
             )
-            f.flush()
+            csv_file.flush()
             if i % 10 == 0:
                 print(f"  {i}/{len(rows)} replayed")
 

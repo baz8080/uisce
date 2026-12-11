@@ -367,10 +367,10 @@ def restore_pins(cases, db_path=DB_PATH):
     return kept, unplaced
 
 
-def _epoch_ms_to_iso(ms):
-    if ms is None:
+def _epoch_ms_to_iso(epoch_ms):
+    if epoch_ms is None:
         return None
-    return datetime.fromtimestamp(ms / 1000, tz=timezone.utc).isoformat()
+    return datetime.fromtimestamp(epoch_ms / 1000, tz=timezone.utc).isoformat()
 
 
 # this many failures in a row means the service is down, not that a handful
@@ -411,16 +411,16 @@ def geocode_all(cases_to_geocode, api_key, db_path=DB_PATH, session=None):
         for lat, lon in remaining:
             try:
                 result = call_locationiq(session, lat, lon, api_key)
-            except requests.RequestException as e:
+            except requests.RequestException as error:
                 consecutive_failures += 1
                 if consecutive_failures >= GEOCODE_CIRCUIT_BREAKER:
                     raise RuntimeError(
                         f"{consecutive_failures} geocode failures in a row — the "
-                        f"geocoding service looks down, failing the build. Last error: {e}"
-                    ) from e
-                print(f"Failed at ({lat}, {lon}), storing a placeholder: {e}")
+                        f"geocoding service looks down, failing the build. Last error: {error}"
+                    ) from error
+                print(f"Failed at ({lat}, {lon}), storing a placeholder: {error}")
                 failed.append((lat, lon))
-                conn.execute(_GEOCODE_INSERT, geocode_failure_row(lat, lon, e))
+                conn.execute(_GEOCODE_INSERT, geocode_failure_row(lat, lon, error))
             else:
                 consecutive_failures = 0
                 conn.execute(_GEOCODE_INSERT, geocode_cache_row(lat, lon, result))
@@ -914,8 +914,8 @@ def backfill_work_category(conn):
     unmatched = unmatched_categories(conn)
     if unmatched:
         print(f"{sum(unmatched.values())} cases with no category rule:")
-        for prefix, n in unmatched.most_common(UNMATCHED_SHOWN):
-            print(f"  {n:>4}x {prefix}")
+        for prefix, count in unmatched.most_common(UNMATCHED_SHOWN):
+            print(f"  {count:>4}x {prefix}")
     return len(updates)
 
 
