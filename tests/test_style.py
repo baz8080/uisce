@@ -1,5 +1,6 @@
 import subprocess
 import textwrap
+from pathlib import Path
 
 import pytest
 
@@ -140,3 +141,4 @@ def test_a_run_from_a_subdirectory_still_sees_the_change(repo, tmp_path, monkeyp
     (tmp_path / "pkg" / "mod.py").write_text("z = 3\n")
     monkeypatch.chdir(tmp_path / "pkg")
     assert style.run([]) == 1
+    assert Path.cwd() == tmp_path / "pkg"

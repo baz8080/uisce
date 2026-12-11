@@ -176,6 +176,7 @@ def from_hook():
 
 def run(argv=None):
     argv = sys.argv[1:] if argv is None else argv
+    caller_dir = os.getcwd()
     try:
         # git prints paths from the top of the repo, and they are opened from here
         os.chdir(git("rev-parse", "--show-toplevel").strip())
@@ -189,6 +190,8 @@ def run(argv=None):
         print(f"uisce-check-style could not look: {error}", file=sys.stderr)
         # In a hook, 2 would block the edit; 1 only shows the message.
         return 1 if "--hook" in argv else 2
+    finally:
+        os.chdir(caller_dir)
     for finding in report:
         print(finding, file=sys.stderr)
     if report:
