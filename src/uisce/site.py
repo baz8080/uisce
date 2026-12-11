@@ -930,8 +930,9 @@ def resolve_case(row, lifts, now, shared_window=None, recurring=None):
     capped = False
     open_now = is_open(row, now)
     closed_by = None  # when a lift or the cap closed it, for closed_on
-    # a standing notice no lift has closed closes at the cap, where its marker
-    # stops, whichever branch below it takes (owner decision, 2026-09-24)
+    # Owner's rule: a standing notice no lift has closed closes at the cap, where
+    # its marker stops, whichever branch below it takes (statuspage-methodology.md,
+    # "Do-not-consume notices got the pairing, not the exclusion")
     if row["work_category"] in LIFT_OF and now - start > cap:
         if open_now:
             closed_by = start + cap
