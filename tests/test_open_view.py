@@ -30,8 +30,8 @@ def test_the_tile_is_the_way_in():
 
 def test_both_lists_group_the_same_way():
     # one grouping for the county card and the national list, or the two drift
-    assert "openGroups(c)" in _js_function("openSection")
-    assert "openGroups(c)" in _js_function("renderOpen")
+    assert "openGroups(countyData)" in _js_function("openSection")
+    assert "openGroups(countyData)" in _js_function("renderOpen")
     assert "OPEN_NOTE" in _js_function("openSection") and "OPEN_NOTE" in _js_function("renderOpen")
 
 

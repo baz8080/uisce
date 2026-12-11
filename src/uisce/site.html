@@ -288,7 +288,7 @@
       <p>Whether the water is safe to drink is a different question from how often supply is cut, and a letter cannot answer both - so an active boil-water / do-not-drink / do-not-consume notice is a marker beside the grade, never folded into it.</p>
 
       <h4>The ten longest</h4>
-      <p>The <a href="#top" onclick="go('#top'); return false;">ten longest disruptions</a> of each finished month are the outage notices first published that month whose own update reported the works complete, ranked by the time from notice to &ldquo;works complete&rdquo; - the same notices and the same hours the typical time is taken over. One notice is counted at most 14 days, and an event with a notice cut there carries a +.</p>
+      <p>The <a href="#top" onclick="navigate('#top'); return false;">ten longest disruptions</a> of each finished month are the outage notices first published that month whose own update reported the works complete, ranked by the time from notice to &ldquo;works complete&rdquo; - the same notices and the same hours the typical time is taken over. One notice is counted at most 14 days, and an event with a notice cut there carries a +.</p>
 
       <p>Full methodology: <a href="https://github.com/baz8080/uisce/blob/main/notes/statuspage-methodology.md">the full methodology, on GitHub</a>.</p>
     </details>
@@ -312,13 +312,13 @@
 <!--UI-JS-->
 </script>
 <script>
-// the first overview's data, inline; data.js replaces D when it lands (adopt)
+// the first overview's data, inline; data.js replaces data when it lands (adopt)
 const FIRST = window.UISCE_DATA;
-let D = FIRST;
+let data = FIRST;
 const SEVLABEL = { outage: "Outage", quality: "Water quality notice",
                    degraded: "Restrictions / low pressure", maintenance: "Works",
                    "": "No announced disruption" };
-let LATEST = D.months[D.months.length - 1];
+let LATEST = data.months[data.months.length - 1];
 let curMonth = LATEST;
 let townSort = "outages";
 let county = null;  // the county being drilled into, when view === "county"
@@ -327,7 +327,7 @@ let dayPick = null;  // the day in the county bar whose notices are listed
 let view = "overview";
 const VIEW_EL = { overview: "overview", county: "countyview", area: "areaview", top: "topview", open: "openview", wait: "waitview" };
 // months with a finished top ten; the in-progress month has none (see top_events)
-let TOP_MONTHS = D.top_months || [];
+let TOP_MONTHS = data.top_months || [];
 const today = irishNow().slice(0, 10);
 
 // Four entries, one desktop line. Quality notices left the bars entirely —
@@ -371,9 +371,9 @@ function basisNote(last30, graded) {
 
 // A month the site has not seen whole carries no rate: the newest is graded on
 // the last 30 days instead, and April 2026, seen from the 20th, has no letter.
-function onLast30(m) { return m.supply_per_100km == null && isLatest(); }
-function figures(c, m) { return onLast30(m) ? c.last_30 : m; }
-function rateText(r) { return r == null ? "-" : r.toFixed(2); }
+function onLast30(month) { return month.supply_per_100km == null && isLatest(); }
+function figures(countyData, month) { return onLast30(month) ? countyData.last_30 : month; }
+function rateText(rate) { return rate == null ? "-" : rate.toFixed(2); }
 function gradeChip(letter) {
   return `<span class="gradechip g-${letter || "none"}">${letter || "-"}</span>`;
 }
@@ -392,39 +392,39 @@ const STALE_AFTER_H = 24;
 // counts notices active at any point in the month, so on the live month a notice
 // lifted on the 3rd went on warning about the water on the 25th. health_now is
 // the right-now count, and where it is zero the mark is a record of the month.
-function healthTitle(m) {
-  const live = isLatest() && (m.health_now || 0) > 0;
-  const n = live ? m.health_now : (m.health_n || 0);
-  const what = `boil-water, do-not-drink or do-not-consume ${n === 1 ? "notice" : "notices"}`;
+function healthTitle(month) {
+  const live = isLatest() && (month.health_now || 0) > 0;
+  const count = live ? month.health_now : (month.health_n || 0);
+  const what = `boil-water, do-not-drink or do-not-consume ${count === 1 ? "notice" : "notices"}`;
   return live
-    ? `${n === 1 ? "An active" : n + " active"} ${what} - the water may not be safe ` +
+    ? `${count === 1 ? "An active" : count + " active"} ${what} - the water may not be safe ` +
       `to drink. Separate from the grade, which counts supply notices.`
-    : `${n === 1 ? "A" : n} ${what} active in ${monthLabelLong(curMonth)}. ` +
+    : `${count === 1 ? "A" : count} ${what} active in ${monthLabelLong(curMonth)}. ` +
       `Separate from the grade, which counts supply notices.`;
 }
 
-function healthMark(m) {
-  if (!(m.health_n || 0)) return "";
-  return `<span class="healthmark" title="${healthTitle(m)}">!</span>`;
+function healthMark(month) {
+  if (!(month.health_n || 0)) return "";
+  return `<span class="healthmark" title="${healthTitle(month)}">!</span>`;
 }
 
 // The county view has room for words, and the "!" alone put the site's only
 // drinking-water warning behind a hover — which on a phone is nowhere at all.
-function healthPill(m) {
-  if (!(m.health_n || 0)) return "";
+function healthPill(month) {
+  if (!(month.health_n || 0)) return "";
   // same live/record split as healthTitle, and the same three kinds: this pill
   // said "boil-water or do-not-drink" while its own tooltip named all three
-  const live = isLatest() && (m.health_now || 0) > 0;
-  const n = live ? m.health_now : m.health_n;
+  const live = isLatest() && (month.health_now || 0) > 0;
+  const count = live ? month.health_now : month.health_n;
   const when = live ? "in effect" : `active in ${monthLabelLong(curMonth)}`;
-  const what = n === 1
+  const what = count === 1
     ? `Boil-water, do-not-drink or do-not-consume notice ${when}`
-    : `${n} drinking-water notices ${when}`;
-  return `<span class="badge health" title="${healthTitle(m)}">${what}</span>`;
+    : `${count} drinking-water notices ${when}`;
+  return `<span class="badge health" title="${healthTitle(month)}">${what}</span>`;
 }
 
 // the word alone, for sentences that already carry the number
-function pl(n, one, many) { return n === 1 ? one : (many || one + "s"); }
+function wordFor(count, one, many) { return count === 1 ? one : (many || one + "s"); }
 
 // One argument of an inline onclick, as a JS string literal safe in a
 // double-quoted attribute. The site's older handlers wrap their argument in
@@ -432,7 +432,7 @@ function pl(n, one, many) { return n === 1 ? one : (many || one + "s"); }
 // 15 of them contain an apostrophe ("ed:Clare:O'Briensbridge") and would end
 // the literal early. &quot; is decoded after the attribute is parsed, so it
 // reaches JS as a plain quote without ever terminating the attribute.
-function jsArg(s) { return esc(JSON.stringify(String(s))); }
+function jsArg(value) { return esc(JSON.stringify(String(value))); }
 
 // Open-case figures are a right-now snapshot of Case.is_open (the feed's
 // status, less what the notice's own text has already closed) - the DB keeps
@@ -447,30 +447,30 @@ function isPartial() { return curMonth === today.slice(0, 7); }
 
 // one cell for the shared dayCells: [class, caption]. A cell is [severity]; a
 // data.js from before 2026-10-06 also carries a population share, not read.
-function describeCell([s], date) {
+function describeCell([severity], date) {
   if (date > today) return ["future", `${fmtDay(date)}: still to come`];
-  if (s === "nd") return ["future", `${fmtDay(date)}: before this site started collecting`];
+  if (severity === "nd") return ["future", `${fmtDay(date)}: before this site started collecting`];
   // a stale data.js beside a new page can still carry quality days
-  if (!s || s === "quality") return ["", `${fmtDay(date)}: no supply disruption announced`];
-  if (s === "degraded") return ["degraded", `${fmtDay(date)}: restrictions / low pressure`];
-  if (s === "maintenance") return ["maintenance", `${fmtDay(date)}: works`];
+  if (!severity || severity === "quality") return ["", `${fmtDay(date)}: no supply disruption announced`];
+  if (severity === "degraded") return ["degraded", `${fmtDay(date)}: restrictions / low pressure`];
+  if (severity === "maintenance") return ["maintenance", `${fmtDay(date)}: works`];
   return ["outage", `${fmtDay(date)}: outage notice`];
 }
 function bar(days) { return dayCells(days, curMonth, describeCell); }
 
-function incident(o, when) {
+function incident(notice, when) {
   return `<div class="incident">
-      <span class="dot s-${o.sev}"></span>
-      <span class="t">${esc(o.title)}</span>
-      <span class="m">${o.loc ? esc(o.loc) + " · " : ""}${when(o)}</span>
+      <span class="dot s-${notice.sev}"></span>
+      <span class="t">${esc(notice.title)}</span>
+      <span class="m">${notice.loc ? esc(notice.loc) + " · " : ""}${when(notice)}</span>
     </div>`;
 }
 
 const RENDER = { overview: renderOverview, county: renderCounty, area: renderArea, top: renderTop, open: renderOpen };
 
 function render() {
-  if (D === FIRST && window.UISCE_DATA !== FIRST) adopt(window.UISCE_DATA);
-  if (needsAll() && D === FIRST) return renderWaiting();
+  if (data === FIRST && window.UISCE_DATA !== FIRST) adopt(window.UISCE_DATA);
+  if (needsAll() && data === FIRST) return renderWaiting();
   for (const [name, id] of Object.entries(VIEW_EL)) {
     document.getElementById(id).hidden = name !== view;
   }
@@ -489,58 +489,58 @@ function shardPending() {
 }
 
 function renderOverview() {
-  document.getElementById("months").innerHTML = monthTabs(D.months, curMonth, "setMonth");
+  document.getElementById("months").innerHTML = monthTabs(data.months, curMonth, "setMonth");
   document.getElementById("legend").innerHTML = LEGEND;
   document.getElementById("healthKey").innerHTML = healthKey();
 
   // national tiles
   let quality = 0, openNow = 0;
-  for (const c of Object.values(D.counties)) {
-    quality += c.months[curMonth].events.quality;
-    openNow += c.open_total;
+  for (const countyData of Object.values(data.counties)) {
+    quality += countyData.months[curMonth].events.quality;
+    openNow += countyData.open_total;
   }
-  const nat = D.national[curMonth] || {};
+  const nat = data.national[curMonth] || {};
   const last30 = onLast30(nat);
-  const rate = last30 ? D.last_30 : nat;
+  const rate = last30 ? data.last_30 : nat;
   document.getElementById("basis").innerHTML = basisNote(last30, rate.supply_per_100km != null);
   const natFix = nat.median_completion_h == null ? "—" : nat.median_completion_h + "h";
   document.getElementById("natHeading").textContent = `The national picture in ${monthLabelLong(curMonth)}`;
   // no outage-count or typical-time tile: the banner already carries both
   document.getElementById("tiles").innerHTML = `
     <div class="tile"><div class="v">${rateText(rate.supply_per_100km)}</div><div class="k">supply notices per 100&nbsp;km of water main${last30 ? ", last 30 days" : ""}</div></div>
-    <div class="tile"><div class="v">${D.mains_km.toLocaleString()}</div><div class="k">km of water main, from Uisce Éireann&rsquo;s supply zones</div></div>
+    <div class="tile"><div class="v">${data.mains_km.toLocaleString()}</div><div class="k">km of water main, from Uisce Éireann&rsquo;s supply zones</div></div>
     <div class="tile"><div class="v">${quality}</div><div class="k">water-quality notices</div></div>
-    ${isLatest() ? `<a class="tile" href="#open" onclick="go('#open'); return false;"><div class="v">${openNow}</div><div class="k">notices open right now →</div></a>` : ""}`;
+    ${isLatest() ? `<a class="tile" href="#open" onclick="navigate('#open'); return false;"><div class="v">${openNow}</div><div class="k">notices open right now →</div></a>` : ""}`;
 
   // the top ten is a finished-month list, so on the in-progress month this
   // deliberately points at a different month than the one on screen
   const topYm = TOP_MONTHS.length ? topMonth() : null;
   document.getElementById("topLink").innerHTML = topYm
-    ? `<a class="toplink" href="#top" onclick="go('#top'); return false;">The ten longest disruptions of ${monthLabelLong(topYm)} →</a>`
+    ? `<a class="toplink" href="#top" onclick="navigate('#top'); return false;">The ten longest disruptions of ${monthLabelLong(topYm)} →</a>`
     : "";
 
-  const letters = Object.values(D.counties)
+  const letters = Object.values(data.counties)
     .map(c => figures(c, c.months[curMonth]).supply_grade).filter(Boolean);
-  const nF = letters.filter(g => g === "F").length;
+  const fCount = letters.filter(g => g === "F").length;
   const graded = !letters.length ? ""
-    : ` · ${nF} ${nF === 1 ? "county" : "counties"} graded F${last30 ? " over the last 30 days" : ""}`;
+    : ` · ${fCount} ${fCount === 1 ? "county" : "counties"} graded F${last30 ? " over the last 30 days" : ""}`;
   const notices = nat.supply_notices || 0;
   document.getElementById("banner").innerHTML =
-    `<strong>${monthLabelLong(curMonth)}${isPartial() ? " so far" : ""}:</strong> ${notices.toLocaleString()} supply ${pl(notices, "notice")}, ${(nat.planned || 0).toLocaleString()} planned · typical outage ${natFix} to &ldquo;works complete&rdquo;${graded}
-     <span class="meta">${freshness(D.data_as_of_iso, STALE_AFTER_H)}</span>`;
+    `<strong>${monthLabelLong(curMonth)}${isPartial() ? " so far" : ""}:</strong> ${notices.toLocaleString()} supply ${wordFor(notices, "notice")}, ${(nat.planned || 0).toLocaleString()} planned · typical outage ${natFix} to &ldquo;works complete&rdquo;${graded}
+     <span class="meta">${freshness(data.data_as_of_iso, STALE_AFTER_H)}</span>`;
 
   // county rows, always alphabetical: 26 rows scroll, and the search box is
   // the fast path — the sort control it replaced earned neither its space nor
   // its unlabelled select
-  const names = Object.keys(D.counties).sort((a, b) => a.localeCompare(b));
+  const names = Object.keys(data.counties).sort((a, b) => a.localeCompare(b));
 
   document.getElementById("list").innerHTML = names.map(name => {
-    const c = D.counties[name], m = c.months[curMonth], f = figures(c, m);
+    const countyData = data.counties[name], month = countyData.months[curMonth], stats = figures(countyData, month);
     // "open" is a right-now snapshot, not a property of the selected month -
     // say so, or it reads as "open during July"
-    const openNow = isLatest() ? `<div><b>${c.open_total || 0}</b> open now</div>` : "";
-    const rate = f.supply_per_100km == null ? "" : `<div class="gloss"><b>${f.supply_per_100km.toFixed(1)}</b> per 100&nbsp;km of water main</div>`;
-    const when = f === m ? `in ${MFULL[+curMonth.slice(5, 7) - 1]}` : "in 30 days";
+    const openNow = isLatest() ? `<div><b>${countyData.open_total || 0}</b> open now</div>` : "";
+    const rate = stats.supply_per_100km == null ? "" : `<div class="gloss"><b>${stats.supply_per_100km.toFixed(1)}</b> per 100&nbsp;km of water main</div>`;
+    const when = stats === month ? `in ${MFULL[+curMonth.slice(5, 7) - 1]}` : "in 30 days";
     // the name is a real anchor, as the area rows already are: the row-level
     // onclick alone left every county unreachable by keyboard and unannounced
     // as interactive, and killed middle-click and open-in-new-tab
@@ -551,10 +551,10 @@ function renderOverview() {
     // no row title either: it would surface over the bar in place of the readout
     return `<div class="place">
       <div class="row" onclick="${jump}">
-        <div class="cname">${gradeChip(f.supply_grade)}${healthMark(m)}<a href="${href}" onclick="if (newTab(event)) return true; ${jump}; return false;">${name}</a></div>
-        <div class="bar">${bar(m.days)}</div>
+        <div class="cname">${gradeChip(stats.supply_grade)}${healthMark(month)}<a href="${href}" onclick="if (newTab(event)) return true; ${jump}; return false;">${name}</a></div>
+        <div class="bar">${bar(month.days)}</div>
         <div class="stats">
-          <div><b>${f.supply_notices}</b> ${pl(f.supply_notices, "notice")} ${when}</div>
+          <div><b>${stats.supply_notices}</b> ${wordFor(stats.supply_notices, "notice")} ${when}</div>
           ${openNow}${rate}
         </div>
         <span class="chev">›</span>
@@ -567,23 +567,23 @@ function renderOverview() {
 // ---- county drill-down ----
 
 // an unplaced pin has no population, so it sinks below every placed row
-const n = (v, absent) => (v == null ? absent : v);
+const orAbsent = (v, absent) => (v == null ? absent : v);
 const TOWN_SORTS = {
-  outages: (a, b) => ev(b[1], "outage") - ev(a[1], "outage") || n(b[0].pop, -1) - n(a[0].pop, -1),
+  outages: (a, b) => eventCount(b[1], "outage") - eventCount(a[1], "outage") || orAbsent(b[0].pop, -1) - orAbsent(a[0].pop, -1),
   name: (a, b) => a[0].name.localeCompare(b[0].name),
 };
 
 // Area-months omit everything zero or implied, so read them through defaults.
-function ev(m, sev) { return m.events[sev] || 0; }
+function eventCount(month, sev) { return month.events[sev] || 0; }
 
-function openByArea(c) {
+function openByArea(countyData) {
   const counts = {};
-  for (const o of c.open) counts[o.area] = (counts[o.area] || 0) + 1;
+  for (const notice of countyData.open) counts[notice.area] = (counts[notice.area] || 0) + 1;
   return counts;
 }
 
-function townRows(c) {
-  const open = openByArea(c);
+function townRows(countyData) {
+  const open = openByArea(countyData);
   const rows = Object.entries(COUNTY[county].towns)
     .filter(([, t]) => t.months[curMonth])
     // the code rides along as a fourth element: it is the area's key in the
@@ -593,25 +593,25 @@ function townRows(c) {
   if (!rows.length) return `<div class="note">Nothing was announced anywhere in the county in ${monthLabelLong(curMonth)}.</div>`;
 
   const num = (v, label) => `<td class="${v ? "" : "z"}" data-label="${label}">${v ? `<b>${v}</b>` : "0"}</td>`;
-  const body = rows.map(([t, m, openNow, code]) => {
+  const body = rows.map(([town, month, openNow, code]) => {
     // the whole row is the click target, but the name is also a real anchor so
     // middle-click and open-in-new-tab work. The page where the area has one and
     // the hash where it does not, the same rule _area_items follows server-side:
     // an "Around ..." Electoral Division is only ever reachable inside the app.
-    const href = esc(t.slug
-      ? `a/${slug(county)}/${t.slug}.html`
+    const href = esc(town.slug
+      ? `a/${slug(county)}/${town.slug}.html`
       : `#area/${encodeURIComponent(county)}/${encodeURIComponent(code)}`);
     const jump = `goArea(${jsArg(county)}, ${jsArg(code)})`;
-    return `<tr class="hist ${t.unplaced ? "unplaced" : ""}" onclick="${jump}">
-      <td class="name"><a href="${href}" onclick="if (newTab(event)) return true; ${jump}; return false;">${esc(t.name)}</a>${t.pop == null ? "" : `<br><span class="tpop">${t.pop.toLocaleString()} people</span>`}</td>
-      ${num(ev(m, "outage"), "Disruptions")}
-      ${num(ev(m, "quality"), "Quality notices")}
-      ${num(ev(m, "degraded") + ev(m, "maintenance"), "Works")}
+    return `<tr class="hist ${town.unplaced ? "unplaced" : ""}" onclick="${jump}">
+      <td class="name"><a href="${href}" onclick="if (newTab(event)) return true; ${jump}; return false;">${esc(town.name)}</a>${town.pop == null ? "" : `<br><span class="tpop">${town.pop.toLocaleString()} people</span>`}</td>
+      ${num(eventCount(month, "outage"), "Disruptions")}
+      ${num(eventCount(month, "quality"), "Quality notices")}
+      ${num(eventCount(month, "degraded") + eventCount(month, "maintenance"), "Works")}
       ${isLatest() ? num(openNow, "Open now") : ""}
     </tr>`;
   }).join("");
 
-  const th = (key, label, title) =>
+  const header = (key, label, title) =>
     `<th class="${townSort === key ? "on" : ""}" onclick="setTownSort('${key}')" title="${title}">` +
     `<span class="thlabel">${label}</span></th>`;
   // the header cells are the sort control on desktop; stacked rows have no
@@ -622,8 +622,8 @@ function townRows(c) {
   </select>
   <div class="scroll"><table class="towns">
     <thead><tr>
-      ${th("name", "Area", "Sort by name")}
-      ${th("outages", "Outages", "Outage notices - sort by count")}
+      ${header("name", "Area", "Sort by name")}
+      ${header("outages", "Outages", "Outage notices - sort by count")}
       <th title="Boil-water, do-not-drink and discolouration notices">Quality</th>
       <th title="Restrictions, low pressure and planned works">Works</th>
       ${isLatest() ? '<th title="Notices Uisce Éireann still shows as open, less any whose own text already reports the works complete and any boil-water or do-not-drink notice closed by its lift or after 14 days with no lift">Open</th>' : ""}
@@ -634,17 +634,17 @@ function townRows(c) {
 
 // grouped here rather than shipped pre-grouped: the cases are already in
 // c.open, and a second copy under each area was 80 KB of the same text
-function openGroups(c) {
+function openGroups(countyData) {
   const groups = new Map();
-  for (const o of c.open) {
-    if (!groups.has(o.area)) groups.set(o.area, []);
-    groups.get(o.area).push(o);
+  for (const notice of countyData.open) {
+    if (!groups.has(notice.area)) groups.set(notice.area, []);
+    groups.get(notice.area).push(notice);
   }
   const named = [...groups].map(([, cases]) => [cases[0].name || "—", cases]);
   named.sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
   const now = irishNow();
-  const when = o => `${o.ahead || o.since > today ? "from" : "since"} ${fmtDate(o.since, today)}`
-    + (o.back ? ` · ${backText(o.back, now)}` : "");
+  const when = notice => `${notice.ahead || notice.since > today ? "from" : "since"} ${fmtDate(notice.since, today)}`
+    + (notice.back ? ` · ${backText(notice.back, now)}` : "");
   return named.map(([name, cases]) => `<div class="tgroup">
       <div class="tname">${esc(name)}</div>
       ${cases.map(o => incident(o, when)).join("")}
@@ -668,42 +668,42 @@ function backText(back, now) {
 // standing notice a lift or the 14-day cap has closed.
 const OPEN_NOTE = "Notices Uisce Éireann still shows as open right now, less any whose own text already reports the works complete and any boil-water or do-not-drink notice closed by its lift or after 14 days with no lift. Some are advance warning of planned works; a few were never taken down.";
 
-function openSection(c) {
+function openSection(countyData) {
   if (!isLatest()) return "";
   return `<div class="card">
-    <h3>Open right now <span class="n">· ${c.open_total} ${pl(c.open_total, "notice")}</span></h3>
+    <h3>Open right now <span class="n">· ${countyData.open_total} ${wordFor(countyData.open_total, "notice")}</span></h3>
     <div class="note">${OPEN_NOTE}</div>
-    ${openGroups(c) || `<div class="note" style="margin:0">Nothing open in ${esc(county)} right now.</div>`}
+    ${openGroups(countyData) || `<div class="note" style="margin:0">Nothing open in ${esc(county)} right now.</div>`}
   </div>`;
 }
 
-function resolvedSection(c) {
-  const r = COUNTY[county].resolved[curMonth];
-  const shown = r ? r.cases : [];
+function resolvedSection(countyData) {
+  const resolved = COUNTY[county].resolved[curMonth];
+  const shown = resolved ? resolved.cases : [];
   return `<div class="card">
-    <h3>Notices that closed in ${monthLabelLong(curMonth)} <span class="n">· ${r ? r.n : 0} ${pl(r ? r.n : 0, "notice")}</span></h3>
+    <h3>Notices that closed in ${monthLabelLong(curMonth)} <span class="n">· ${resolved ? resolved.n : 0} ${wordFor(resolved ? resolved.n : 0, "notice")}</span></h3>
     ${shown.length
       ? shown.map(o => incident(o, o => `opened ${fmtDate(o.since, today)} · closed ${fmtDate(o.closed, today)}`)).join("") +
-        (r.n > shown.length ? `<div class="incident" style="color:var(--muted)">…and ${r.n - shown.length} more</div>` : "")
+        (resolved.n > shown.length ? `<div class="incident" style="color:var(--muted)">…and ${resolved.n - shown.length} more</div>` : "")
       : `<div class="note" style="margin:0">No notice was seen to close in ${monthLabelLong(curMonth)}.</div>`}
   </div>`;
 }
 
 function renderCounty() {
-  const c = D.counties[county], m = c.months[curMonth], f = figures(c, m);
-  const fixTile = m.outage_notices === 0 ? "" : m.median_completion_h == null
+  const countyData = data.counties[county], month = countyData.months[curMonth], stats = figures(countyData, month);
+  const fixTile = month.outage_notices === 0 ? "" : month.median_completion_h == null
     ? `<div class="tile"><div class="v">—</div><div class="k">no disruption has reported completion yet</div></div>`
-    : `<div class="tile"><div class="v">${m.median_completion_h}h</div><div class="k">typical time to &ldquo;works complete&rdquo;</div></div>`;
+    : `<div class="tile"><div class="v">${month.median_completion_h}h</div><div class="k">typical time to &ldquo;works complete&rdquo;</div></div>`;
   // the "scheduled only / never reported an end" split decomposes the outage
   // count, so it rides on that tile rather than on the duration beside it
-  const endSplit = `${m.scheduled_n ? ` · ${m.scheduled_n} scheduled only` : ""}${m.no_end_n ? `${m.scheduled_n ? "," : " ·"} ${m.no_end_n} never reported an end` : ""}`;
+  const endSplit = `${month.scheduled_n ? ` · ${month.scheduled_n} scheduled only` : ""}${month.no_end_n ? `${month.scheduled_n ? "," : " ·"} ${month.no_end_n} never reported an end` : ""}`;
   document.getElementById("countyview").innerHTML = `
-    <a class="back" href="#" onclick="go(''); return false;">← All counties</a>
+    <a class="back" href="#" onclick="navigate(''); return false;">← All counties</a>
     <div class="chead">
-      ${gradeChip(f.supply_grade)}
+      ${gradeChip(stats.supply_grade)}
       <h2>${esc(county)}</h2>
-      <span class="pop">${c.pop.toLocaleString()} people · Census 2022 · ${c.mains_km.toLocaleString()} km of water main, from Uisce Éireann&rsquo;s supply zones</span>
-      ${healthPill(m)}
+      <span class="pop">${countyData.pop.toLocaleString()} people · Census 2022 · ${countyData.mains_km.toLocaleString()} km of water main, from Uisce Éireann&rsquo;s supply zones</span>
+      ${healthPill(month)}
     </div>
     <!-- Named for the difference, not for being a permalink: this view is one
          month at a time and that page carries every month, which is the only
@@ -712,21 +712,21 @@ function renderCounty() {
     <div class="sub"><a href="c/${county.toLowerCase()}.html">Every month for
       Co. ${esc(county)} on one page</a></div>
     <div class="controls">
-      <div class="months">${monthTabs(D.months, curMonth, "setMonth")}</div>
+      <div class="months">${monthTabs(data.months, curMonth, "setMonth")}</div>
     </div>
 
     <div class="card">
       <div class="legend" style="margin:0 0 12px">${LEGEND}</div>
-      <div class="bar tall">${bar(m.days)}</div>
+      <div class="bar tall">${bar(month.days)}</div>
       <div class="daycap">Tap a day for its notices.</div>
       <div id="dayEvents">${dayEventsHtml()}</div>
       <div class="tiles" style="margin-bottom:0">
-        <div class="tile"><div class="v">${rateText(f.supply_per_100km)}</div><div class="k">supply notices per 100&nbsp;km of water main${onLast30(m) ? ", last 30 days" : ""}</div></div>
-        <div class="tile"><div class="v">${f.supply_notices}</div><div class="k">supply ${pl(f.supply_notices, "notice")}${onLast30(m) ? " in the last 30 days" : isPartial() ? " so far" : ""} · ${f.supply_notices - f.planned} unplanned, ${f.planned} planned</div></div>
-        <div class="tile"><div class="v">${m.outage_notices}</div><div class="k">outage ${pl(m.outage_notices, "notice")} published${isPartial() ? " so far" : ""}${endSplit}</div></div>
+        <div class="tile"><div class="v">${rateText(stats.supply_per_100km)}</div><div class="k">supply notices per 100&nbsp;km of water main${onLast30(month) ? ", last 30 days" : ""}</div></div>
+        <div class="tile"><div class="v">${stats.supply_notices}</div><div class="k">supply ${wordFor(stats.supply_notices, "notice")}${onLast30(month) ? " in the last 30 days" : isPartial() ? " so far" : ""} · ${stats.supply_notices - stats.planned} unplanned, ${stats.planned} planned</div></div>
+        <div class="tile"><div class="v">${month.outage_notices}</div><div class="k">outage ${wordFor(month.outage_notices, "notice")} published${isPartial() ? " so far" : ""}${endSplit}</div></div>
         ${fixTile}
-        <div class="tile"><div class="v">${m.events.quality}</div><div class="k">quality ${pl(m.events.quality, "notice")}</div></div>
-        <div class="tile"><div class="v">${m.clear_days}/${m.days_elapsed}</div><div class="k">clear days${isPartial() ? " so far" : ""}</div></div>
+        <div class="tile"><div class="v">${month.events.quality}</div><div class="k">quality ${wordFor(month.events.quality, "notice")}</div></div>
+        <div class="tile"><div class="v">${month.clear_days}/${month.days_elapsed}</div><div class="k">clear days${isPartial() ? " so far" : ""}</div></div>
       </div>
     </div>
 
@@ -738,11 +738,11 @@ function renderCounty() {
         <summary>How areas are drawn</summary>
         <p>Each notice is placed in the Census 2022 area of the Small Area nearest its pin: the settlement it is in, or - for the roughly 40% of the network that runs between towns - the countryside of the surrounding Electoral Division, shown as <em>Around&nbsp;…</em> to keep it distinct from the town of the same name. The Census counts a city and its suburbs as one settlement, so any settlement above 50,000 is broken into its Local Electoral Areas instead. There are no letter grades at this level: a letter needs a length of water main, and Uisce Éireann publishes that by supply zone, not by town.</p>
       </details>
-      ${countyShardBody(county) || townRows(c)}
+      ${countyShardBody(county) || townRows(countyData)}
     </div>
 
-    ${openSection(c)}
-    ${countyShardBody(county) ? `<div class="card">${countyShardBody(county)}</div>` : resolvedSection(c)}`;
+    ${openSection(countyData)}
+    ${countyShardBody(county) ? `<div class="card">${countyShardBody(county)}</div>` : resolvedSection(countyData)}`;
 }
 
 // ---- the county's own data, one shard per county ----
@@ -757,7 +757,7 @@ const COUNTY_STATE = {};
 
 function loadCounty(name) {
   if (COUNTY_STATE[name] === "ok") return;
-  loadShard(COUNTY_STATE, name, "t/" + name.toLowerCase() + ".js" + cacheBust(D),
+  loadShard(COUNTY_STATE, name, "t/" + name.toLowerCase() + ".js" + cacheBust(data),
     () => !!COUNTY[name],
     () => { if (view === "county" && county === name) render(); });
 }
@@ -776,12 +776,12 @@ function countyShardBody(name) {
 // Each pin carries its own end signal, so "was this confirmed complete?" is a
 // count, not a boolean — and saying "confirmed" off a single pin out of 18 would
 // present a schedule as a measurement, which is the one thing this page must not do.
-function endBadge(r, open) {
-  if (r.confirmed && !r.scheduled) return `<span class="badge confirmed">completion confirmed</span>`;
-  if (r.confirmed) return `<span class="badge partial">partly confirmed - ${r.confirmed} of ${r.pins} notices reported complete</span>`;
-  if (r.scheduled) return `<span class="badge sched">scheduled to end, but no completion reported</span>`;
-  if (open) return r.ahead ? "" : `<span class="badge sched">still open - no end announced</span>`;
-  if (r.health) return `<span class="badge none" title="No lift was published for this notice. It counts as closed once Uisce Éireann stops listing it, or 14 days after it was issued if that comes first. It is counted as an incident.">no lift published</span>`;
+function endBadge(record, open) {
+  if (record.confirmed && !record.scheduled) return `<span class="badge confirmed">completion confirmed</span>`;
+  if (record.confirmed) return `<span class="badge partial">partly confirmed - ${record.confirmed} of ${record.pins} notices reported complete</span>`;
+  if (record.scheduled) return `<span class="badge sched">scheduled to end, but no completion reported</span>`;
+  if (open) return record.ahead ? "" : `<span class="badge sched">still open - no end announced</span>`;
+  if (record.health) return `<span class="badge none" title="No lift was published for this notice. It counts as closed once Uisce Éireann stops listing it, or 14 days after it was issued if that comes first. It is counted as an incident.">no lift published</span>`;
   return `<span class="badge none" title="The notice was withdrawn without an update saying the works had finished, so there is no measured duration to report. It is still counted as a notice.">withdrawn without a completion update</span>`;
 }
 
@@ -795,22 +795,22 @@ function topMonth() {
 }
 
 // the cap is a ceiling on what one notice counts, not how long it ran
-function topHours(r) { return `${r.hours}h${r.capped ? "+" : ""}`; }
+function topHours(record) { return `${record.hours}h${record.capped ? "+" : ""}`; }
 
 function renderTop() {
-  const ym = topMonth();
-  const rows = D.top[ym];
-  const nat = D.national[ym] || {};
-  const startedNote = ym === D.months[0] ? " This site started collecting partway through April, so April is a part-month." : "";
+  const monthKey = topMonth();
+  const rows = data.top[monthKey];
+  const nat = data.national[monthKey] || {};
+  const startedNote = monthKey === data.months[0] ? " This site started collecting partway through April, so April is a part-month." : "";
 
   document.getElementById("topview").innerHTML = `
-    <a class="back" href="#" onclick="go(''); return false;">← All counties</a>
+    <a class="back" href="#" onclick="navigate(''); return false;">← All counties</a>
     <div class="chead"><h2>The ten longest disruptions</h2>
-      <span class="pop">${monthLabelLong(ym)} · notice to &ldquo;works complete&rdquo;</span></div>
-    <div class="controls"><div class="months">${monthTabs(TOP_MONTHS, ym, "setMonth")}</div></div>
+      <span class="pop">${monthLabelLong(monthKey)} · notice to &ldquo;works complete&rdquo;</span></div>
+    <div class="controls"><div class="months">${monthTabs(TOP_MONTHS, monthKey, "setMonth")}</div></div>
     <div class="card">
       <p class="lede">The longest of the <b>${(nat.completed_n || 0).toLocaleString()}</b> outage notices
-        first published in ${monthLabelLong(ym)} that reported the works complete. The typical one took
+        first published in ${monthLabelLong(monthKey)} that reported the works complete. The typical one took
         <b>${nat.median_completion_h == null ? "-" : nat.median_completion_h + "h"}</b>.${startedNote}</p>
       <p class="simply"><b>Simply put:</b> how long the longest outages of the month took to fix, by Uisce Éireann&rsquo;s own updates.</p>
       <div class="note">Only outage notices are ranked - bursts, reservoir, treatment-plant and
@@ -818,16 +818,16 @@ function renderTop() {
         works were complete. Every span is measured from when the notice was <em>published</em>, so
         these are minimums, and one notice is counted at most 14 days. More in
         <a href="#" onclick="openMethod(); return false;" style="color:inherit">how these numbers are worked out</a>.</div>
-      ${rows.map((r, i) => `<div class="toprow">
+      ${rows.map((record, i) => `<div class="toprow">
         <div class="rank">${i + 1}</div>
         <div>
-          <div class="t">${esc(r.title)}</div>
-          <div class="m">${r.area ? esc(r.area) + " · " : ""}<a href="#county/${encodeURIComponent(r.county)}"
-            onclick="goCounty('${encodeURIComponent(r.county)}'); return false;">Co. ${esc(r.county)}</a>
-            · from ${fmtDate(r.start, today)}</div>
-          ${endBadge(r, false)}
+          <div class="t">${esc(record.title)}</div>
+          <div class="m">${record.area ? esc(record.area) + " · " : ""}<a href="#county/${encodeURIComponent(record.county)}"
+            onclick="goCounty('${encodeURIComponent(record.county)}'); return false;">Co. ${esc(record.county)}</a>
+            · from ${fmtDate(record.start, today)}</div>
+          ${endBadge(record, false)}
         </div>
-        <div class="dur">${topHours(r)}<span>to works complete</span></div>
+        <div class="dur">${topHours(record)}<span>to works complete</span></div>
       </div>`).join("")}
     </div>`;
 }
@@ -837,19 +837,19 @@ function renderTop() {
 // The overview tile counted them and the only way to see them was one county
 // at a time. The cases are already in the payload, so this is a render only.
 function renderOpen() {
-  const rows = Object.entries(D.counties)
+  const rows = Object.entries(data.counties)
     .filter(([, c]) => c.open_total)
     .sort((a, b) => b[1].open_total - a[1].open_total || a[0].localeCompare(b[0]));
   const total = rows.reduce((s, [, c]) => s + c.open_total, 0);
   document.getElementById("openview").innerHTML = `
-    <a class="back" href="#" onclick="go(''); return false;">← All counties</a>
+    <a class="back" href="#" onclick="navigate(''); return false;">← All counties</a>
     <div class="chead"><h2>Open right now</h2>
-      <span class="pop">${total} ${pl(total, "notice")} · ${rows.length} ${pl(rows.length, "county", "counties")}</span></div>
+      <span class="pop">${total} ${wordFor(total, "notice")} · ${rows.length} ${wordFor(rows.length, "county", "counties")}</span></div>
     <div class="note">${OPEN_NOTE}</div>
-    ${rows.map(([name, c]) => `<div class="card">
+    ${rows.map(([name, countyData]) => `<div class="card">
       <h3><a href="c/${name.toLowerCase()}.html" onclick="if (newTab(event)) return true; goCounty('${encodeURIComponent(name)}'); return false;">${esc(name)}</a>
-        <span class="n">· ${c.open_total} ${pl(c.open_total, "notice")}</span></h3>
-      ${openGroups(c)}
+        <span class="n">· ${countyData.open_total} ${wordFor(countyData.open_total, "notice")}</span></h3>
+      ${openGroups(countyData)}
     </div>`).join("")}`;
 }
 
@@ -868,7 +868,7 @@ const HISTORY_STATE = {};         // county -> "loading" | "ok" | "error"
 
 function loadHistory(name) {
   if (HISTORY_STATE[name] === "ok") return;
-  loadShard(HISTORY_STATE, name, "h/" + name.toLowerCase() + ".js" + cacheBust(D),
+  loadShard(HISTORY_STATE, name, "h/" + name.toLowerCase() + ".js" + cacheBust(data),
     () => !!HISTORY[name],
     // the reader may have moved on while it was in flight
     () => {
@@ -883,32 +883,32 @@ function loadHistory(name) {
 // was published, not from when supply actually went. `hours` is absent for an
 // event with nothing measured to state - see endBadge - and `ahead` marks an
 // open one that has not started by the build.
-function historyDuration(e) {
-  if (e.ahead) return "not started yet";
-  if (e.hours == null) return "";
-  if (e.span_h) return `${e.hours}h of works, spread across ${e.span_h}h`;
-  return e.open ? `at least ${e.hours}h so far` : `${e.hours}h`;
+function historyDuration(record) {
+  if (record.ahead) return "not started yet";
+  if (record.hours == null) return "";
+  if (record.span_h) return `${record.hours}h of works, spread across ${record.span_h}h`;
+  return record.open ? `at least ${record.hours}h so far` : `${record.hours}h`;
 }
 
-function historyRow(e) {
+function historyRow(record) {
   const bits = [
-    e.loc ? esc(e.loc) : "",
-    e.open && !e.ahead ? `open since ${fmtDate(e.start, today)}` : `from ${fmtDate(e.start, today)}`,
-    historyDuration(e),
+    record.loc ? esc(record.loc) : "",
+    record.open && !record.ahead ? `open since ${fmtDate(record.start, today)}` : `from ${fmtDate(record.start, today)}`,
+    historyDuration(record),
     // 15 notices stopped being listed before the date they announced. "Closed"
     // would imply works that finished; what actually happened is the notice was
     // taken down, so say that instead of dressing it as a completion.
-    e.closed ? (e.closed < e.start ? `withdrawn ${fmtDate(e.closed, today)}` : `closed ${fmtDate(e.closed, today)}`) : "",
+    record.closed ? (record.closed < record.start ? `withdrawn ${fmtDate(record.closed, today)}` : `closed ${fmtDate(record.closed, today)}`) : "",
   ].filter(Boolean);
   return `<div class="hrow">
-    <div class="t"><span class="dot s-${e.sev}" title="${SEVLABEL[e.sev]}"></span>${esc(e.title)}</div>
+    <div class="t"><span class="dot s-${record.sev}" title="${SEVLABEL[record.sev]}"></span>${esc(record.title)}</div>
     <div class="m">${bits.join(" · ")}</div>
-    ${endBadge(e, !!e.open)}${e.health
+    ${endBadge(record, !!record.open)}${record.health
       ? `<span class="badge health" title="A boil-water, do-not-drink or do-not-consume notice - the water may not have been safe to drink.">drinking-water notice</span>` : ""}${
       // one event published as pins in several areas is listed under each of
       // them, matching the county breakdown, which counts it in each row too.
       // Say so, or meeting the same burst twice reads as double-counting.
-      e.areas ? `<span class="badge sched" title="This notice was published as map pins in more than one area, so it appears in each of their histories.">also affects ${e.areas - 1} other area${e.areas === 2 ? "" : "s"}</span>` : ""}
+      record.areas ? `<span class="badge sched" title="This notice was published as map pins in more than one area, so it appears in each of their histories.">also affects ${record.areas - 1} other area${record.areas === 2 ? "" : "s"}</span>` : ""}
   </div>`;
 }
 
@@ -925,14 +925,14 @@ function historyBody(name) {
 
   // grouped by the month the notice went up, newest first. The events arrive
   // sorted, so the groups come out in order without sorting again.
-  let out = "", ym = null;
-  for (const e of events) {
-    if (e.start.slice(0, 7) !== ym) {
-      ym = e.start.slice(0, 7);
-      const n = events.filter(x => x.start.slice(0, 7) === ym).length;
-      out += `<div class="hmonth">${monthLabelLong(ym)} <span>· ${n} notice${n === 1 ? "" : "s"}</span></div>`;
+  let out = "", monthKey = null;
+  for (const record of events) {
+    if (record.start.slice(0, 7) !== monthKey) {
+      monthKey = record.start.slice(0, 7);
+      const count = events.filter(x => x.start.slice(0, 7) === monthKey).length;
+      out += `<div class="hmonth">${monthLabelLong(monthKey)} <span>· ${count} notice${count === 1 ? "" : "s"}</span></div>`;
     }
-    out += historyRow(e);
+    out += historyRow(record);
   }
   return out;
 }
@@ -942,29 +942,29 @@ function historyBody(name) {
 // under it cannot disagree.
 const BAR_SEVS = ["outage", "degraded", "maintenance"];
 function nextDay(iso) {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d + 1)).toISOString().slice(0, 10);
+  const [year, month, day] = iso.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
 }
 function areaBars(events) {
   const worst = {};
-  for (const e of events) {
-    const rank = BAR_SEVS.indexOf(e.sev);
+  for (const record of events) {
+    const rank = BAR_SEVS.indexOf(record.sev);
     if (rank < 0) continue;
-    const first = e.from || e.start, last = e.end || e.start;
-    for (let day = first < D.collected_from ? D.collected_from : first;
+    const first = record.from || record.start, last = record.end || record.start;
+    for (let day = first < data.collected_from ? data.collected_from : first;
          day <= last && day <= today; day = nextDay(day)) {
-      if (!(day in worst) || rank < BAR_SEVS.indexOf(worst[day])) worst[day] = e.sev;
+      if (!(day in worst) || rank < BAR_SEVS.indexOf(worst[day])) worst[day] = record.sev;
     }
   }
-  const rows = D.months.slice().reverse()
+  const rows = data.months.slice().reverse()
     .filter(ym => Object.keys(worst).some(day => day.startsWith(ym)))
-    .map(ym => {
-      const n = new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(5, 7), 0)).getUTCDate();
-      const cells = Array.from({ length: n }, (_, i) => {
-        const day = `${ym}-${String(i + 1).padStart(2, "0")}`;
-        return [day < D.collected_from ? "nd" : worst[day] || ""];
+    .map(monthKey => {
+      const days = new Date(Date.UTC(+monthKey.slice(0, 4), +monthKey.slice(5, 7), 0)).getUTCDate();
+      const cells = Array.from({ length: days }, (_, i) => {
+        const day = `${monthKey}-${String(i + 1).padStart(2, "0")}`;
+        return [day < data.collected_from ? "nd" : worst[day] || ""];
       });
-      return `<div class="mbar"><span>${monthLabelLong(ym)}</span><div class="bar">${dayCells(cells, ym, describeCell)}</div></div>`;
+      return `<div class="mbar"><span>${monthLabelLong(monthKey)}</span><div class="bar">${dayCells(cells, monthKey, describeCell)}</div></div>`;
     });
   if (!rows.length) return "";
   return `<div class="card">
@@ -982,19 +982,19 @@ function areaBars(events) {
 function renderArea() {
   // name, population and slug come with the history: the county breakdown is
   // its own shard and this view has no reason to load it
-  const t = HISTORY_STATE[areaCounty] === "ok" ? HISTORY[areaCounty][areaCode] : null;
-  const name = (t && t.name) || areaCode;
-  const total = t ? t.events.length : null;
+  const area = HISTORY_STATE[areaCounty] === "ok" ? HISTORY[areaCounty][areaCode] : null;
+  const name = (area && area.name) || areaCode;
+  const total = area ? area.events.length : null;
 
   document.getElementById("areaview").innerHTML = `
     <a class="back" href="#county/${encodeURIComponent(areaCounty)}"
        onclick="goCounty(${jsArg(areaCounty)}); return false;">← Co. ${esc(areaCounty)}</a>
     <div class="chead">
       <h2>${esc(name)}</h2>
-      <span class="pop">${t && t.pop != null ? t.pop.toLocaleString() + " people · Census 2022 · " : ""}Co.&nbsp;${esc(areaCounty)}</span>
+      <span class="pop">${area && area.pop != null ? area.pop.toLocaleString() + " people · Census 2022 · " : ""}Co.&nbsp;${esc(areaCounty)}</span>
     </div>
-    ${t && t.slug ? `<div class="sub"><a href="a/${areaCounty.toLowerCase()}/${t.slug}.html">Permanent link to ${esc(name)}</a></div>` : ""}
-    ${t ? areaBars(t.events) : ""}
+    ${area && area.slug ? `<div class="sub"><a href="a/${areaCounty.toLowerCase()}/${area.slug}.html">Permanent link to ${esc(name)}</a></div>` : ""}
+    ${area ? areaBars(area.events) : ""}
     <div class="card">
       <h3>Every notice published here${total == null ? "" : ` <span class="n">· ${total} notice${total === 1 ? "" : "s"}</span>`}</h3>
       ${historyBody(areaCounty)}
@@ -1018,17 +1018,17 @@ function dayEventsHtml() {
   }
   const seen = new Set(), events = [];
   for (const area of Object.values(HISTORY[county])) {
-    for (const e of area.events) {
-      if (seen.has(e.ref) || (e.from || e.start) > dayPick || (e.end || e.start) < dayPick) continue;
-      seen.add(e.ref);
-      events.push([e, area.name]);
+    for (const record of area.events) {
+      if (seen.has(record.ref) || (record.from || record.start) > dayPick || (record.end || record.start) < dayPick) continue;
+      seen.add(record.ref);
+      events.push([record, area.name]);
     }
   }
-  events.sort((a, b) => SEV_ORDER.indexOf(a[0].sev) - SEV_ORDER.indexOf(b[0].sev)
-    || a[0].title.localeCompare(b[0].title));
-  const when = e => [`${e.start < dayPick ? "from" : "published"} ${fmtDate(e.start, today)}`,
-    historyDuration(e)].filter(Boolean).join(" · ");
-  return `<div class="dayhead">${fmtDate(dayPick, today)} · ${events.length} ${pl(events.length, "notice")}</div>
+  events.sort((first, second) => SEV_ORDER.indexOf(first[0].sev) - SEV_ORDER.indexOf(second[0].sev)
+    || first[0].title.localeCompare(second[0].title));
+  const when = record => [`${record.start < dayPick ? "from" : "published"} ${fmtDate(record.start, today)}`,
+    historyDuration(record)].filter(Boolean).join(" · ");
+  return `<div class="dayhead">${fmtDate(dayPick, today)} · ${events.length} ${wordFor(events.length, "notice")}</div>
     ${events.map(([e, name]) => incident({ ...e, loc: name }, when)).join("")}`;
 }
 
@@ -1036,8 +1036,8 @@ const SEV_ORDER = ["outage", "quality", "degraded", "maintenance"];
 
 // One delegated listener on the county view, beside statusui's caption one: a
 // cell carries no date, so the day is its position in the bar.
-document.getElementById("countyview").addEventListener("click", e => {
-  const cell = e.target.closest(".bar.tall i[data-cap]");
+document.getElementById("countyview").addEventListener("click", clickEvent => {
+  const cell = clickEvent.target.closest(".bar.tall i[data-cap]");
   if (!cell || cell.classList.contains("future")) return;
   const day = Array.prototype.indexOf.call(cell.parentNode.children, cell) + 1;
   dayPick = `${curMonth}-${String(day).padStart(2, "0")}`;
@@ -1056,8 +1056,8 @@ function needsAll() {
 }
 
 function loadAll() {
-  if (D !== FIRST || DATA_STATE.all === "loading") return;
-  loadShard(DATA_STATE, "all", "data.js" + cacheBust(D),
+  if (data !== FIRST || DATA_STATE.all === "loading") return;
+  loadShard(DATA_STATE, "all", "data.js" + cacheBust(data),
     () => window.UISCE_DATA !== FIRST,
     () => {
       const skew = window.UISCE_DATA !== FIRST && adopt(window.UISCE_DATA);
@@ -1071,12 +1071,12 @@ function adopt(full) {
   // an edge cache can also hand a fresh page an older data.js; that is no data at all
   if (full.generated_iso < FIRST.generated_iso) { DATA_STATE.all = "error"; return false; }
   const skew = full.generated !== FIRST.generated;
-  D = full;
+  data = full;
   if (skew) {
     const wasLatest = curMonth === LATEST;
-    LATEST = D.months[D.months.length - 1];
-    TOP_MONTHS = Object.keys(D.top || {});
-    if (wasLatest || !D.months.includes(curMonth)) curMonth = LATEST;
+    LATEST = data.months[data.months.length - 1];
+    TOP_MONTHS = Object.keys(data.top || {});
+    if (wasLatest || !data.months.includes(curMonth)) curMonth = LATEST;
   }
   return skew;
 }
@@ -1087,20 +1087,20 @@ function renderWaiting() {
   if (failed && view === "overview") { curMonth = LATEST; return render(); }
   for (const id of Object.values(VIEW_EL)) document.getElementById(id).hidden = true;
   document.getElementById("pickHint").hidden = view !== "overview";
-  const el = document.getElementById("waitview");
+  const waitNote = document.getElementById("waitview");
   const back = view === "overview"
     ? `<a class="back" href="#" onclick="setMonth(LATEST); return false;">← ${monthLabelLong(LATEST)}</a>`
-    : `<a class="back" href="#" onclick="curMonth = LATEST; go(''); return false;">← All counties</a>`;
-  el.innerHTML = back + (failed
+    : `<a class="back" href="#" onclick="curMonth = LATEST; navigate(''); return false;">← All counties</a>`;
+  waitNote.innerHTML = back + (failed
     ? `<div class="note">This view's figures did not load. Reloading the page usually fixes it.</div>`
     : `<div class="note">Loading…</div>`);
-  el.hidden = false;
+  waitNote.hidden = false;
   pending(!failed);
 }
 
 // ---- routing ----
 
-function go(hash) {
+function navigate(hash) {
   // pushState rather than a bare hash assignment, so that popstate below gets
   // the back and forward buttons working across drill-downs.
   //
@@ -1114,31 +1114,31 @@ function go(hash) {
   route();
   window.scrollTo(0, 0);
 }
-function goCounty(name) { go("#county/" + encodeURIComponent(name)); }
+function goCounty(name) { navigate("#county/" + encodeURIComponent(name)); }
 // A modified click is the reader asking for a new tab or a saved link, so the
 // href is theirs to follow — jumping in the app instead would cancel it. Only
 // worth asking where the href is a real page rather than a hash.
-function newTab(e) {
-  return e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button;
+function newTab(clickEvent) {
+  return clickEvent.metaKey || clickEvent.ctrlKey || clickEvent.shiftKey || clickEvent.altKey || clickEvent.button;
 }
 // Both segments encoded: an area code is not URL-safe — 31 of them contain a
 // slash ("ed:Cavan:Dunmakeever/Benbrack/Derrynananta"), most contain colons,
 // several are non-ASCII. Encoding turns the slash into %2F, which is what keeps
 // it out of the county capture below.
 function goArea(name, code) {
-  go("#area/" + encodeURIComponent(name) + "/" + encodeURIComponent(code));
+  navigate("#area/" + encodeURIComponent(name) + "/" + encodeURIComponent(code));
 }
-function setMonth(m) { curMonth = m; dayPick = null; if (needsAll()) loadAll(); render(); }
+function setMonth(monthKey) { curMonth = monthKey; dayPick = null; if (needsAll()) loadAll(); render(); }
 function setTownSort(k) { townSort = k; render(); }
 function route() {
   // matched before the county pattern, which would otherwise never see it
-  const am = location.hash.match(/^#area\/([^/]+)\/(.+)$/);
+  const areaMatch = location.hash.match(/^#area\/([^/]+)\/(.+)$/);
   const match = location.hash.match(/^#county\/([^/]+)$/);
   const name = match ? decodeURIComponent(match[1]) : null;
   if (name !== county) dayPick = null;
-  county = name && D.counties[name] ? name : null;
-  areaCounty = am && D.counties[decodeURIComponent(am[1])] ? decodeURIComponent(am[1]) : null;
-  areaCode = areaCounty ? decodeURIComponent(am[2]) : null;
+  county = name && data.counties[name] ? name : null;
+  areaCounty = areaMatch && data.counties[decodeURIComponent(areaMatch[1])] ? decodeURIComponent(areaMatch[1]) : null;
+  areaCode = areaCounty ? decodeURIComponent(areaMatch[2]) : null;
   // An unknown county, or #top on a build with no complete month yet, falls back
   // to the overview rather than rendering an empty view. An unknown *area code*
   // does not: the county is real, so the page can say that nothing was ever
@@ -1155,9 +1155,9 @@ function route() {
 // The footer's methodology is collapsed by default; anything that points a
 // reader at it has to open it too, or the link looks broken.
 function openMethod() {
-  const d = document.getElementById("method");
-  d.open = true;
-  d.scrollIntoView({ behavior: "smooth", block: "start" });
+  const method = document.getElementById("method");
+  method.open = true;
+  method.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 // A hit is an entry point rather than a drill-down, so it is a real link: an
@@ -1168,21 +1168,21 @@ function openMethod() {
 bindSearch({
   input: document.getElementById("q"),
   results: document.getElementById("results"),
-  counties: Object.keys(D.counties),
-  src: "search.js" + cacheBust(D),
+  counties: Object.keys(data.counties),
+  src: "search.js" + cacheBust(data),
   loaded: () => window.UISCE_PLACES,
   href: (c, t) => !t ? `c/${slug(c)}.html` : t.startsWith("z/") ? t : `a/${slug(c)}/${t}.html`,
   // a name that can only reach its county says so: an "Around ..." Electoral
   // Division has no page, and a hit that quietly does something else is worse
   // than one that says what it will do. A town named for its county sits under
   // the county's own row, so it says which of the two it is
-  note: (name, c, t) => {
-    if (!t) return name === c ? "" : `${c} · county`;
-    if (t.startsWith("z/")) return `${c} · supply zone`;
-    const e = (window.UISCE_PLACES[c] || []).find(x => x[1] === t);
-    const zs = e && e[2] || [];
-    const base = name === c ? "town" : c;
-    return zs.length ? `${base} · zone ${zs.slice(0, 2).join(", ")}${zs.length > 2 ? ` +${zs.length - 2}` : ""}` : base;
+  note: (name, county, target) => {
+    if (!target) return name === county ? "" : `${county} · county`;
+    if (target.startsWith("z/")) return `${county} · supply zone`;
+    const entry = (window.UISCE_PLACES[county] || []).find(x => x[1] === target);
+    const zones = entry && entry[2] || [];
+    const base = name === county ? "town" : county;
+    return zones.length ? `${base} · zone ${zones.slice(0, 2).join(", ")}${zones.length > 2 ? ` +${zones.length - 2}` : ""}` : base;
   },
   pick: (c, t) => { if (t) return false; goCounty(c); return true; }
 });

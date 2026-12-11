@@ -15,14 +15,14 @@
     if (ready()) return Promise.resolve();
     if (!pending[src]) {
       pending[src] = new Promise((resolve, reject) => {
-        const s = document.createElement("script");
-        s.src = src + bust;
-        s.onload = () => (ready() ? resolve() : reject());
-        s.onerror = reject;
-        document.head.appendChild(s);
-      }).catch(e => {
+        const script = document.createElement("script");
+        script.src = src + bust;
+        script.onload = () => (ready() ? resolve() : reject());
+        script.onerror = reject;
+        document.head.appendChild(script);
+      }).catch(error => {
         delete pending[src];
-        throw e;
+        throw error;
       });
     }
     return pending[src];
@@ -30,14 +30,14 @@
 
   // the build's _winding, line for line
   function winding(x, y, ring) {
-    let n = 0;
+    let turns = 0;
     for (let k = 0; k < ring.length; k++) {
       const [x0, y0] = ring[k], [x1, y1] = ring[(k + 1) % ring.length];
       const side = (x1 - x0) * (y - y0) - (x - x0) * (y1 - y0);
-      if (y0 <= y && y < y1 && side > 0) n += 1;
-      else if (y1 <= y && y < y0 && side < 0) n -= 1;
+      if (y0 <= y && y < y1 && side > 0) turns += 1;
+      else if (y1 <= y && y < y0 && side < 0) turns -= 1;
     }
-    return n;
+    return turns;
   }
 
   async function zoneAt(lat, lon) {
@@ -76,7 +76,7 @@
         let zone;
         try {
           zone = await zoneAt(coords.latitude, coords.longitude);
-        } catch (e) {
+        } catch (error) {
           reply("The zone boundaries did not load. Try again.");
           return;
         }
@@ -97,7 +97,7 @@
     );
   });
 
-  function esc(s) {
-    return s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  function esc(text) {
+    return text.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   }
 })();

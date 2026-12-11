@@ -33,6 +33,29 @@ order (string hashing is seeded per process) and in "52.5h so far" (the clock). 
 (`PYTHONHASHSEED=0` and a `datetime.now` that returns one instant) and two builds of `main`
 match exactly.
 
+### The inline JS (2026-12-11)
+
+The one-letter names in `site.html`'s script, `areas.html`'s and `zonefind.js` went the same
+way, renamed with `eslint-scope` and checked by the same two tests: blanked ASTs identical, and
+every identifier resolving to the same declaration as before (that check caught `n` to `shown`
+in `areas.html`, which an inner `let shown` would have captured). The page's globals got names
+too, `D` to `data` and `go` to `navigate` among them; `pl` became `wordFor`, not `plural`,
+because statusui's bundle declares a `plural` of its own that does something else, and
+`test_ui_globals` refused the clash. The notice records are `record`, not `event`, which in
+the same templates' `onclick` text is the DOM's. `li` stays: it is the element it names. Only the three
+pages that inline these scripts changed in the build, and both builds, driven through the same
+steps in Chromium, showed the same text on every view.
+
+### `build_site`'s accumulators (2026-12-11)
+
+The row pass now feeds four small objects instead of about fifteen collections: `_Events`
+(meta, intervals, open wording, pin tags, recurrence), `_Places` (the area each pin is placed
+in), `_ZoneTally` (the zone each pin falls in, and the zone payload, which as a method takes 6
+parameters where a helper would have taken 15) and `_National` (each month's spans). The loop
+body is five lines and `build_site` is 153 lines, from 256. Each object's `add` touches only
+its own state, so the order of the work per row is unchanged. The site built from the
+2026-12-11 and 2026-11-12 releases is byte-identical before and after, build logs included.
+
 ### Declined
 
 - **Splitting `resolve_case`.** 156 lines, of which 93 are code and about 30 of those its two
@@ -41,9 +64,10 @@ match exactly.
   `open_now`, `in_force`, `end`, `closed_by`, `capped` ...), so any helper would take and return
   six or more of them, which reads worse than the branches do, on the function that decides
   whether a case is open.
-- **Splitting `build_site` further by moves.** What is left is one pass over the rows feeding
-  about fifteen collections. It splits only by grouping those collections into an object, a
-  behaviour-neutral redesign rather than a move; it is on the roadmap, not done here.
-- **The zone payload as a helper.** It would take 15 parameters.
+- **Splitting `build_site` further by moves.** What was left was one pass over the rows feeding
+  about fifteen collections, which split only by grouping them; that was done next (below).
+- **The per-county loop as a helper.** It reads a dozen of `build_site`'s values (the supply
+  counts, the window bounds, the mains, the national tally, the places), so a helper would take
+  them all as parameters. Left in place.
 - **`x` and `y` renamed.** They are plane coordinates in a winding-number test beside `x0`, `y0`,
   `x1`, `y1`; the check allows them.

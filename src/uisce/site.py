@@ -930,8 +930,9 @@ def resolve_case(row, lifts, now, shared_window=None, recurring=None):
     capped = False
     open_now = is_open(row, now)
     closed_by = None  # when a lift or the cap closed it, for closed_on
-    # a standing notice no lift has closed closes at the cap, where its marker
-    # stops, whichever branch below it takes (owner decision, 2026-09-24)
+    # Owner's rule: a standing notice no lift has closed closes at the cap, where
+    # its marker stops, whichever branch below it takes (statuspage-methodology.md,
+    # "Do-not-consume notices got the pairing, not the exclusion")
     if row["work_category"] in LIFT_OF and now - start > cap:
         if open_now:
             closed_by = start + cap
@@ -2447,100 +2448,29 @@ def build_site(rows, now, towns=None, data_as_of=None, mains_km=None, zones=None
     lifts = collect_lifts(rows)
 
     counties = defaultdict(Region)
-    county_towns = defaultdict(lambda: defaultdict(Region))
-    # (county, ref) -> (publication, id, area) per pin, so the event can be named
-    # once, after the loop, from all of them
-    event_pins = defaultdict(list)
-    event_codes = defaultdict(set)
-    # (county, ref) -> every disruption interval the event's pins contributed,
-    # unmerged. area_history merges them; nothing else reads this.
-    event_iv = defaultdict(list)
-    # (county, ref) -> title, start, and how each of the event's pins signalled
-    # its end. Kept out of Region, which is instantiated once per county *and*
-    # once per county-area — a couple of thousand times — and none of the area
-    # regions need any of this.
-    #
-    # Covers every severity, not just outages. An event is a reference_num, and
-    # a per-area history that skipped the works and the quality notices would be
-    # answering a narrower question than the one a reader asked. The consequence
-    # is that the 36 events whose pins disagree on severity now report all their
-    # pins to top_events rather than only the outage ones — see the build report.
-    event_meta = {}
-    recurrence = []  # every pin that claimed a window, for the report's detail lines
-    notice_text = defaultdict(dict)  # county -> ref -> the wording, open events only
-    # every pin's outcome, claimed or not — the mixed-event check needs the ones
-    # that made no claim, since those are what re-cover an expanded event's gaps
-    pin_tags = defaultdict(list)
+    events = _Events()
+    places = _Places(towns)
     shared = event_windows(rows)
     recurring = recurring_events(rows, shared)
     zoned = zones is not None
     if zoned and towns is None:
         raise ValueError("zone pages are built beside the area pages and need towns")
-    zone_regions = defaultdict(Region)
-    zone_keys = defaultdict(set)
-    spot_pins = defaultdict(list)  # zone -> ((lat, lon), key, location) of its outage pins
-    unzoned = defaultdict(lambda: defaultdict(set))  # county -> area -> keys
-    area_zones = defaultdict(set)  # (county, area) -> zone codes its pins fall in
-    if zoned:
-        zone_rows = zone_rows or read_zones()
-        zone_county = {row["code"]: row["county"] for row in zone_rows}
-    # (county, ref) -> (publication, id, county) per pin: the county whose council
-    # runs the pin's zone, which is where its length of main is counted
-    zone_pins = defaultdict(list)
+    zone_tally = _ZoneTally(zones, zone_rows)
 
     for row in rows:
         key = (row["county"], case_ref(row))
         case = resolve_case(row, lifts, now, shared.get(key), key in recurring)
         if case is None:
             continue
-        pin_tags[(case.county, case.ref)].append(case.rec)
-        if case.rec != "none":
-            recurrence.append(case)
         counties[case.county].add(case)
-        meta = event_meta.setdefault(
-            (case.county, case.ref),
-            # first pin wins, matching how the event's open entry is recorded
-            _new_event_meta(row, case),
-        )
-        _add_pin_to_meta(meta, row, case)
-        if case.is_open:
-            meta["open"] = True
-            notice_text[case.county].setdefault(case.ref, row["description"])
-        elif case.closed and (meta["closed"] is None or case.closed < meta["closed"]):
-            # the earliest close across the pins, which is how Region.resolved
-            # takes it, so the history and the closed list agree on the day
-            meta["closed"] = case.closed
-        event_iv[(case.county, case.ref)].extend(case.intervals)
-        if not case.no_end:
-            meta["measured"].extend(case.intervals)
-        meta["capped"] |= case.capped and case.sev == "outage"
+        events.add(row, case)
         if towns is not None:
-            # the breakdown homes each pin individually; the event is named once
-            code = towns.place(row["full_lat"], row["full_lon"], case.county)
-            county_towns[case.county][code].add(case)
-            event_pins[(case.county, case.ref)].append((case.start, row["id"], code))
-            event_codes[(case.county, case.ref)].add(code)
+            code = places.add(row, case)
         if zoned:
-            key = (case.county, case.ref)
-            zone = zones.zone(row["full_lat"], row["full_lon"])
-            # a pin in no zone is on main no county's total holds
-            zone_pins[key].append((case.start, row["id"], zone_county.get(zone, case.county)))
-            if zone is None:
-                unzoned[case.county][code].add(key)
-            else:
-                area_zones[case.county, code].add(zone)
-                zone_regions[zone].add(case, key)
-                zone_keys[zone].add(key)
-                if case.sev == "outage":
-                    spot_pins[zone].append(
-                        ((row["full_lat"], row["full_lon"]), key, row["location"] or "")
-                    )
+            zone_tally.add(row, case, code)
 
-    # One name per event, decided on all its pins rather than on whichever the
-    # feed happened to publish first. A 6-pin burst spread across two settlements
-    # was being labelled from one pin and ranked from another, so the same event
-    # could read "Allenwood" in the open list and "Prosperous" in the top ten.
-    area_of = {key: event_area(pins) for key, pins in event_pins.items()}
+    area_of = places.area_of()
+    event_meta = events.meta
 
     site = {
         "generated": now.strftime("%Y-%m-%d %H:%M UTC"),
@@ -2554,15 +2484,9 @@ def build_site(rows, now, towns=None, data_as_of=None, mains_km=None, zones=None
         "counties": {},
         "national": {},
     }
-    # ym -> notice-to-end hours, split by whether the end was observed or merely
-    # scheduled. Only the observed list feeds the published headline.
-    national_observed = defaultdict(list)
-    national_scheduled = defaultdict(list)
-    national_no_end = Counter()
-    # ym -> (hours, county, ref) of every event the observed median reads
-    national_longest = defaultdict(list)
+    national = _National()
 
-    outage_pubs, supply_pubs, counted_out, counted_in = _supply_counts(event_meta, zone_pins)
+    outage_pubs, supply_pubs, counted_out, counted_in = _supply_counts(event_meta, zone_tally.pins)
     national_pubs = [pub for pubs in supply_pubs.values() for pub in pubs]
     national_km = sum(mains_km.values())
     site["mains_km"] = round(national_km)
@@ -2578,8 +2502,10 @@ def build_site(rows, now, towns=None, data_as_of=None, mains_km=None, zones=None
     # a county can be counted for and list nothing of its own
     for county in sorted(set(counties) | set(supply_pubs)):
         region = counties[county]
-        merged, events = region.merged(), region.events()
-        first_pubs = {ref: event_meta[(county, ref)]["first_pub"] for ref in events["outage"]}
+        merged, region_events = region.merged(), region.events()
+        first_pubs = {
+            ref: event_meta[(county, ref)]["first_pub"] for ref in region_events["outage"]
+        }
         cdata = {
             "pop": COUNTY_POP[county],
             "mains_km": round(mains_km[county]),
@@ -2602,7 +2528,7 @@ def build_site(rows, now, towns=None, data_as_of=None, mains_km=None, zones=None
                 reverse=True,
             ),
             "open_total": len(region.open_now),
-            "towns": county_town_data(county_towns[county], towns, county, months, now),
+            "towns": county_town_data(places.county_towns[county], towns, county, months, now),
             "resolved": resolved_by_month(region, RESOLVED_SHOWN),
         }
 
@@ -2620,15 +2546,10 @@ def build_site(rows, now, towns=None, data_as_of=None, mains_km=None, zones=None
             notices = count_notices(outage_pubs[county], lo, hi, seen)
 
             observed, scheduled_h, no_end_n = completion_spans(
-                region, events["outage"], first_pubs, lo, hi
+                region, region_events["outage"], first_pubs, lo, hi
             )
             observed_h = list(observed.values())
-            national_longest[month_key].extend(
-                (hours, county, ref) for ref, hours in observed.items()
-            )
-            national_observed[month_key].extend(observed_h)
-            national_scheduled[month_key].extend(scheduled_h)
-            national_no_end[month_key] += no_end_n
+            national.add(month_key, county, observed, scheduled_h, no_end_n)
 
             cdata["months"][month_key] = {
                 "days": days,
@@ -2645,11 +2566,7 @@ def build_site(rows, now, towns=None, data_as_of=None, mains_km=None, zones=None
     for month_key in months:
         lo, hi = month_bounds(month_key)
         site["national"][month_key] = {
-            **span_stats(
-                national_observed[month_key],
-                national_scheduled[month_key],
-                national_no_end[month_key],
-            ),
+            **national.month(month_key),
             **supply_figures(national_pubs, national_km, lo, hi, seen, graded=False),
         }
 
@@ -2657,42 +2574,179 @@ def build_site(rows, now, towns=None, data_as_of=None, mains_km=None, zones=None
     # report them, so a "longest of this month" list would reshuffle twice a day.
     current = local_date(now)[:7]
     site["top"] = {
-        month_key: top_events(national_longest[month_key], event_meta, towns, area_of)
+        month_key: top_events(national.longest[month_key], event_meta, towns, area_of)
         for month_key in months
         if month_key < current
     }
     # Not part of the payload: write_site splits it into per-county shards the
     # page loads on demand. All of it together is twice the size of data.js.
-    site["history"] = area_history(event_meta, event_iv, event_codes, towns, now) if towns else {}
+    site["history"] = (
+        area_history(event_meta, events.intervals, places.event_codes, towns, now) if towns else {}
+    )
     # popped by write_site into the county pages; never part of the payload
-    site["notice_text"] = dict(notice_text)
+    site["notice_text"] = dict(events.notice_text)
     site["feed"] = feed_entries(event_meta, area_of, towns)
     if zoned:
-        # popped by write_site into the zone pages; never part of the payload
-        site["zones"] = zone_data(
-            zone_rows,
-            zone_regions,
-            zone_keys,
-            spot_pins,
-            event_meta,
-            event_iv,
-            towns,
-            now,
-            seen,
-        )
-        site["area_zones"] = dict(area_zones)
-        site["counted_elsewhere"] = {
-            county: {"out": dict(counted_out[county]), "in": dict(counted_in[county])}
-            for county in set(counted_out) | set(counted_in)
-        }
-        site["zone_cells"] = zones.cells(ZONE_CELL_DEG)
-        site["unzoned"] = {
-            county: {code: len(keys) for code, keys in areas.items()}
-            for county, areas in unzoned.items()
-        }
-    site["recurrence_report"] = recurrence_report(recurrence, pin_tags)
+        site.update(zone_tally.payload(events, towns, now, seen, counted_out, counted_in))
+    site["recurrence_report"] = recurrence_report(events.recurrence, events.pin_tags)
 
     return site
+
+
+class _Events:
+    """What the row pass gathers per event, keyed (county, ref)."""
+
+    def __init__(self):
+        # title, start, and how each of the event's pins signalled its end. Kept
+        # out of Region, which is instantiated once per county *and* once per
+        # county-area - a couple of thousand times - and none of the area regions
+        # need any of this.
+        #
+        # Covers every severity, not just outages. An event is a reference_num, and
+        # a per-area history that skipped the works and the quality notices would be
+        # answering a narrower question than the one a reader asked. The consequence
+        # is that the 36 events whose pins disagree on severity now report all their
+        # pins to top_events rather than only the outage ones - see the build report.
+        self.meta = {}
+        # every disruption interval the event's pins contributed, unmerged.
+        # area_history merges them; nothing else reads this.
+        self.intervals = defaultdict(list)
+        self.notice_text = defaultdict(dict)  # county -> ref -> the wording, open events only
+        # every pin's outcome, claimed or not - the mixed-event check needs the ones
+        # that made no claim, since those are what re-cover an expanded event's gaps
+        self.pin_tags = defaultdict(list)
+        self.recurrence = []  # every pin that claimed a window, for the report's detail lines
+
+    def add(self, row, case):
+        key = (case.county, case.ref)
+        self.pin_tags[key].append(case.rec)
+        if case.rec != "none":
+            self.recurrence.append(case)
+        # first pin wins, matching how the event's open entry is recorded
+        meta = self.meta.setdefault(key, _new_event_meta(row, case))
+        _add_pin_to_meta(meta, row, case)
+        if case.is_open:
+            meta["open"] = True
+            self.notice_text[case.county].setdefault(case.ref, row["description"])
+        elif case.closed and (meta["closed"] is None or case.closed < meta["closed"]):
+            # the earliest close across the pins, which is how Region.resolved
+            # takes it, so the history and the closed list agree on the day
+            meta["closed"] = case.closed
+        self.intervals[key].extend(case.intervals)
+        if not case.no_end:
+            meta["measured"].extend(case.intervals)
+        meta["capped"] |= case.capped and case.sev == "outage"
+
+
+class _Places:
+    """The area each pin is placed in, gathered per county and per event."""
+
+    def __init__(self, towns):
+        self.towns = towns
+        self.county_towns = defaultdict(lambda: defaultdict(Region))
+        # (county, ref) -> (publication, id, area) per pin, so the event can be named
+        # once, after the loop, from all of them
+        self.event_pins = defaultdict(list)
+        self.event_codes = defaultdict(set)
+
+    def add(self, row, case):
+        # the breakdown homes each pin individually; the event is named once
+        code = self.towns.place(row["full_lat"], row["full_lon"], case.county)
+        self.county_towns[case.county][code].add(case)
+        self.event_pins[(case.county, case.ref)].append((case.start, row["id"], code))
+        self.event_codes[(case.county, case.ref)].add(code)
+        return code
+
+    def area_of(self):
+        # One name per event, decided on all its pins rather than on whichever the
+        # feed happened to publish first. A 6-pin burst spread across two settlements
+        # was being labelled from one pin and ranked from another, so the same event
+        # could read "Allenwood" in the open list and "Prosperous" in the top ten.
+        return {key: event_area(pins) for key, pins in self.event_pins.items()}
+
+
+class _ZoneTally:
+    """The supply zone each pin falls in, and what the zone pages are built from."""
+
+    def __init__(self, zones, zone_rows):
+        self.zones = zones
+        self.regions = defaultdict(Region)
+        self.keys = defaultdict(set)
+        self.spot_pins = defaultdict(list)  # zone -> ((lat, lon), key, location) of outage pins
+        self.unzoned = defaultdict(lambda: defaultdict(set))  # county -> area -> keys
+        self.area_zones = defaultdict(set)  # (county, area) -> zone codes its pins fall in
+        # (county, ref) -> (publication, id, county) per pin: the county whose council
+        # runs the pin's zone, which is where its length of main is counted
+        self.pins = defaultdict(list)
+        if zones is not None:
+            self.rows = zone_rows or read_zones()
+            self.county = {row["code"]: row["county"] for row in self.rows}
+
+    def add(self, row, case, code):
+        key = (case.county, case.ref)
+        zone = self.zones.zone(row["full_lat"], row["full_lon"])
+        # a pin in no zone is on main no county's total holds
+        self.pins[key].append((case.start, row["id"], self.county.get(zone, case.county)))
+        if zone is None:
+            self.unzoned[case.county][code].add(key)
+        else:
+            self.area_zones[case.county, code].add(zone)
+            self.regions[zone].add(case, key)
+            self.keys[zone].add(key)
+            if case.sev == "outage":
+                self.spot_pins[zone].append(
+                    ((row["full_lat"], row["full_lon"]), key, row["location"] or "")
+                )
+
+    def payload(self, events, towns, now, seen, counted_out, counted_in):
+        return {
+            # popped by write_site into the zone pages; never part of the payload
+            "zones": zone_data(
+                self.rows,
+                self.regions,
+                self.keys,
+                self.spot_pins,
+                events.meta,
+                events.intervals,
+                towns,
+                now,
+                seen,
+            ),
+            "area_zones": dict(self.area_zones),
+            "counted_elsewhere": {
+                county: {"out": dict(counted_out[county]), "in": dict(counted_in[county])}
+                for county in set(counted_out) | set(counted_in)
+            },
+            "zone_cells": self.zones.cells(ZONE_CELL_DEG),
+            "unzoned": {
+                county: {code: len(keys) for code, keys in areas.items()}
+                for county, areas in self.unzoned.items()
+            },
+        }
+
+
+class _National:
+    """Each month's notice-to-end spans across every county."""
+
+    def __init__(self):
+        # month -> notice-to-end hours, split by whether the end was observed or
+        # merely scheduled. Only the observed list feeds the published headline.
+        self.observed = defaultdict(list)
+        self.scheduled = defaultdict(list)
+        self.no_end = Counter()
+        # month -> (hours, county, ref) of every event the observed median reads
+        self.longest = defaultdict(list)
+
+    def add(self, month_key, county, observed, scheduled_h, no_end_n):
+        self.longest[month_key].extend((hours, county, ref) for ref, hours in observed.items())
+        self.observed[month_key].extend(observed.values())
+        self.scheduled[month_key].extend(scheduled_h)
+        self.no_end[month_key] += no_end_n
+
+    def month(self, month_key):
+        return span_stats(
+            self.observed[month_key], self.scheduled[month_key], self.no_end[month_key]
+        )
 
 
 def _new_event_meta(row, case):
