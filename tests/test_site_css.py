@@ -95,7 +95,7 @@ def _matches(sel, element):
         elif simple == SPARES_UNTIL_FOUND:
             continue  # these pages set plain `hidden`, never until-found
         elif simple.startswith(":"):
-            return False  # :hover, :focus-visible — not a resting state
+            return False  # :hover and :focus-visible are not resting states
         elif simple != element.get("tag"):
             return False
     return True

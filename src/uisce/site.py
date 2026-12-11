@@ -3195,7 +3195,7 @@ def _write_county_pages(
     """c/<county>.html for every county; appends their paths to `pages` and returns
     (county pages written, their bytes)."""
     county_bytes = 0
-    # The indexable surface, one page per county in the payload — the same
+    # The indexable surface, one page per county in the payload: the same
     # set the shards cover, so a county the app can route to is always a
     # county a search result can land on. A county with no notice at all is
     # absent from both, and has no page rather than an empty one; every one
