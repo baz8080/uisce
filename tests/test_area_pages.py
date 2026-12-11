@@ -275,7 +275,7 @@ class TestTheDayBar:
 
     def test_the_app_draws_the_same_bar_in_the_same_words(self):
         bars = _app_fn("areaBars")
-        assert "event.from || event.start" in bars and "event.end || event.start" in bars
+        assert "record.from || record.start" in bars and "record.end || record.start" in bars
         assert "data.collected_from" in bars and "day <= today" in bars
         assert "areaBars(area.events)" in _app_fn("renderArea")
         for caption in BAR_CAPTIONS.values():

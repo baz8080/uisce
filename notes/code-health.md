@@ -41,7 +41,8 @@ every identifier resolving to the same declaration as before (that check caught 
 in `areas.html`, which an inner `let shown` would have captured). The page's globals got names
 too, `D` to `data` and `go` to `navigate` among them; `pl` became `wordFor`, not `plural`,
 because statusui's bundle declares a `plural` of its own that does something else, and
-`test_ui_globals` refused the clash. `li` stays: it is the element it names. Only the three
+`test_ui_globals` refused the clash. The notice records are `record`, not `event`, which in
+the same templates' `onclick` text is the DOM's. `li` stays: it is the element it names. Only the three
 pages that inline these scripts changed in the build, and both builds, driven through the same
 steps in Chromium, showed the same text on every view.
 

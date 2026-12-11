@@ -776,12 +776,12 @@ function countyShardBody(name) {
 // Each pin carries its own end signal, so "was this confirmed complete?" is a
 // count, not a boolean — and saying "confirmed" off a single pin out of 18 would
 // present a schedule as a measurement, which is the one thing this page must not do.
-function endBadge(event, open) {
-  if (event.confirmed && !event.scheduled) return `<span class="badge confirmed">completion confirmed</span>`;
-  if (event.confirmed) return `<span class="badge partial">partly confirmed - ${event.confirmed} of ${event.pins} notices reported complete</span>`;
-  if (event.scheduled) return `<span class="badge sched">scheduled to end, but no completion reported</span>`;
-  if (open) return event.ahead ? "" : `<span class="badge sched">still open - no end announced</span>`;
-  if (event.health) return `<span class="badge none" title="No lift was published for this notice. It counts as closed once Uisce Éireann stops listing it, or 14 days after it was issued if that comes first. It is counted as an incident.">no lift published</span>`;
+function endBadge(record, open) {
+  if (record.confirmed && !record.scheduled) return `<span class="badge confirmed">completion confirmed</span>`;
+  if (record.confirmed) return `<span class="badge partial">partly confirmed - ${record.confirmed} of ${record.pins} notices reported complete</span>`;
+  if (record.scheduled) return `<span class="badge sched">scheduled to end, but no completion reported</span>`;
+  if (open) return record.ahead ? "" : `<span class="badge sched">still open - no end announced</span>`;
+  if (record.health) return `<span class="badge none" title="No lift was published for this notice. It counts as closed once Uisce Éireann stops listing it, or 14 days after it was issued if that comes first. It is counted as an incident.">no lift published</span>`;
   return `<span class="badge none" title="The notice was withdrawn without an update saying the works had finished, so there is no measured duration to report. It is still counted as a notice.">withdrawn without a completion update</span>`;
 }
 
@@ -795,7 +795,7 @@ function topMonth() {
 }
 
 // the cap is a ceiling on what one notice counts, not how long it ran
-function topHours(event) { return `${event.hours}h${event.capped ? "+" : ""}`; }
+function topHours(record) { return `${record.hours}h${record.capped ? "+" : ""}`; }
 
 function renderTop() {
   const monthKey = topMonth();
@@ -818,16 +818,16 @@ function renderTop() {
         works were complete. Every span is measured from when the notice was <em>published</em>, so
         these are minimums, and one notice is counted at most 14 days. More in
         <a href="#" onclick="openMethod(); return false;" style="color:inherit">how these numbers are worked out</a>.</div>
-      ${rows.map((event, i) => `<div class="toprow">
+      ${rows.map((record, i) => `<div class="toprow">
         <div class="rank">${i + 1}</div>
         <div>
-          <div class="t">${esc(event.title)}</div>
-          <div class="m">${event.area ? esc(event.area) + " · " : ""}<a href="#county/${encodeURIComponent(event.county)}"
-            onclick="goCounty('${encodeURIComponent(event.county)}'); return false;">Co. ${esc(event.county)}</a>
-            · from ${fmtDate(event.start, today)}</div>
-          ${endBadge(event, false)}
+          <div class="t">${esc(record.title)}</div>
+          <div class="m">${record.area ? esc(record.area) + " · " : ""}<a href="#county/${encodeURIComponent(record.county)}"
+            onclick="goCounty('${encodeURIComponent(record.county)}'); return false;">Co. ${esc(record.county)}</a>
+            · from ${fmtDate(record.start, today)}</div>
+          ${endBadge(record, false)}
         </div>
-        <div class="dur">${topHours(event)}<span>to works complete</span></div>
+        <div class="dur">${topHours(record)}<span>to works complete</span></div>
       </div>`).join("")}
     </div>`;
 }
@@ -883,32 +883,32 @@ function loadHistory(name) {
 // was published, not from when supply actually went. `hours` is absent for an
 // event with nothing measured to state - see endBadge - and `ahead` marks an
 // open one that has not started by the build.
-function historyDuration(event) {
-  if (event.ahead) return "not started yet";
-  if (event.hours == null) return "";
-  if (event.span_h) return `${event.hours}h of works, spread across ${event.span_h}h`;
-  return event.open ? `at least ${event.hours}h so far` : `${event.hours}h`;
+function historyDuration(record) {
+  if (record.ahead) return "not started yet";
+  if (record.hours == null) return "";
+  if (record.span_h) return `${record.hours}h of works, spread across ${record.span_h}h`;
+  return record.open ? `at least ${record.hours}h so far` : `${record.hours}h`;
 }
 
-function historyRow(event) {
+function historyRow(record) {
   const bits = [
-    event.loc ? esc(event.loc) : "",
-    event.open && !event.ahead ? `open since ${fmtDate(event.start, today)}` : `from ${fmtDate(event.start, today)}`,
-    historyDuration(event),
+    record.loc ? esc(record.loc) : "",
+    record.open && !record.ahead ? `open since ${fmtDate(record.start, today)}` : `from ${fmtDate(record.start, today)}`,
+    historyDuration(record),
     // 15 notices stopped being listed before the date they announced. "Closed"
     // would imply works that finished; what actually happened is the notice was
     // taken down, so say that instead of dressing it as a completion.
-    event.closed ? (event.closed < event.start ? `withdrawn ${fmtDate(event.closed, today)}` : `closed ${fmtDate(event.closed, today)}`) : "",
+    record.closed ? (record.closed < record.start ? `withdrawn ${fmtDate(record.closed, today)}` : `closed ${fmtDate(record.closed, today)}`) : "",
   ].filter(Boolean);
   return `<div class="hrow">
-    <div class="t"><span class="dot s-${event.sev}" title="${SEVLABEL[event.sev]}"></span>${esc(event.title)}</div>
+    <div class="t"><span class="dot s-${record.sev}" title="${SEVLABEL[record.sev]}"></span>${esc(record.title)}</div>
     <div class="m">${bits.join(" · ")}</div>
-    ${endBadge(event, !!event.open)}${event.health
+    ${endBadge(record, !!record.open)}${record.health
       ? `<span class="badge health" title="A boil-water, do-not-drink or do-not-consume notice - the water may not have been safe to drink.">drinking-water notice</span>` : ""}${
       // one event published as pins in several areas is listed under each of
       // them, matching the county breakdown, which counts it in each row too.
       // Say so, or meeting the same burst twice reads as double-counting.
-      event.areas ? `<span class="badge sched" title="This notice was published as map pins in more than one area, so it appears in each of their histories.">also affects ${event.areas - 1} other area${event.areas === 2 ? "" : "s"}</span>` : ""}
+      record.areas ? `<span class="badge sched" title="This notice was published as map pins in more than one area, so it appears in each of their histories.">also affects ${record.areas - 1} other area${record.areas === 2 ? "" : "s"}</span>` : ""}
   </div>`;
 }
 
@@ -926,13 +926,13 @@ function historyBody(name) {
   // grouped by the month the notice went up, newest first. The events arrive
   // sorted, so the groups come out in order without sorting again.
   let out = "", monthKey = null;
-  for (const event of events) {
-    if (event.start.slice(0, 7) !== monthKey) {
-      monthKey = event.start.slice(0, 7);
+  for (const record of events) {
+    if (record.start.slice(0, 7) !== monthKey) {
+      monthKey = record.start.slice(0, 7);
       const count = events.filter(x => x.start.slice(0, 7) === monthKey).length;
       out += `<div class="hmonth">${monthLabelLong(monthKey)} <span>· ${count} notice${count === 1 ? "" : "s"}</span></div>`;
     }
-    out += historyRow(event);
+    out += historyRow(record);
   }
   return out;
 }
@@ -947,13 +947,13 @@ function nextDay(iso) {
 }
 function areaBars(events) {
   const worst = {};
-  for (const event of events) {
-    const rank = BAR_SEVS.indexOf(event.sev);
+  for (const record of events) {
+    const rank = BAR_SEVS.indexOf(record.sev);
     if (rank < 0) continue;
-    const first = event.from || event.start, last = event.end || event.start;
+    const first = record.from || record.start, last = record.end || record.start;
     for (let day = first < data.collected_from ? data.collected_from : first;
          day <= last && day <= today; day = nextDay(day)) {
-      if (!(day in worst) || rank < BAR_SEVS.indexOf(worst[day])) worst[day] = event.sev;
+      if (!(day in worst) || rank < BAR_SEVS.indexOf(worst[day])) worst[day] = record.sev;
     }
   }
   const rows = data.months.slice().reverse()
@@ -1018,16 +1018,16 @@ function dayEventsHtml() {
   }
   const seen = new Set(), events = [];
   for (const area of Object.values(HISTORY[county])) {
-    for (const event of area.events) {
-      if (seen.has(event.ref) || (event.from || event.start) > dayPick || (event.end || event.start) < dayPick) continue;
-      seen.add(event.ref);
-      events.push([event, area.name]);
+    for (const record of area.events) {
+      if (seen.has(record.ref) || (record.from || record.start) > dayPick || (record.end || record.start) < dayPick) continue;
+      seen.add(record.ref);
+      events.push([record, area.name]);
     }
   }
   events.sort((first, second) => SEV_ORDER.indexOf(first[0].sev) - SEV_ORDER.indexOf(second[0].sev)
     || first[0].title.localeCompare(second[0].title));
-  const when = event => [`${event.start < dayPick ? "from" : "published"} ${fmtDate(event.start, today)}`,
-    historyDuration(event)].filter(Boolean).join(" · ");
+  const when = record => [`${record.start < dayPick ? "from" : "published"} ${fmtDate(record.start, today)}`,
+    historyDuration(record)].filter(Boolean).join(" · ");
   return `<div class="dayhead">${fmtDate(dayPick, today)} · ${events.length} ${wordFor(events.length, "notice")}</div>
     ${events.map(([e, name]) => incident({ ...e, loc: name }, when)).join("")}`;
 }

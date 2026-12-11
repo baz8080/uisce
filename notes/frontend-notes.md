@@ -296,7 +296,7 @@ uisce has an `#area/<county>/<code>` view as well as the page, so routing search
 - They are the same content. `area_page_html`'s own docstring says so, and the page then adds an "Elsewhere" section the view lacks.
 - `renderArea` has no month tabs. The view is not a more interactive surface, just the same list.
 - The search box is not in the area view either — `#q` lives inside `#overview` — so staying in the app does not keep searching available.
-- `go()`'s comment already settled the analytics case: pushState does not get a drill-down counted, and "the county pages are what actually solved it, being real documents at their own URLs".
+- `navigate()`'s comment (then `go()`) already settled the analytics case: pushState does not get a drill-down counted, and "the county pages are what actually solved it, being real documents at their own URLs".
 - The page is indexable, shareable, middle-clickable and survives JS off. At ~18.5 KB self-contained it is one request; the in-app route may still have to fetch a county history shard, so from a cold search click the page can be the faster of the two.
 
 **A search hit is an entry point, not a drill-down, and entry points should be real URLs.** That is the same argument that moved the overview's county rows off their hash on 2026-08-26 — recorded there as "the bigger hole" — applied to the one control that had not had it yet. Every hit is an `<a href>` now: an area goes to `a/<county>/<slug>.html`, a county to `c/<county>.html` with the click kept in the app. esb does the same thing with the same code, and needs no `#area` route to do it, so the two sites converge on the page rather than on a route neither of them needed.
@@ -683,7 +683,7 @@ every county (grade, day bars, counts), its `pop` and `open_total`, the newest m
 and `top_months`, the list of months that have a ten largest. **18.4 KB raw, 1.8 KB gz**, 44%
 of it the day arrays; `index.html` goes from 20.0 to 22.5 KB gz. `data.js` is **unchanged**, a
 complete payload (211.6 KB raw, 28.4 KB gz), and is loaded by `loadShard` after the first
-render; when it lands the app rebinds `D` to it (`window.UISCE_DATA`), so there is no merge.
+render; when it lands the app rebinds `data` (then `D`) to it (`window.UISCE_DATA`), so there is no merge.
 `INITIAL_BUDGET` still means index.html plus data.js (299.9 KB of 512), and the settled rows
 about `towns`, `resolved` and the budget stand: this adds an inline subset and removes nothing.
 

@@ -2788,7 +2788,7 @@ class TestAreaHistory:
             assert any(e["sev"] == sev for e in listed), day
 
     def test_the_day_list_reads_the_first_charged_day(self):
-        assert "(event.from || event.start) > dayPick" in _app_fn("dayEventsHtml")
+        assert "(record.from || record.start) > dayPick" in _app_fn("dayEventsHtml")
 
     def test_an_open_event_counts_its_hours_to_the_build_not_its_scheduled_end(self):
         """Louth LOU00120479 read 240.8h "so far" 198h after it went up."""
@@ -2858,8 +2858,8 @@ class TestAreaHistory:
         assert _history(rows)[0]["hours"] == 48.0
 
     def test_the_app_says_an_open_event_has_not_started(self):
-        assert 'if (event.ahead) return "not started yet";' in _app_fn("historyDuration")
-        assert "event.open && !event.ahead ? `open since" in _app_fn("historyRow")
+        assert 'if (record.ahead) return "not started yet";' in _app_fn("historyDuration")
+        assert "record.open && !record.ahead ? `open since" in _app_fn("historyRow")
         assert "notice.ahead || notice.since > today" in _app_fn("openGroups")
 
     def test_a_multi_pin_event_is_one_record_counting_its_pins(self):
@@ -3938,7 +3938,7 @@ class TestDisplayCopy:
 
     def test_an_unlifted_health_notice_is_not_said_to_be_withdrawn(self):
         badge = _app_fn("endBadge")
-        assert badge.index("if (event.health)") < badge.index("withdrawn without")
+        assert badge.index("if (record.health)") < badge.index("withdrawn without")
 
     def test_a_notice_with_no_end_is_still_counted(self):
         badge = _app_fn("endBadge")
@@ -4082,7 +4082,7 @@ class TestThePagesSayTheCount:
 
     def test_the_top_ten_ranks_on_hours_and_prints_no_headcount(self):
         top = _app_fn("renderTop")
-        assert "topHours(event)" in top and "endBadge(event, false)" in top
+        assert "topHours(record)" in top and "endBadge(record, false)" in top
         for word in ("person_h", "people", "fmtPersonH"):
             assert word not in top
         assert 'location.hash === "#top"' in APP

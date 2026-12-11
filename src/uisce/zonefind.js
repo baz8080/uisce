@@ -30,14 +30,14 @@
 
   // the build's _winding, line for line
   function winding(x, y, ring) {
-    let winding = 0;
+    let turns = 0;
     for (let k = 0; k < ring.length; k++) {
       const [x0, y0] = ring[k], [x1, y1] = ring[(k + 1) % ring.length];
       const side = (x1 - x0) * (y - y0) - (x - x0) * (y1 - y0);
-      if (y0 <= y && y < y1 && side > 0) winding += 1;
-      else if (y1 <= y && y < y0 && side < 0) winding -= 1;
+      if (y0 <= y && y < y1 && side > 0) turns += 1;
+      else if (y1 <= y && y < y0 && side < 0) turns -= 1;
     }
-    return winding;
+    return turns;
   }
 
   async function zoneAt(lat, lon) {

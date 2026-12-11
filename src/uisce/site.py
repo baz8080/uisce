@@ -2566,7 +2566,7 @@ def build_site(rows, now, towns=None, data_as_of=None, mains_km=None, zones=None
     for month_key in months:
         lo, hi = month_bounds(month_key)
         site["national"][month_key] = {
-            **national.span_stats(month_key),
+            **national.month(month_key),
             **supply_figures(national_pubs, national_km, lo, hi, seen, graded=False),
         }
 
@@ -2743,7 +2743,7 @@ class _National:
         self.scheduled[month_key].extend(scheduled_h)
         self.no_end[month_key] += no_end_n
 
-    def span_stats(self, month_key):
+    def month(self, month_key):
         return span_stats(
             self.observed[month_key], self.scheduled[month_key], self.no_end[month_key]
         )
