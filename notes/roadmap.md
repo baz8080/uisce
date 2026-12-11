@@ -32,11 +32,6 @@ Started 2026-09-05, from the follow-ups the nine PRs of the missing-features sur
    first-paint gate took the footer and area-view shifts to 0). The tiles are not replaced, so
    the browser counts them. Reserving the list's room is a layout decision, not a flag.
 
-4. **Group `build_site`'s accumulators.** One pass over the rows feeds about fifteen
-   collections, which is why the function is still 256 lines after the moves
-   (code-health.md, "Declined"). Grouping them into an object would let the pass split; it is a
-   redesign, so it needs the byte-identical build check in code-health.md, not only the tests.
-
 ## Waiting on a check by hand
 
 - **Does an old reference still resolve on wtr.ie?** Try one from May. The feed purged
