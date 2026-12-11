@@ -114,8 +114,9 @@ with the evidence that closed them.
   re-stamped `start_date` or a `status` the extraction outranks is what that looks like in code.
   One line where one will do; a paragraph of reasoning belongs in the commit message or `notes/`.
   No docstring on a test whose name already says what it asserts.
-- `uv run ruff check` and `uv run pytest` before anything ships, in that order — it is the order
-  CI runs them in, and ruff failing first means the suite never runs there at all. The payload-shape tests in `tests/test_site.py` are guards:
+- `uv run ruff format --check`, `uv run ruff check`, `uv run uisce-check-style` and `uv run pytest`
+  before anything ships, in that order - it is the order CI runs them in, and a failure early
+  means the suite never runs there at all. Names and layout follow [docs/code-style.md](docs/code-style.md). The payload-shape tests in `tests/test_site.py` are guards:
   when one fails because a key was added, that is the guard working.
 - The `cases` schema is declared once, as `CASE_COLUMNS` in `pipeline.py`. `create_db`,
   `DB_CASE_COLUMNS`, the `V1`/`REQUIRED` migration sets and the test fixtures all derive from it.
@@ -146,5 +147,6 @@ uv run uisce-build-inferred  # rebuild inferred_cases from the JSONL
 uv run uisce-site            # build out/site/
 uv run uisce-eval-grading    # re-measure what the letter rests on; --cuts tries others
 uv run uisce-check           # the data build's last step: findings for scripts/open-check-issues.sh
+uv run uisce-check-style     # short names and dated-owner comments on the branch's changed lines
 uv run pytest
 ```

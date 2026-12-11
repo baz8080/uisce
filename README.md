@@ -130,9 +130,13 @@ The commands are console entry points declared in `pyproject.toml`; run them fro
 
 ```
 uv sync --group dev
-uv run pytest
+uv run ruff format --check
 uv run ruff check
+uv run uisce-check-style
+uv run pytest
 ```
+
+Names and layout follow [docs/code-style.md](docs/code-style.md).
 
 CI lints and tests on every push. The `Build DB` workflow runs the pipeline twice a day and publishes the refreshed DB as a release; the `Build site` workflow then rebuilds the site from it, and also runs on every push to `main` so UI changes deploy on their own. The freshness banner reads the DB's last feed sighting (`data_as_of_iso`), not the site build's clock, so a UI-only deploy cannot mask a failed data build. The cadence is not just freshness: the gap between builds is the resolution of `cases.closed_at`, and a case that opens and closes within one gap is never observed open at all — see [notes/data-quality.md](notes/data-quality.md) ("Twice-daily builds: why, and why not three") for the measured tradeoff.
 
