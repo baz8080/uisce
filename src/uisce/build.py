@@ -68,8 +68,7 @@ def reported_end_utc(local_date, local_time):
     else:
         hour, minute, second = 23, 59, 59
 
-    return datetime(year, month, day, hour, minute, second,
-                    tzinfo=DUBLIN).astimezone(timezone.utc)
+    return datetime(year, month, day, hour, minute, second, tzinfo=DUBLIN).astimezone(timezone.utc)
 
 
 def compute_notice_to_end_seconds(start_date, end_source, local_date, local_time):
@@ -92,8 +91,20 @@ def compute_notice_to_end_seconds(start_date, end_source, local_date, local_time
     return elapsed if elapsed >= 0 else None
 
 
-MONTHS = ("January", "February", "March", "April", "May", "June",
-          "July", "August", "September", "October", "November", "December")
+MONTHS = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
 
 
 def time_forms(value):
@@ -121,10 +132,16 @@ def date_forms(value):
     month = MONTHS[d.month - 1]
     suffix = "th" if 4 <= d.day % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(d.day % 10, "th")
     return {
-        f"{d.day} {month}", f"{d.day:02d} {month}", f"{d.day} {month[:3]}",
-        f"{d.day}{suffix} {month}", f"{d.day}{suffix} of {month}",
-        f"{d.day}/{d.month:02d}", f"{d.day:02d}/{d.month:02d}",
-        f"{d.day}/{d.month}", f"{d.day}-{d.month:02d}", f"{d.day:02d}-{d.month:02d}",
+        f"{d.day} {month}",
+        f"{d.day:02d} {month}",
+        f"{d.day} {month[:3]}",
+        f"{d.day}{suffix} {month}",
+        f"{d.day}{suffix} of {month}",
+        f"{d.day}/{d.month:02d}",
+        f"{d.day:02d}/{d.month:02d}",
+        f"{d.day}/{d.month}",
+        f"{d.day}-{d.month:02d}",
+        f"{d.day:02d}-{d.month:02d}",
     }
 
 
@@ -187,9 +204,12 @@ def first_start_date_per_case(records):
 
 
 def implausible_starts(conn):
-    return [case_id for (case_id,) in conn.execute(
-        "SELECT id FROM cases WHERE start_date < ? ORDER BY id", (str(EARLIEST_START_YEAR),)
-    )]
+    return [
+        case_id
+        for (case_id,) in conn.execute(
+            "SELECT id FROM cases WHERE start_date < ? ORDER BY id", (str(EARLIEST_START_YEAR),)
+        )
+    ]
 
 
 def count_never_inferred(conn):
@@ -212,7 +232,8 @@ def stale_cases(conn, latest, unreadable):
     the best answer there is until a run replaces it."""
     redo_unreadable = {r["case_id"] for r in unreadable}
     return sorted(
-        row["id"] for row in cases_needing_inference(conn, current_states(latest, unreadable))
+        row["id"]
+        for row in cases_needing_inference(conn, current_states(latest, unreadable))
         if row["id"] in latest and row["id"] not in redo_unreadable
     )
 
@@ -291,13 +312,17 @@ def run():
     if unreadable:
         shown = ", ".join(str(r["case_id"]) for r in unreadable[:STALE_SHOWN])
         more = f" and {len(unreadable) - STALE_SHOWN} more" if len(unreadable) > STALE_SHOWN else ""
-        print(f"::warning::{len(unreadable)} case(s) have a newest record in {JSONL_PATH} "
-              "that build cannot read; each publishes its previous record, if any, until "
-              f"uisce-infer redoes it: {shown}{more}")
+        print(
+            f"::warning::{len(unreadable)} case(s) have a newest record in {JSONL_PATH} "
+            "that build cannot read; each publishes its previous record, if any, until "
+            f"uisce-infer redoes it: {shown}{more}"
+        )
     if implausible:
-        print(f"::warning::{len(implausible)} case(s) carry a start_date before "
-              f"{EARLIEST_START_YEAR}; no span is measured from one and the site dates the "
-              f"notice from first_seen: {', '.join(str(case_id) for case_id in implausible)}")
+        print(
+            f"::warning::{len(implausible)} case(s) carry a start_date before "
+            f"{EARLIEST_START_YEAR}; no span is measured from one and the site dates the "
+            f"notice from first_seen: {', '.join(str(case_id) for case_id in implausible)}"
+        )
     if unquotable:
         print(f"{len(unquotable)} recurring window(s) with a value not in the notice's own text:")
         for case_id, missing in unquotable[:UNQUOTABLE_SHOWN]:

@@ -12,8 +12,10 @@ EARLIER = "2026-11-30T16:30:00+00:00"
 
 def _db(served, gone, gone_earlier=0):
     conn = sqlite3.connect(":memory:")
-    conn.execute("CREATE TABLE cases (id INTEGER PRIMARY KEY, start_date TEXT, status TEXT, "
-                 "last_seen TEXT, vanished_at TEXT)")
+    conn.execute(
+        "CREATE TABLE cases (id INTEGER PRIMARY KEY, start_date TEXT, status TEXT, "
+        "last_seen TEXT, vanished_at TEXT)"
+    )
     rows = [("2026-11-20T09:00:00+00:00", "Closed", THIS_BUILD, None)] * served
     rows += [("2026-07-03T09:00:00+00:00", "Open", EARLIER, THIS_BUILD)] * gone
     rows += [("2026-07-03T09:00:00+00:00", "Open", EARLIER, EARLIER)] * gone_earlier

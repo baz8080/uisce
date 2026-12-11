@@ -15,7 +15,7 @@ HEAD = APP[: APP.index("</head>")]
 
 
 def _fn(name):
-    body = APP[APP.index(f"function {name}("):]
+    body = APP[APP.index(f"function {name}(") :]
     return body[: body.index("\n}\n")]
 
 

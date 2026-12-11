@@ -35,9 +35,25 @@ from uisce.config import describes_recurrence, plausible_start
 
 RULES_VERSION = "rules-v2"
 
-MONTH_NUMBERS = {name: i + 1 for i, name in enumerate((
-    "january", "february", "march", "april", "may", "june",
-    "july", "august", "september", "october", "november", "december"))}
+MONTH_NUMBERS = {
+    name: i + 1
+    for i, name in enumerate(
+        (
+            "january",
+            "february",
+            "march",
+            "april",
+            "may",
+            "june",
+            "july",
+            "august",
+            "september",
+            "october",
+            "november",
+            "december",
+        )
+    )
+}
 MONTH_NUMBERS.update({name[:3]: number for name, number in list(MONTH_NUMBERS.items())})
 
 # Full names before their own three-letter prefixes, so "june" wins over "jun".
@@ -68,10 +84,12 @@ _FLAGS = re.VERBOSE | re.IGNORECASE
 # parse makes its block abstain rather than guess.
 UPDATE_START = re.compile(r"\*\*\s*(?=update\b|\d)", re.IGNORECASE)
 UPDATE_HEADER = re.compile(
-    rf"\*\*\s*(?:update\b[:.\s]*)?{_TIME}\s*(?:on\s+)?{_DATE}\s*:?\s*(?:\*\*)?", _FLAGS)
+    rf"\*\*\s*(?:update\b[:.\s]*)?{_TIME}\s*(?:on\s+)?{_DATE}\s*:?\s*(?:\*\*)?", _FLAGS
+)
 
 COMPLETION = re.compile(
-    r"\bworks?\s+(?:are|is|were|have\s+been|has\s+been)\s+(?:now\s+)?complete", re.IGNORECASE)
+    r"\bworks?\s+(?:are|is|were|have\s+been|has\s+been)\s+(?:now\s+)?complete", re.IGNORECASE
+)
 
 # Bilingual notices state the completion in Irish ("críoch leis an obair") and
 # sometimes only there; the English half below it can still carry a stale
@@ -89,28 +107,31 @@ DAY_LIST = re.compile(
     rf"""(?:
         {_DAY}\s+(?:{_MONTH_ALT})\s*(?:,\s*{_DAY}\s+(?:{_MONTH_ALT})\s*)*(?:and|&)\s*{_DAY}\s+(?:{_MONTH_ALT})
       | {_DAY}\s*(?:,\s*{_DAY}\s*)*(?:and|&)\s*{_DAY}\s+(?:{_MONTH_ALT})
-    )\b""", _FLAGS)
+    )\b""",
+    _FLAGS,
+)
 
 # The scheduled-end sentence forms: "until 2pm on 28 April" (also after
 # "from 10am"), and "works now have an estimated completion time of 5pm on
 # 15 July". "unil" is a known feed typo for "until".
 UNTIL_WORD = re.compile(r"\b(?:until|unil|till)\b", re.IGNORECASE)
-SCHEDULED_END = re.compile(
-    rf"\b(?:until|unil|till)\s+{_TIME}\s+on\s+(?:the\s+)?{_DATE}", _FLAGS)
+SCHEDULED_END = re.compile(rf"\b(?:until|unil|till)\s+{_TIME}\s+on\s+(?:the\s+)?{_DATE}", _FLAGS)
 ESTIMATED_END = re.compile(
     rf"\bestimated\s+(?:completion|restoration)\s+time\s+of\s+{_TIME}\s+on\s+(?:the\s+)?{_DATE}",
-    _FLAGS)
+    _FLAGS,
+)
 
 # The start a midnight end is read against: "from 2pm until midnight on 11
 # September" ends as 12 September begins (cases 244089, 245031).
-FROM_BEFORE = re.compile(
-    rf"\bfrom\s+{_TIME}(?:\s+on\s+(?:the\s+)?{_DATE})?\s*$", _FLAGS)
+FROM_BEFORE = re.compile(rf"\bfrom\s+{_TIME}(?:\s+on\s+(?:the\s+)?{_DATE})?\s*$", _FLAGS)
 
 # "An alternative water supply will be available ... from 4:30pm until 11:59pm
 # on 22 July" gives the tanker's hours, not the works' end (case 239696).
 ALTERNATIVE_SUPPLY = re.compile(
     r"\b(?:alternative\s+(?:drinking\s+)?water|tankers?|bowsers?|water\s+stations?"
-    r"|bottled\s+water|water\s+bottles|standpipes?)\b", re.IGNORECASE)
+    r"|bottled\s+water|water\s+bottles|standpipes?)\b",
+    re.IGNORECASE,
+)
 LEADING_DATE = re.compile(rf"\W*.{{0,40}}?{_DATE}", _FLAGS)
 SENTENCE_END = re.compile(r"(?<!\bCo)(?<!\bSt)[.!?](?=\s)")
 
@@ -149,7 +170,7 @@ def _resolve_year(day, month, start_date):
     January works still reads forward."""
     try:
         published = datetime.fromisoformat(start_date).date()
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     if not plausible_start(start_date):
         return None
@@ -218,11 +239,11 @@ def _block_date(header, block, start_date):
 
 def _about_alternative_supply(before):
     starts = [m.end() for m in SENTENCE_END.finditer(before)]
-    return bool(ALTERNATIVE_SUPPLY.search(before[starts[-1] if starts else 0:]))
+    return bool(ALTERNATIVE_SUPPLY.search(before[starts[-1] if starts else 0 :]))
 
 
 def _body(header, block):
-    return block[header.end():] if header else block
+    return block[header.end() :] if header else block
 
 
 def _segments(text):
@@ -277,19 +298,25 @@ def extract(start_date, description):
             if not local_time or not local_date:
                 return None
             return _result(
-                "completion_update", local_date, local_time,
-                f"rules: completion phrase under update header "
-                f"{header.group(0).strip()!r}")
+                "completion_update",
+                local_date,
+                local_time,
+                f"rules: completion phrase under update header {header.group(0).strip()!r}",
+            )
         if IRISH_COMPLETION.search(block):
             # The English block of the same update follows the Irish one, and
             # its header is the one to read: the Irish header's time is mistyped
             # often (232673, 236544, 244190). It must be the same day's update,
             # not an older one; otherwise the Irish needs the model.
             following_header, following = next(
-                ((h, b) for h, b in segments[i + 1:] if _body(h, b).strip()), (None, ""))
+                ((h, b) for h, b in segments[i + 1 :] if _body(h, b).strip()), (None, "")
+            )
             irish_date = _block_date(header, block, start_date)
-            same_day = (following_header is not None and irish_date is not None
-                        and irish_date == _match_date(following_header, start_date))
+            same_day = (
+                following_header is not None
+                and irish_date is not None
+                and irish_date == _match_date(following_header, start_date)
+            )
             if not (same_day and COMPLETION.search(following)):
                 return None
 
@@ -315,7 +342,7 @@ def extract(start_date, description):
 
     candidates = {}
     for m in scheduled_matches + list(ESTIMATED_END.finditer(newest)):
-        before = newest[:m.start()]
+        before = newest[: m.start()]
         # The tanker's hours are never the works' end, and dropping them could
         # leave one candidate where two would have abstained (a revising update
         # over the original schedule), so the model reads these.
@@ -325,7 +352,8 @@ def extract(start_date, description):
         local_date = _match_date(m, start_date)
         if local_time == "00:00" and local_date:
             local_date = _midnight_end_date(
-                before, local_date, start_date, (m.group("word") or "").lower() == "midnight")
+                before, local_date, start_date, (m.group("word") or "").lower() == "midnight"
+            )
         if not local_time or not local_date:
             return None
         candidates[(local_date, local_time)] = m.group(0).strip()
@@ -333,5 +361,5 @@ def extract(start_date, description):
         return None
     (local_date, local_time), matched = candidates.popitem()
     return _result(
-        "scheduled_end_with_time", local_date, local_time,
-        f"rules: scheduled end {matched!r}")
+        "scheduled_end_with_time", local_date, local_time, f"rules: scheduled end {matched!r}"
+    )

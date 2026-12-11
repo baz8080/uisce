@@ -24,8 +24,9 @@ def _event(lat=52.836, lon=-6.926, day=0, sev="outage", investigation=False):
 def test_the_count_is_the_one_the_site_publishes():
     rows = [
         _case(id=1, reference_num="CAR00000001"),
-        _case(id=2, reference_num="CAR00000002", work_category="essential_works",
-              work_type="Planned"),
+        _case(
+            id=2, reference_num="CAR00000002", work_category="essential_works", work_type="Planned"
+        ),
         _case(id=3, reference_num="CAR00000003", work_category="discolouration"),
         _case(id=4, reference_num="HM0000000004", work_category="investigation"),
     ]
@@ -45,8 +46,8 @@ def test_letter_reads_the_site_cuts_unless_told_others():
 def test_an_investigation_pairs_with_an_outage_notice_near_it_in_place_and_time():
     events = {
         "inv": _event(investigation=True),
-        "near": _event(lat=52.839, day=4),          # about 330 m north, 4 days on
-        "far": _event(lat=52.846, day=1),           # about 1.1 km north
+        "near": _event(lat=52.839, day=4),  # about 330 m north, 4 days on
+        "far": _event(lat=52.846, day=1),  # about 1.1 km north
         "late": _event(day=6),
     }
     assert near_another(events, {"inv"}, {"near"}, 0.5, 5) == {"inv"}

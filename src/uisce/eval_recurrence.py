@@ -41,9 +41,20 @@ REVIEW_DIR = Path("data/eval")
 REVIEW_GLOB = "recurrence_review*.csv"
 
 FIELDNAMES = [
-    "case_id", "reference_num", "county", "title", "pins", "effect", "hours",
-    "text_says_recurring", "model_says_recurring", "model_window",
-    "human_verdict", "human_window", "human_notes", "description",
+    "case_id",
+    "reference_num",
+    "county",
+    "title",
+    "pins",
+    "effect",
+    "hours",
+    "text_says_recurring",
+    "model_says_recurring",
+    "model_window",
+    "human_verdict",
+    "human_window",
+    "human_notes",
+    "description",
 ]
 
 
@@ -83,8 +94,11 @@ def consequential(db_path=DB_PATH, now=None):
         if len(text) > len(event.get("text") or ""):
             event["text"] = text
         if r["end_recurrence"] == RECURRING:
-            event["window"] = (r["end_window_open"], r["end_window_close"],
-                               r["end_window_first_date"])
+            event["window"] = (
+                r["end_window_open"],
+                r["end_window_close"],
+                r["end_window_first_date"],
+            )
         elif shared.get(key) and event["window"] is None:
             event["window"] = shared[key]
 
@@ -95,27 +109,35 @@ def consequential(db_path=DB_PATH, now=None):
         if not (downgraded or missed):
             continue
         # covered hours the site has seen: the call's weight on the bars and counts
-        hours = sum(
-            max(0.0, (min(end, now) - max(start, COLLECTION_START)).total_seconds())
-            for start, end in merge(e["iv"])
-        ) / 3600
-        out.append({
-            "case_id": min(e["ids"]),
-            "reference_num": ref,
-            "county": county,
-            "title": e["title"],
-            "pins": len(e["ids"]),
-            "effect": "downgraded to restriction" if downgraded else "charged as outage",
-            "hours": round(hours),
-            "text_says_recurring": "yes" if e["says_recurring"] else "no",
-            "model_says_recurring": "yes" if e["window"] else "no",
-            "model_window": (f"{e['window'][0]}-{e['window'][1]} from {e['window'][2]}"
-                             if e["window"] else ""),
-            "human_verdict": "",
-            "human_window": "",
-            "human_notes": "",
-            "description": e["text"],
-        })
+        hours = (
+            sum(
+                max(0.0, (min(end, now) - max(start, COLLECTION_START)).total_seconds())
+                for start, end in merge(e["iv"])
+            )
+            / 3600
+        )
+        out.append(
+            {
+                "case_id": min(e["ids"]),
+                "reference_num": ref,
+                "county": county,
+                "title": e["title"],
+                "pins": len(e["ids"]),
+                "effect": "downgraded to restriction" if downgraded else "charged as outage",
+                "hours": round(hours),
+                "text_says_recurring": "yes" if e["says_recurring"] else "no",
+                "model_says_recurring": "yes" if e["window"] else "no",
+                "model_window": (
+                    f"{e['window'][0]}-{e['window'][1]} from {e['window'][2]}"
+                    if e["window"]
+                    else ""
+                ),
+                "human_verdict": "",
+                "human_window": "",
+                "human_notes": "",
+                "description": e["text"],
+            }
+        )
     out.sort(key=lambda r: -r["hours"])
     return out
 
@@ -185,8 +207,10 @@ def score(argv=None):
     if wrong:
         print("\n  Calls to fix:")
         for r in wrong:
-            print(f"    {r['reference_num'] or r['case_id']} ({r['county']}) — {r['effect']}, "
-                  f"{int(r[col]):,} {unit}")
+            print(
+                f"    {r['reference_num'] or r['case_id']} ({r['county']}) — {r['effect']}, "
+                f"{int(r[col]):,} {unit}"
+            )
             if r["human_notes"]:
                 print(f"      {r['human_notes']}")
     unreviewed = len(rows) - len(done)

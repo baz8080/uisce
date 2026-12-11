@@ -1,10 +1,8 @@
 from uisce.eval_rules_shadow import compare, fields_of
 
 
-def llm(source="scheduled_end_with_time", date="2026-05-09", time="18:00",
-        recurrence="none"):
-    return {"end_source": source, "local_date": date, "local_time": time,
-            "recurrence": recurrence}
+def llm(source="scheduled_end_with_time", date="2026-05-09", time="18:00", recurrence="none"):
+    return {"end_source": source, "local_date": date, "local_time": time, "recurrence": recurrence}
 
 
 def rules(source="scheduled_end_with_time", date="2026-05-09", time="18:00"):

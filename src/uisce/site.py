@@ -70,10 +70,9 @@ CANONICAL_MARKER = "<!--CANONICAL-->"
 
 def page_html(template, markers):
     """A template with the shared statusui CSS/JS and site.css inlined, then its markers."""
-    markers = dict(
-        markers, **{"SITE-CSS": SITE_CSS.read_text(), "BAR-CSS": BAR_CSS.read_text()}
-    )
+    markers = dict(markers, **{"SITE-CSS": SITE_CSS.read_text(), "BAR-CSS": BAR_CSS.read_text()})
     return statusui.assemble(template.read_text(), markers)
+
 
 # The feed was first snapshotted on 2026-04-20; earlier days are unobserved
 # (the ArcGIS source only retains recent notices).
@@ -97,13 +96,32 @@ UNPLACED_LABEL = "Couldn't be placed in a town"
 # Census 2022 county populations (approximate; city+county combined), printed
 # beside each county and the list of counties a case must name.
 COUNTY_POP = {
-    "Carlow": 61968, "Cavan": 81704, "Clare": 127938, "Cork": 584156,
-    "Donegal": 167084, "Dublin": 1458154, "Galway": 276451, "Kerry": 156458,
-    "Kildare": 246977, "Kilkenny": 104160, "Laois": 91877, "Leitrim": 35199,
-    "Limerick": 205444, "Longford": 46751, "Louth": 139703, "Mayo": 137970,
-    "Meath": 220826, "Monaghan": 65288, "Offaly": 83150, "Roscommon": 70259,
-    "Sligo": 70198, "Tipperary": 167895, "Waterford": 127363,
-    "Westmeath": 96221, "Wexford": 163919, "Wicklow": 155851,
+    "Carlow": 61968,
+    "Cavan": 81704,
+    "Clare": 127938,
+    "Cork": 584156,
+    "Donegal": 167084,
+    "Dublin": 1458154,
+    "Galway": 276451,
+    "Kerry": 156458,
+    "Kildare": 246977,
+    "Kilkenny": 104160,
+    "Laois": 91877,
+    "Leitrim": 35199,
+    "Limerick": 205444,
+    "Longford": 46751,
+    "Louth": 139703,
+    "Mayo": 137970,
+    "Meath": 220826,
+    "Monaghan": 65288,
+    "Offaly": 83150,
+    "Roscommon": 70259,
+    "Sligo": 70198,
+    "Tipperary": 167895,
+    "Waterford": 127363,
+    "Westmeath": 96221,
+    "Wexford": 163919,
+    "Wicklow": 155851,
 }
 
 # Severity classes, worst first. The letter counts all but quality; the median, outages.
@@ -133,8 +151,12 @@ IGNORE_BOIL_NOTICES = False
 
 # Hard supply outages: the title itself announces lost supply.
 HARD_CATS = {
-    "burst_main", "reservoir_interruption", "water_treatment_plant_interruption",
-    "pump_station_interruption", "pump_failure", "power_outage",
+    "burst_main",
+    "reservoir_interruption",
+    "water_treatment_plant_interruption",
+    "pump_station_interruption",
+    "pump_failure",
+    "power_outage",
 }
 # Emergency repair works: supply is normally shut off while they run, so they
 # accrue unless the feed says they were planned. NULL categories deliberately
@@ -507,8 +529,15 @@ class TownLookup:
     def from_csv(cls, path):
         with open(path, newline="") as f:
             return cls(
-                (r["guid"], r["town_code"], r["town_name"], r["town_county"],
-                 float(r["lat"]), float(r["lon"]), int(r["pop"]))
+                (
+                    r["guid"],
+                    r["town_code"],
+                    r["town_name"],
+                    r["town_county"],
+                    float(r["lat"]),
+                    float(r["lon"]),
+                    int(r["pop"]),
+                )
                 for r in csv.DictReader(f)
             )
 
@@ -632,14 +661,14 @@ def daily_windows(first_date, open_t, close_t, lo, hi):
 def _parse_time(value):
     try:
         return time.fromisoformat(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 
 def _parse_date(value):
     try:
         return date.fromisoformat(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 
@@ -693,7 +722,9 @@ def _read_window(window):
     drift apart the first time one of them grew a case.
     """
     open_t, close_t, first_date = (
-        _parse_time(window[0]), _parse_time(window[1]), _parse_date(window[2])
+        _parse_time(window[0]),
+        _parse_time(window[1]),
+        _parse_date(window[2]),
     )
     if open_t is None or close_t is None or first_date is None:
         return None, "window fields missing or unparseable"
@@ -875,8 +906,11 @@ def resolve_case(r, lifts, now, shared_window=None, recurring=None):
     # would leave one outage pin inside a restriction event, whose interval the
     # per-reference union would then charge in full.
     if recurring is None:
-        recurring = (shared_window is not None or r["end_recurrence"] == RECURRING
-                     or describes_recurrence(r["description"]))
+        recurring = (
+            shared_window is not None
+            or r["end_recurrence"] == RECURRING
+            or describes_recurrence(r["description"])
+        )
     sev = classify(r, recurring)
     start = publication(r)
     if sev is None or start is None or r["county"] not in COUNTY_POP:
@@ -972,10 +1006,18 @@ def resolve_case(r, lifts, now, shared_window=None, recurring=None):
         windows, rec = recurring_intervals(r, start, end, shared_window)
         if windows:
             return Case(
-                row=r, sev=sev, ref=case_ref(r), start=start, intervals=windows,
-                has_end=has_end, observed_end=observed_end, rec=rec,
-                is_open=open_now, closed=None if open_now else closed_on(r, now, start),
-                ahead=open_now and windows[0][0] > now, capped=capped,
+                row=r,
+                sev=sev,
+                ref=case_ref(r),
+                start=start,
+                intervals=windows,
+                has_end=has_end,
+                observed_end=observed_end,
+                rec=rec,
+                is_open=open_now,
+                closed=None if open_now else closed_on(r, now, start),
+                ahead=open_now and windows[0][0] > now,
+                capped=capped,
             )
         if open_now and not observed_end and r["end_local_date"]:
             back = r["end_local_date"] + (f"T{r['end_local_time']}" if r["end_local_time"] else "")
@@ -1044,7 +1086,8 @@ class Region:
                     "title": r["title"],
                     "loc": r["location"] or "",
                     "since": local_date(case.start),
-                } | ({"ahead": 1} if case.ahead else {}),
+                }
+                | ({"ahead": 1} if case.ahead else {}),
             )
             if not case.ahead:
                 entry.pop("ahead", None)
@@ -1070,9 +1113,7 @@ class Region:
         return {sev: merge(self.sev_iv[sev]) for sev in SEV_ORDER}
 
     def events(self):
-        return {
-            sev: {ref: merge(iv) for ref, iv in self.iv[sev].items()} for sev in SEV_ORDER
-        }
+        return {sev: {ref: merge(iv) for ref, iv in self.iv[sev].items()} for sev in SEV_ORDER}
 
     def knock_events(self):
         return {ref: merge(iv) for ref, iv in self.knock_iv.items()}
@@ -1226,9 +1267,7 @@ def top_events(longest, event_meta, towns, area_of, shown=TOP_EVENTS_SHOWN):
     Keyed by (county, ref), not ref: 15 reference numbers span two counties and
     each half is its own notice in its own county's count.
     """
-    ranked = sorted(
-        longest, key=lambda e: (-e[0], event_meta[e[1:]]["first_pub"], e[1:])
-    )[:shown]
+    ranked = sorted(longest, key=lambda e: (-e[0], event_meta[e[1:]]["first_pub"], e[1:]))[:shown]
     rows = []
     for hours, county, ref in ranked:
         meta = event_meta[(county, ref)]
@@ -1419,9 +1458,14 @@ def area_history(event_meta, event_iv, event_codes, towns, now):
         for code in codes:
             # name, pop and slug ride here because the area view has nothing
             # else to read them from: the county breakdown is its own shard
-            area = out[county].setdefault(code, {
-                "name": towns.label(code), "pop": towns.pop[code] or None, "events": [],
-            })
+            area = out[county].setdefault(
+                code,
+                {
+                    "name": towns.label(code),
+                    "pop": towns.pop[code] or None,
+                    "events": [],
+                },
+            )
             if area_has_page(code):
                 area["slug"] = statusui.slug(area["name"])
             area["events"].append(record)
@@ -1447,8 +1491,7 @@ def area_index(history, towns):
     out = []
     for county in sorted(history):
         areas = [
-            (code, area["name"], towns.pop[code] if code != UNPLACED else None,
-             len(area["events"]))
+            (code, area["name"], towns.pop[code] if code != UNPLACED else None, len(area["events"]))
             for code, area in history[county].items()
         ]
         # by name, code breaking ties so a rebuild is reproducible
@@ -1473,7 +1516,7 @@ def _area_items(county, areas, prefix=""):
         # (the bigger one looks like the count). ~15 KB for a page that
         # explains itself wherever you land in it, and in search results.
         items.append(
-            f'<li{" class=\"unplaced\"" if pop is None else ""}>'
+            f"<li{' class="unplaced"' if pop is None else ''}>"
             f'<a href="{href}">{html.escape(name)}</a>'
             f'<span class="fill"></span>'
             f'<span class="n">{n} notice{"" if n == 1 else "s"}</span>'
@@ -1492,9 +1535,7 @@ def _area_href(county, code, name, prefix=""):
 
 def _area_index_html(index):
     """The directory's body: a jump nav and one section per county."""
-    nav = " · ".join(
-        f'<a href="#c-{county_slug(c)}">{html.escape(c)}</a>' for c, _ in index
-    )
+    nav = " · ".join(f'<a href="#c-{county_slug(c)}">{html.escape(c)}</a>' for c, _ in index)
     sections = []
     for county, areas in index:
         # The crawlable link into c/*.html. A sitemap alone is a weak discovery
@@ -1506,7 +1547,7 @@ def _area_index_html(index):
         sections.append(
             f'<section id="c-{county_slug(county)}" data-county="{html.escape(county)}" '
             f'style="--n:{len(areas)};--r:{(len(areas) + 1) // 2}">'
-            f'<h2>Co. {html.escape(county)} <span>· {len(areas)} areas · '
+            f"<h2>Co. {html.escape(county)} <span>· {len(areas)} areas · "
             f'<a href="c/{county_slug(county)}.html">county page</a></span></h2>'
             f'<ul class="areas">{_area_items(county, areas)}</ul></section>'
         )
@@ -1530,11 +1571,7 @@ def area_has_page(code):
     single notice still answer "was the water off in Abbeydorney" for a real
     place with a real population.
     """
-    return (
-        code != UNPLACED
-        and not code.startswith("ed:")
-        and not code.endswith("-rest")
-    )
+    return code != UNPLACED and not code.startswith("ed:") and not code.endswith("-rest")
 
 
 def area_path(county, name):
@@ -1621,13 +1658,15 @@ def zone_data(zone_rows, regions, zone_keys, spot_pins, event_meta, event_iv, to
         first_pubs = {key: event_meta[key]["first_pub"] for key in outage}
         # every event with a pin inside that is not a quality notice, as the county counts
         supply = [
-            key for key in {key for sev in BAR_SEVS for key in by_class[sev]}
+            key
+            for key in {key for sev in BAR_SEVS for key in by_class[sev]}
             if COLLECTION_START <= event_meta[key]["first_pub"] < seen
         ]
         observed, _, _ = completion_spans(region, outage, first_pubs, COLLECTION_START, seen)
         knock = region.knock_events()
         pins = [
-            pin for pin in spot_pins.get(code, ())
+            pin
+            for pin in spot_pins.get(code, ())
             if COLLECTION_START <= event_meta[pin[1]]["first_pub"] < seen
         ]
         locs_at = defaultdict(Counter)
@@ -1640,14 +1679,16 @@ def zone_data(zone_rows, regions, zone_keys, spot_pins, event_meta, event_iv, to
             area = towns.nearest(lat, lon)
             # the pins' own location text: a multi-pin event's first one can be miles off
             locs = sum((locs_at[c] for c in coords), Counter())
-            spots.append({
-                "area": area,
-                "name": towns.label(area) if area else None,
-                "loc": locs.most_common(1)[0][0] if locs else "",
-                "n": len(keys),
-                "first": f"{pubs[0]:%Y-%m-%d}",
-                "last": f"{pubs[-1]:%Y-%m-%d}",
-            })
+            spots.append(
+                {
+                    "area": area,
+                    "name": towns.label(area) if area else None,
+                    "loc": locs.most_common(1)[0][0] if locs else "",
+                    "n": len(keys),
+                    "first": f"{pubs[0]:%Y-%m-%d}",
+                    "last": f"{pubs[-1]:%Y-%m-%d}",
+                }
+            )
         spots.sort(key=lambda sp: (sp["n"], sp["last"]), reverse=True)
         events = []
         for key in zone_keys.get(code, ()):
@@ -1684,6 +1725,7 @@ SEV_LABEL = {
     "degraded": "Restrictions / low pressure",
     "maintenance": "Works",
 }
+
 
 def county_events(areas_history):
     """Every event in one county, newest first, each appearing once.
@@ -1745,9 +1787,9 @@ def _county_open_html(cdata, today, text=None, built=""):
     text = text or {}
     rows = "".join(
         f'<li><span class="sev sev-{html.escape(o["sev"])}">'
-        f'{html.escape(SEV_LABEL[o["sev"]])}</span> '
-        f'<strong>{html.escape(o["title"])}</strong>'
-        + (f' - {html.escape(o["loc"])}' if o["loc"] else "")
+        f"{html.escape(SEV_LABEL[o['sev']])}</span> "
+        f"<strong>{html.escape(o['title'])}</strong>"
+        + (f" - {html.escape(o['loc'])}" if o["loc"] else "")
         # "from" for one still ahead of the build, as the app's openGroups says it
         + f'<span class="when">{"from" if o.get("ahead") or o["since"] > today else "since"} '
         + _fmt_day(o["since"])
@@ -1764,13 +1806,13 @@ def _county_open_html(cdata, today, text=None, built=""):
     )
     return (
         f'<section id="open"><h2>Open now <span>'
-        f'· {cdata["open_total"]:,} notice{"" if cdata["open_total"] == 1 else "s"}'
+        f"· {cdata['open_total']:,} notice{'' if cdata['open_total'] == 1 else 's'}"
         f'</span></h2><ul class="notices">{rows}</ul></section>'
     )
 
 
 def _back_text(back, built):
-    """"expected back by Wed 7 Oct, 18:00", the end an open notice states; one
+    """ "expected back by Wed 7 Oct, 18:00", the end an open notice states; one
     already past at `built` (Irish wall clock, as `back` is) was expected."""
     when = _fmt_day(back[:10]) + (f", {back[11:]}" if "T" in back else "")
     return f"{'was ' if back_key(back) < built else ''}expected back by {when}"
@@ -1790,11 +1832,9 @@ def _grade_cell(letter):
 def _county_summary_html(county, cdata, n_areas, n_events, months):
     """The opening paragraph and the current-state line."""
     pop = cdata["pop"]
-    latest = next(
-        (ym for ym in reversed(months) if cdata["months"][ym]["days_elapsed"]), None
-    )
+    latest = next((ym for ym in reversed(months) if cdata["months"][ym]["days_elapsed"]), None)
     parts = [
-        f"<p class=\"sub\">Every water supply notice Uisce Éireann has published for "
+        f'<p class="sub">Every water supply notice Uisce Éireann has published for '
         f"Co. {html.escape(county)}: "
         f"{n_events:,} notice{'' if n_events == 1 else 's'} across "
         f"{n_areas:,} area{'' if n_areas == 1 else 's'}. "
@@ -1810,22 +1850,22 @@ def _county_summary_html(county, cdata, n_areas, n_events, months):
         if m["health_now"]:
             health = (
                 f' <span class="health">{m["health_now"]} active health '
-                f'notice{"" if m["health_now"] == 1 else "s"}</span>'
+                f"notice{'' if m['health_now'] == 1 else 's'}</span>"
             )
         n = last["supply_notices"]
-        counted = f'{n} supply notice{"" if n == 1 else "s"}, {last["planned"]} of them planned'
+        counted = f"{n} supply notice{'' if n == 1 else 's'}, {last['planned']} of them planned"
         # inside collection's first 30 days the window carries its count alone
         rated = (
-            f'grade <strong>{last["supply_grade"]}</strong>, {counted}, '
-            f'{_rate_text(last["supply_per_100km"])} per 100 km of main'
+            f"grade <strong>{last['supply_grade']}</strong>, {counted}, "
+            f"{_rate_text(last['supply_per_100km'])} per 100 km of main"
             if last["supply_grade"]
-            else f'{counted}, too soon for a rate'
+            else f"{counted}, too soon for a rate"
         )
         parts.append(
             f'<p class="now">Over the last 30 days: {rated}. This month, '
-            f'{m["clear_days"]} of {m["days_elapsed"]} elapsed days clear of '
-            f'supply disruption.'
-            f'{health}</p>'
+            f"{m['clear_days']} of {m['days_elapsed']} elapsed days clear of "
+            f"supply disruption."
+            f"{health}</p>"
         )
     return "".join(parts)
 
@@ -1848,7 +1888,7 @@ def _counted_elsewhere_html(county, elsewhere):
             f"Co. {name} and count{'s' if n == 1 else ''} toward its grade"
             if len(out) == 1
             else "another county and count toward that county's grade"
-                 + (f", {top} of them Co. {name}'s" if 2 * top > n else "")
+            + (f", {top} of them Co. {name}'s" if 2 * top > n else "")
         )
         parts.append(
             f"{n} of the supply notices listed on this page {'is' if n == 1 else 'are'} "
@@ -1857,7 +1897,8 @@ def _counted_elsewhere_html(county, elsewhere):
     if into:
         n, (name, top) = sum(into.values()), most(into)
         listed = (
-            f"Co. {name}" if len(into) == 1
+            f"Co. {name}"
+            if len(into) == 1
             else "other counties" + (f", {top} of them under Co. {name}," if 2 * top > n else "")
         )
         parts.append(
@@ -1866,7 +1907,7 @@ def _counted_elsewhere_html(county, elsewhere):
         )
     return (
         '<p class="sub">The grade counts a notice for the county its supply zone is run '
-        f'from, where the zone\'s length of main is counted: {"; ".join(parts)}.</p>'
+        f"from, where the zone's length of main is counted: {'; '.join(parts)}.</p>"
     )
 
 
@@ -1880,10 +1921,10 @@ def _county_months_html(cdata, months, note=""):
         ev = m["events"]
         rows.append(
             f'<tr><th scope="row">{ym}</th>'
-            f'{_grade_cell(m["supply_grade"])}'
-            f'<td>{_rate_text(m["supply_per_100km"])}</td>'
-            f'<td>{m["supply_notices"]}</td><td>{m["planned"]}</td>'
-            f'<td>{m["outage_notices"]}</td><td>{ev["quality"]}</td></tr>'
+            f"{_grade_cell(m['supply_grade'])}"
+            f"<td>{_rate_text(m['supply_per_100km'])}</td>"
+            f"<td>{m['supply_notices']}</td><td>{m['planned']}</td>"
+            f"<td>{m['outage_notices']}</td><td>{ev['quality']}</td></tr>"
         )
     if not rows:
         return ""
@@ -1895,12 +1936,12 @@ def _county_months_html(cdata, months, note=""):
         'only for a month the site saw whole">Per 100 km</th>'
         '<th scope="col" title="Every notice warning of a supply disruption that starts this '
         'month, in the supply zones the county runs: outages, restrictions and works">'
-        'Supply notices</th>'
+        "Supply notices</th>"
         '<th scope="col" title="Supply notices announced as planned works">Planned</th>'
         '<th scope="col" title="Bursts, interruptions, unplanned repairs and reported losses '
         'under investigation listed on this page">Outages</th>'
         '<th scope="col" title="Boil water, do not drink, discolouration">Quality</th>'
-        f'</tr></thead><tbody>{"".join(rows)}</tbody></table></div>{note}</section>'
+        f"</tr></thead><tbody>{''.join(rows)}</tbody></table></div>{note}</section>"
     )
 
 
@@ -1915,8 +1956,8 @@ def _area_months_html(area_months, months):
         ev = m["events"]
         rows.append(
             f'<tr><th scope="row">{ym}</th>'
-            f'<td>{ev.get("outage", 0)}</td><td>{ev.get("quality", 0)}</td>'
-            f'<td>{ev.get("degraded", 0)}</td><td>{ev.get("maintenance", 0)}</td></tr>'
+            f"<td>{ev.get('outage', 0)}</td><td>{ev.get('quality', 0)}</td>"
+            f"<td>{ev.get('degraded', 0)}</td><td>{ev.get('maintenance', 0)}</td></tr>"
         )
     if not rows:
         return ""
@@ -1929,7 +1970,7 @@ def _area_months_html(area_months, months):
         '<th scope="col" title="Boil water, do not drink, discolouration">Quality</th>'
         '<th scope="col" title="Restrictions and low pressure">Restricted</th>'
         '<th scope="col" title="Planned works">Works</th>'
-        f'</tr></thead><tbody>{"".join(rows)}</tbody></table></div></section>'
+        f"</tr></thead><tbody>{''.join(rows)}</tbody></table></div></section>"
     )
 
 
@@ -1973,9 +2014,7 @@ def area_bars(events, months, today):
         cells = []
         for d in range(calendar.monthrange(int(ym[:4]), int(ym[5:]))[1]):
             day = f"{ym}-{d + 1:02d}"
-            cells.append(
-                "future" if day > today else "nd" if day < start else worst.get(day, "")
-            )
+            cells.append("future" if day > today else "nd" if day < start else worst.get(day, ""))
         bars.append((ym, cells))
     return bars
 
@@ -1999,7 +2038,7 @@ def _area_bars_html(bars):
         '<section id="days"><h2>Day by day <span>· months with a notice</span></h2>'
         f'<div class="card">{"".join(rows)}'
         '<div class="daycap">A coloured day was covered by a notice listed below.</div>'
-        '</div></section>'
+        "</div></section>"
     )
 
 
@@ -2025,11 +2064,11 @@ def _events_html(events, heading="Notice history", listed_in=None):
             # "so far" on an open event: the figure is time accrued to this
             # build, not what the works took, and a bare "0h · still open" on
             # something published this morning reads as a completed nothing
-            bits.append(f'{e["hours"]:g}h so far' if e.get("open") else f'{e["hours"]:g}h')
+            bits.append(f"{e['hours']:g}h so far" if e.get("open") else f"{e['hours']:g}h")
         if e.get("open"):
             bits.append("still open" if started else "not started yet")
         elif e.get("closed"):
-            bits.append(f'closed {_fmt_day(e["closed"])}')
+            bits.append(f"closed {_fmt_day(e['closed'])}")
         elif not e.get("confirmed") and not e.get("scheduled"):
             # the distinction event_record is careful about: no end was ever
             # reported, which is not the same as an end of zero hours
@@ -2037,16 +2076,16 @@ def _events_html(events, heading="Notice history", listed_in=None):
         meta = " · ".join(bits)
         rows.append(
             f'<li><span class="sev sev-{html.escape(e["sev"])}">'
-            f'{html.escape(SEV_LABEL[e["sev"]])}</span> '
-            f'<strong>{html.escape(e["title"])}</strong>'
-            + (f' - {html.escape(e["loc"])}' if e.get("loc") else "")
+            f"{html.escape(SEV_LABEL[e['sev']])}</span> "
+            f"<strong>{html.escape(e['title'])}</strong>"
+            + (f" - {html.escape(e['loc'])}" if e.get("loc") else "")
             + f'<span class="when">{_fmt_day(e["start"])}'
-            + (f' · {meta}' if meta else "")
+            + (f" · {meta}" if meta else "")
             + "</span>"
             + (
                 f'<span class="also">Also published in '
-                f'{n - 1} other {listed_in}'
-                f'{"" if n == 2 else "s"}, and listed in each'
+                f"{n - 1} other {listed_in}"
+                f"{'' if n == 2 else 's'}, and listed in each"
                 "</span>"
                 if listed_in and (n := e.get(f"{listed_in}s"))
                 else ""
@@ -2055,7 +2094,7 @@ def _events_html(events, heading="Notice history", listed_in=None):
         )
     return (
         f'<section id="notices"><h2>{html.escape(heading)} '
-        f'<span>· {len(events):,} notice{"" if len(events) == 1 else "s"}</span></h2>'
+        f"<span>· {len(events):,} notice{'' if len(events) == 1 else 's'}</span></h2>"
         f'<ul class="notices">{"".join(rows)}</ul></section>'
     )
 
@@ -2069,13 +2108,11 @@ def _area_zones_html(zones):
     )
     return (
         f'<p class="what">Notices here are pinned in the supply '
-        f'{"zone" if len(zones) == 1 else "zones"} {links}.</p>'
+        f"{'zone' if len(zones) == 1 else 'zones'} {links}.</p>"
     )
 
 
-def area_page_html(
-    county, name, pop, events, area_months=None, months=(), zones=(), today=None
-):
+def area_page_html(county, name, pop, events, area_months=None, months=(), zones=(), today=None):
     """The whole body of a/<county>/<area>.html.
 
     Server-rendered in full and carrying no data.js, for the same reason the
@@ -2092,25 +2129,33 @@ def area_page_html(
     app = f"../../index.html#county/{quote(county, safe='')}"
     return (
         f'<a class="back" href="../../{COUNTY_DIR}/{county_slug(county)}.html">'
-        f'← Co. {html.escape(county)}</a>'
+        f"← Co. {html.escape(county)}</a>"
         f'<div class="chead"><h1>{html.escape(name)}</h1></div>'
         f'<div class="sub">'
-        f'{f"{pop:,} people · Census 2022 · " if pop is not None else ""}'
-        f'Co.&nbsp;{html.escape(county)}</div>'
-        f'{_area_zones_html(zones)}'
-        f'{_area_bars_html(area_bars(events, months, today)) if today else ""}'
-        f'{_area_months_html(area_months or {}, months)}'
-        f'{_events_html(events, "Every notice published here", listed_in="area")}'
+        f"{f'{pop:,} people · Census 2022 · ' if pop is not None else ''}"
+        f"Co.&nbsp;{html.escape(county)}</div>"
+        f"{_area_zones_html(zones)}"
+        f"{_area_bars_html(area_bars(events, months, today)) if today else ''}"
+        f"{_area_months_html(area_months or {}, months)}"
+        f"{_events_html(events, 'Every notice published here', listed_in='area')}"
         f'<section id="more"><h2>Elsewhere</h2><p class="links">'
         f'<a href="../../{COUNTY_DIR}/{county_slug(county)}.html">'
-        f'Co. {html.escape(county)}\u2019s whole record</a> · '
+        f"Co. {html.escape(county)}\u2019s whole record</a> · "
         f'<a href="{app}">Co.&nbsp;{html.escape(county)}\u2019s interactive view</a>'
-        f'</p></section>'
+        f"</p></section>"
     )
 
 
 def county_page_html(
-    county, cdata, areas, events, months, all_counties, today, text=None, built="",
+    county,
+    cdata,
+    areas,
+    events,
+    months,
+    all_counties,
+    today,
+    text=None,
+    built="",
     elsewhere=None,
 ):
     """The whole body of c/<slug>.html.
@@ -2128,17 +2173,17 @@ def county_page_html(
     )
     app = f"../index.html#county/{quote(county, safe='')}"
     return (
-        f'<header><h1>Co. {html.escape(county)} water supply disruptions</h1>'
-        f'{_county_summary_html(county, cdata, len(areas), len(events), months)}'
+        f"<header><h1>Co. {html.escape(county)} water supply disruptions</h1>"
+        f"{_county_summary_html(county, cdata, len(areas), len(events), months)}"
         f'<p class="app"><a href="{app}">Open the interactive view for '
-        f'Co. {html.escape(county)}</a> - daily bars, month switching and the '
-        f'area drill-down.</p></header>'
-        f'<nav>{nav}</nav>'
-        f'{_county_open_html(cdata, today, text, built)}'
-        f'{_county_months_html(cdata, months, _counted_elsewhere_html(county, elsewhere))}'
-        f'{_events_html(events)}'
+        f"Co. {html.escape(county)}</a> - daily bars, month switching and the "
+        f"area drill-down.</p></header>"
+        f"<nav>{nav}</nav>"
+        f"{_county_open_html(cdata, today, text, built)}"
+        f"{_county_months_html(cdata, months, _counted_elsewhere_html(county, elsewhere))}"
+        f"{_events_html(events)}"
         f'<section id="areas"><h2>Areas with a notice '
-        f'<span>· {len(areas):,} area{"" if len(areas) == 1 else "s"}</span></h2>'
+        f"<span>· {len(areas):,} area{'' if len(areas) == 1 else 's'}</span></h2>"
         f'<ul class="areas">{_area_items(county, areas, "../")}</ul></section>'
     )
 
@@ -2149,7 +2194,7 @@ def _since():
 
 
 def _mains_text(km):
-    """"22 m", "4.3 km", "172 km": a zone's main can be a few metres long."""
+    """ "22 m", "4.3 km", "172 km": a zone's main can be a few metres long."""
     if km < 1:
         return f"{km * 1000:,.0f}&nbsp;m"
     return f"{km:,.1f}&nbsp;km" if km < 10 else f"{km:,.0f}&nbsp;km"
@@ -2198,16 +2243,16 @@ def _zone_spots_html(spots, area_href):
         href = area_href(sp["area"]) if sp["area"] else None
         if href:
             name = f'<a href="{href}">{name}</a>'
-        loc = f' - {html.escape(sp["loc"])}' if sp["loc"] and sp["loc"] != sp["name"] else ""
+        loc = f" - {html.escape(sp['loc'])}" if sp["loc"] and sp["loc"] != sp["name"] else ""
         rows.append(
-            f'<li><strong>{name}</strong>{loc}'
+            f"<li><strong>{name}</strong>{loc}"
             f'<span class="when">{_plural(sp["n"], "outage notice")}, '
-            f'{_fmt_day(sp["first"])} to {_fmt_day(sp["last"])}</span></li>'
+            f"{_fmt_day(sp['first'])} to {_fmt_day(sp['last'])}</span></li>"
         )
     return (
         f'<section id="spots"><h2>Repeat spots <span>· {_plural(len(spots), "spot")}</span></h2>'
         f'<p class="what">Places with two or more outage notices pinned within '
-        f'{SPOT_KM * 1000:.0f}&nbsp;m of each other since {_since()}, named for the '
+        f"{SPOT_KM * 1000:.0f}&nbsp;m of each other since {_since()}, named for the "
         f'nearest Census area.</p><ul class="notices">{"".join(rows)}</ul></section>'
     )
 
@@ -2218,23 +2263,21 @@ def zone_page_html(zone, area_href):
     where = (
         f"{html.escape(zone['local_authority'])}, " if zone["local_authority"] != county else ""
     ) + f"Co.&nbsp;{html.escape(county)}"
-    mains = (
-        f" · {_mains_text(zone['mains_km'])} of water main" if zone["mains_km"] else ""
-    )
+    mains = f" · {_mains_text(zone['mains_km'])} of water main" if zone["mains_km"] else ""
     return (
         f'<a class="back" href="../zones.html#c-{county_slug(county)}">'
-        f'← Every supply zone</a>'
+        f"← Every supply zone</a>"
         f'<div class="chead"><h1>{html.escape(zone["name"])}</h1></div>'
         f'<div class="sub">Water Supply Zone {html.escape(zone["code"])} · {where}{mains}</div>'
-        f'{_zone_summary_html(zone)}'
+        f"{_zone_summary_html(zone)}"
         f'<p class="what">A supply zone is the area one Uisce Éireann supply serves. A notice '
-        f'is listed here when one of its pins falls inside the zone&rsquo;s boundary, so a '
-        f'notice pinned in two zones is listed in each.</p>'
-        f'{_zone_spots_html(zone["spots"], area_href)}'
-        f'{_events_html(zone["events"], "Every notice published here", listed_in="zone")}'
+        f"is listed here when one of its pins falls inside the zone&rsquo;s boundary, so a "
+        f"notice pinned in two zones is listed in each.</p>"
+        f"{_zone_spots_html(zone['spots'], area_href)}"
+        f"{_events_html(zone['events'], 'Every notice published here', listed_in='zone')}"
         f'<section id="more"><h2>Elsewhere</h2><p class="links">'
         f'<a href="../{COUNTY_DIR}/{county_slug(county)}.html">'
-        f'Co. {html.escape(county)}\u2019s whole record</a> · '
+        f"Co. {html.escape(county)}\u2019s whole record</a> · "
         f'<a href="../zones.html">Every supply zone</a></p></section>'
     )
 
@@ -2267,7 +2310,7 @@ def _zone_index_html(zones, unzoned, area_items):
         n = len(by_county[county])
         sections.append(
             f'<section id="c-{county_slug(county)}" data-county="{html.escape(county)}">'
-            f'<h2>Co. {html.escape(county)} <span>· {_plural(n, "zone")}</span></h2>'
+            f"<h2>Co. {html.escape(county)} <span>· {_plural(n, 'zone')}</span></h2>"
             f'<ul class="areas">{rows}</ul></section>'
         )
     if unzoned:
@@ -2279,15 +2322,15 @@ def _zone_index_html(zones, unzoned, area_items):
         )
         sections.append(
             f'<section id="outside"><h2>Outside every zone '
-            f'<span>· {_plural(total, "area")}</span></h2>'
+            f"<span>· {_plural(total, 'area')}</span></h2>"
             f'<p class="what">{UNZONED_TEXT} A notice pinned outside every zone is still '
-            f'listed under the area it was placed in:</p>{outside}</section>'
+            f"listed under the area it was placed in:</p>{outside}</section>"
         )
     return f"<nav>{nav}</nav>\n{''.join(sections)}"
 
 
 def _window_label(case):
-    """"22:00-07:00 from 2026-07-09" — the window a case actually expanded on.
+    """ "22:00-07:00 from 2026-07-09" — the window a case actually expanded on.
 
     Read back off the intervals rather than the row, because an inherited window
     is not in the row's own columns. Safe for any series the guard let through:
@@ -2342,8 +2385,10 @@ def recurrence_report(cases, pin_tags=None):
     # they are the least-evidenced expansions on the site and few enough to read:
     # a completion update states no window close to check against, and an
     # inherited window was never stated by the notice it is applied to.
-    for tag, why in (("expanded_observed", "from a completion update (no cross-check)"),
-                     ("expanded_inherited", "using a window inherited from a sibling pin")):
+    for tag, why in (
+        ("expanded_observed", "from a completion update (no cross-check)"),
+        ("expanded_inherited", "using a window inherited from a sibling pin"),
+    ):
         tier = [c for c in expanded if c.rec == tag]
         if not tier:
             continue
@@ -2363,7 +2408,8 @@ def recurrence_report(cases, pin_tags=None):
     # can land on 17 pins and be undone by the 18th. This is the only place that
     # shows up, and it must count pins that made no claim at all.
     mixed = sorted(
-        (key, tags) for key, tags in (pin_tags or {}).items()
+        (key, tags)
+        for key, tags in (pin_tags or {}).items()
         if any(t.startswith("expanded") for t in tags)
         and not all(t.startswith("expanded") for t in tags)
     )
@@ -2380,8 +2426,7 @@ def recurrence_report(cases, pin_tags=None):
     return lines
 
 
-def build_site(rows, now, towns=None, data_as_of=None, mains_km=None, zones=None,
-               zone_rows=None):
+def build_site(rows, now, towns=None, data_as_of=None, mains_km=None, zones=None, zone_rows=None):
     # data_as_of is when the feed was last read; the site can be rebuilt without
     # a data build, so the freshness banner must not follow the build clock
     data_as_of = data_as_of or now
@@ -2444,12 +2489,23 @@ def build_site(rows, now, towns=None, data_as_of=None, mains_km=None, zones=None
         meta = event_meta.setdefault(
             (case.county, case.ref),
             # first pin wins, matching how the event's open entry is recorded
-            {"title": r["title"], "start": local_date(case.start),
-             "first_pub": case.start,
-             "pins": 0, "confirmed": 0, "scheduled": 0, "sev": case.sev,
-             "loc": r["location"] or "", "open": False, "closed": None, "health": False,
-             "measured": [], "capped": False, "planned": True,
-             "seen": r["first_seen"] or r["start_date"]},
+            {
+                "title": r["title"],
+                "start": local_date(case.start),
+                "first_pub": case.start,
+                "pins": 0,
+                "confirmed": 0,
+                "scheduled": 0,
+                "sev": case.sev,
+                "loc": r["location"] or "",
+                "open": False,
+                "closed": None,
+                "health": False,
+                "measured": [],
+                "capped": False,
+                "planned": True,
+                "seen": r["first_seen"] or r["start_date"],
+            },
         )
         meta["pins"] += 1
         meta["planned"] &= r["work_type"] == "Planned"
@@ -2489,9 +2545,7 @@ def build_site(rows, now, towns=None, data_as_of=None, mains_km=None, zones=None
             key = (case.county, case.ref)
             zone = zones.zone(r["full_lat"], r["full_lon"])
             # a pin in no zone is on main no county's total holds
-            zone_pins[key].append(
-                (case.start, r["id"], zone_county.get(zone, case.county))
-            )
+            zone_pins[key].append((case.start, r["id"], zone_county.get(zone, case.county)))
             if zone is None:
                 unzoned[case.county][code].add(key)
             else:
@@ -2574,8 +2628,11 @@ def build_site(rows, now, towns=None, data_as_of=None, mains_km=None, zones=None
             "months": {},
             "open": sorted(
                 (
-                    {**case, "area": area_of[(county, ref)],
-                     "name": towns.label(area_of[(county, ref)])}
+                    {
+                        **case,
+                        "area": area_of[(county, ref)],
+                        "name": towns.label(area_of[(county, ref)]),
+                    }
                     if (county, ref) in area_of
                     else dict(case)
                     for ref, case in region.open_now.items()
@@ -2668,17 +2725,22 @@ def build_site(rows, now, towns=None, data_as_of=None, mains_km=None, zones=None
     }
     # Not part of the payload: write_site splits it into per-county shards the
     # page loads on demand. All of it together is twice the size of data.js.
-    site["history"] = (
-        area_history(event_meta, event_iv, event_codes, towns, now) if towns else {}
-    )
+    site["history"] = area_history(event_meta, event_iv, event_codes, towns, now) if towns else {}
     # popped by write_site into the county pages; never part of the payload
     site["notice_text"] = dict(notice_text)
     site["feed"] = feed_entries(event_meta, area_of, towns)
     if zoned:
         # popped by write_site into the zone pages; never part of the payload
         site["zones"] = zone_data(
-            zone_rows, zone_regions, zone_keys, spot_pins,
-            event_meta, event_iv, towns, now, seen,
+            zone_rows,
+            zone_regions,
+            zone_keys,
+            spot_pins,
+            event_meta,
+            event_iv,
+            towns,
+            now,
+            seen,
         )
         site["area_zones"] = dict(area_zones)
         site["counted_elsewhere"] = {
@@ -2708,9 +2770,15 @@ def feed_entries(event_meta, area_of, towns):
     by_county = defaultdict(list)
     for (county, ref), meta in event_meta.items():
         entry = {
-            "ref": ref, "county": county, "title": meta["title"], "sev": meta["sev"],
-            "seen": meta["seen"], "start": meta["start"], "loc": meta["loc"],
-            "open": meta["open"], "closed": meta["closed"],
+            "ref": ref,
+            "county": county,
+            "title": meta["title"],
+            "sev": meta["sev"],
+            "seen": meta["seen"],
+            "start": meta["start"],
+            "loc": meta["loc"],
+            "open": meta["open"],
+            "closed": meta["closed"],
         }
         code = area_of.get((county, ref)) if towns is not None else None
         if code is not None:
@@ -2737,8 +2805,10 @@ def _atom_entry(e):
     where = e.get("area") or e["loc"]
     state = "still open" if e["open"] else f"closed {e['closed']}" if e["closed"] else "closed"
     summary = " · ".join(
-        filter(None, [SEV_LABEL[e["sev"]], f"Co. {e['county']}", where,
-                      f"published {e['start']}", state])
+        filter(
+            None,
+            [SEV_LABEL[e["sev"]], f"Co. {e['county']}", where, f"published {e['start']}", state],
+        )
     )
     link = e.get("path") or f"{COUNTY_DIR}/{county_slug(e['county'])}.html"
     return (
@@ -2825,8 +2895,15 @@ def first_render_payload(site):
     """What the first overview render reads, for index.html to inline; data.js stays whole."""
     newest = set(site["months"][-1:])
     # named, not "all but": a key added to the payload must not ride into the HTML
-    keys = ("generated", "generated_iso", "data_as_of_iso", "collected_from", "months",
-            "last_30", "mains_km")
+    keys = (
+        "generated",
+        "generated_iso",
+        "data_as_of_iso",
+        "collected_from",
+        "months",
+        "last_30",
+        "mains_km",
+    )
     first = {k: site[k] for k in keys if k in site}
     first["top_months"] = list(site["top"])
     first["national"] = {m: v for m, v in site["national"].items() if m in newest}
@@ -2897,8 +2974,10 @@ def write_site(site, site_dir, towns=None):
         page_html(
             SITE_HTML,
             {
-                "CANONICAL": f"{BASE_URL}/", "COUNTY-LINKS": county_links,
-                "FIRST-RENDER": first, "ZONE-V": html.escape(site.get("generated", "")),
+                "CANONICAL": f"{BASE_URL}/",
+                "COUNTY-LINKS": county_links,
+                "FIRST-RENDER": first,
+                "ZONE-V": html.escape(site.get("generated", "")),
                 "ZONEFIND": ZONEFIND_JS.read_text() if zones else "",
             },
         )
@@ -2910,7 +2989,8 @@ def write_site(site, site_dir, towns=None):
     # never carry a notice the national one skipped
     national = sorted(
         (e for entries in feed.values() for e in entries),
-        key=lambda e: (e["seen"], e["ref"]), reverse=True,
+        key=lambda e: (e["seen"], e["ref"]),
+        reverse=True,
     )[:FEED_SHOWN]
     feeds = [("feed.xml", "Irish water supply disruptions", national)] + [
         (f"{FEED_DIR}/{county_slug(c)}.xml", f"Co. {c} water supply disruptions", feed.get(c, []))
@@ -2991,10 +3071,13 @@ def write_site(site, site_dir, towns=None):
         # toLowerCase on them - renaming with the shape means that reader gets
         # the box's own "unavailable, try reloading" rather than a dropdown
         # stuck on "Searching".
-        search = "window.UISCE_PLACES = " + statusui.dumps(
-            {c: [entry(e) for e in sorted(v, key=by_name)]
-             for c, v in sorted(names.items())}
-        ) + ";"
+        search = (
+            "window.UISCE_PLACES = "
+            + statusui.dumps(
+                {c: [entry(e) for e in sorted(v, key=by_name)] for c, v in sorted(names.items())}
+            )
+            + ";"
+        )
         (site_dir / "search.js").write_text(search)
         search_bytes = len(search.encode())
         index = area_index(history, towns)
@@ -3014,16 +3097,26 @@ def write_site(site, site_dir, towns=None):
         county_dir.mkdir(exist_ok=True)
         by_county = dict(index)
         all_counties = sorted(site["counties"])
-        built = (datetime.fromisoformat(site["generated_iso"]).astimezone(DUBLIN)
-                 .strftime("%Y-%m-%dT%H:%M"))
+        built = (
+            datetime.fromisoformat(site["generated_iso"])
+            .astimezone(DUBLIN)
+            .strftime("%Y-%m-%dT%H:%M")
+        )
         for county in all_counties:
             slug = county_slug(county)
             areas = by_county.get(county, [])
             events = county_events(history.get(county, {}))
             body = county_page_html(
-                county, site["counties"][county] | county_data[county], areas, events,
-                site["months"], all_counties, built[:10],
-                notice_text.get(county), built, counted_elsewhere.get(county),
+                county,
+                site["counties"][county] | county_data[county],
+                areas,
+                events,
+                site["months"],
+                all_counties,
+                built[:10],
+                notice_text.get(county),
+                built,
+                counted_elsewhere.get(county),
             )
             page = page_html(
                 COUNTY_HTML,
@@ -3066,9 +3159,7 @@ def write_site(site, site_dir, towns=None):
                     AREA_HTML,
                     {
                         "FEED": f"../../{FEED_DIR}/{county_slug(county)}.xml",
-                        "TITLE": html.escape(
-                            f"{name}, Co. {county} - water outages and notices"
-                        ),
+                        "TITLE": html.escape(f"{name}, Co. {county} - water outages and notices"),
                         "DESC": html.escape(
                             f"{name}, Co. {county}"
                             + (f" - {pop:,} people" if pop is not None else "")
@@ -3079,7 +3170,10 @@ def write_site(site, site_dir, towns=None):
                         ),
                         "CANONICAL": f"{BASE_URL}/{rel}",
                         "BODY": area_page_html(
-                            county, name, pop, events,
+                            county,
+                            name,
+                            pop,
+                            events,
                             county_data[county]["towns"].get(code, {}).get("months"),
                             site["months"],
                             sorted(
@@ -3143,16 +3237,12 @@ def _write_zone_pages(site_dir, zones, unzoned, history, towns, pages, version):
     for zone in zones.values():
         rel = zone_path(zone["name"])
         n = zone["outage_n"]
-        fix = (
-            f", typically {zone['median_h']:g}h to works complete" if zone["completed_n"] else ""
-        )
+        fix = f", typically {zone['median_h']:g}h to works complete" if zone["completed_n"] else ""
         page = page_html(
             ZONE_HTML,
             {
                 "FEED": f"../{FEED_DIR}/{county_slug(zone['county'])}.xml",
-                "TITLE": html.escape(
-                    f"{zone['name']} water supply zone - outages and notices"
-                ),
+                "TITLE": html.escape(f"{zone['name']} water supply zone - outages and notices"),
                 # the record first, what the page holds after it, as the county pages do
                 "DESC": html.escape(
                     f"{zone['name']}, Co. {zone['county']}: "
@@ -3172,11 +3262,9 @@ def _write_zone_pages(site_dir, zones, unzoned, history, towns, pages, version):
     def area_items(county):
         return "".join(
             f'<li><a href="{_area_href(county, code, towns.label(code))}">'
-            f"{html.escape(towns.label(code))}</a><span class=\"fill\"></span>"
+            f'{html.escape(towns.label(code))}</a><span class="fill"></span>'
             f'<span class="n">{_plural(n, "notice")}</span></li>'
-            for code, n in sorted(
-                unzoned[county].items(), key=lambda a: (towns.label(a[0]), a[0])
-            )
+            for code, n in sorted(unzoned[county].items(), key=lambda a: (towns.label(a[0]), a[0]))
         )
 
     (site_dir / "zones.html").write_text(
@@ -3207,19 +3295,22 @@ def _write_zone_cells(site_dir, cells, zones):
         # ground to the zone around it, which the build never does
         body = [
             [zones[code]["name"].strip(), zone_path(zones[code]["name"]), rings]
-            if code in zones else [None, None, rings]
+            if code in zones
+            else [None, None, rings]
             for code, rings in entries
         ]
         text = (
             f"window.UISCE_ZONES[{json.dumps(name)}] = "
-            + json.dumps(body, separators=(",", ":")) + ";"
+            + json.dumps(body, separators=(",", ":"))
+            + ";"
         )
         (cell_dir / f"{name}.js").write_text(text)
         names.append(name)
         sizes.append(len(text.encode()))
     (cell_dir / "index.js").write_text(
         "window.UISCE_ZONE_CELLS = "
-        + json.dumps({"deg": ZONE_CELL_DEG, "cells": names}, separators=(",", ":")) + ";"
+        + json.dumps({"deg": ZONE_CELL_DEG, "cells": names}, separators=(",", ":"))
+        + ";"
     )
     return len(names), sum(sizes), max(sizes, default=0)
 
@@ -3248,13 +3339,15 @@ def run():
     n_towns = sum(len(c["towns"]) for c in site["counties"].values())
     s = write_site(site, SITE_DIR, towns)
     print(
-        f"Wrote {SITE_DIR}/ ({n_counties} counties, "
-        f"{n_towns} town breakdowns, {n_months} months)"
+        f"Wrote {SITE_DIR}/ ({n_counties} counties, {n_towns} town breakdowns, {n_months} months)"
     )
     # the payload is the thing this site keeps having to defend; print it every
     # build so a regression is visible in the log rather than in the field
     initial, report = statusui.size_report(
-        SITE_DIR, INITIAL_BUDGET, COUNTY_DIR, "county pages",
+        SITE_DIR,
+        INITIAL_BUDGET,
+        COUNTY_DIR,
+        "county pages",
         extra=[("search.js", "loaded on demand"), ("areas.html", "the directory")],
     )
     print(report)

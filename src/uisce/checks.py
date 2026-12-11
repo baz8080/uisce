@@ -45,7 +45,8 @@ def vanished_finding(conn, tolerance=FEED_COUNT_TOLERANCE):
         return None
     gone = conn.execute(
         "SELECT substr(start_date, 1, 7), status, COUNT(*) FROM cases "
-        "WHERE vanished_at = ? GROUP BY 1, 2 ORDER BY 1, 2", (stamp,)
+        "WHERE vanished_at = ? GROUP BY 1, 2 ORDER BY 1, 2",
+        (stamp,),
     ).fetchall()
     n = sum(count for _, _, count in gone)
     (served,) = conn.execute("SELECT COUNT(*) FROM cases WHERE vanished_at IS NULL").fetchone()
@@ -71,16 +72,15 @@ def vanished_finding(conn, tolerance=FEED_COUNT_TOLERANCE):
         f"the board: the table above.\n"
         f"- Whether the month pages changed: a purge of open cases closes them on the site "
         f"with no completion.\n"
-        f"- [data-quality.md]({NOTES}/data-quality.md), \"The feed purged 9,052 cases on "
-        f"2026-08-10\", for what the last one did and how it was handled.\n\n"
+        f'- [data-quality.md]({NOTES}/data-quality.md), "The feed purged 9,052 cases on '
+        f'2026-08-10", for what the last one did and how it was handled.\n\n'
         f"Close this when it has been read. It is raised once for this build and not again.",
     )
 
 
 def band_finding(site, band=NATIONAL_BAND):
     """The newest month seen whole, when its national rate is outside `band`."""
-    whole = [ym for ym in site["months"]
-             if site["national"][ym]["supply_per_100km"] is not None]
+    whole = [ym for ym in site["months"] if site["national"][ym]["supply_per_100km"] is not None]
     if not whole:
         return None
     ym = whole[-1]
@@ -109,8 +109,7 @@ def band_finding(site, band=NATIONAL_BAND):
     )
     label = statusui.month_label(ym)
     return Finding(
-        f"Data check: national rate of {rate:.2f} in {ym} is outside "
-        f"{band[0]:g} to {band[1]:g}",
+        f"Data check: national rate of {rate:.2f} in {ym} is outside {band[0]:g} to {band[1]:g}",
         f"{label} closed at {rate:.2f} supply notices per 100 km of water main nationally "
         f"({month['supply_notices']:,} notices, {month['planned']:,} of them planned), "
         f"outside the {band[0]:g} to {band[1]:g} the months before it kept to.\n\n"
@@ -129,8 +128,8 @@ def band_finding(site, band=NATIONAL_BAND):
         f"- Is it in the planned share? Compare the planned column with the months before.\n"
         f"- `uv run uisce-eval-grading` prints the repeated planned works and the "
         f"investigations beside an outage notice, the two places a publishing change shows.\n"
-        f"- [statuspage-methodology.md]({NOTES}/statuspage-methodology.md), \"Every supply "
-        f"notice per 100 km of main\", for the rule.\n\n"
+        f'- [statuspage-methodology.md]({NOTES}/statuspage-methodology.md), "Every supply '
+        f'notice per 100 km of main", for the rule.\n\n'
         f"Close this when it has been read. It is raised once for {label} and not again.",
     )
 

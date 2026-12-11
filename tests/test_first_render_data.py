@@ -37,14 +37,27 @@ def test_the_first_render_keeps_the_newest_month_and_the_month_lists():
     site = _site()
     first = first_render_payload(site)
     assert set(first) == {
-        "generated", "generated_iso", "data_as_of_iso", "collected_from", "months",
-        "last_30", "mains_km", "top_months", "national", "counties",
+        "generated",
+        "generated_iso",
+        "data_as_of_iso",
+        "collected_from",
+        "months",
+        "last_30",
+        "mains_km",
+        "top_months",
+        "national",
+        "counties",
     }
     assert first["months"] == site["months"] == ["2026-04", "2026-05", "2026-06"]
     assert first["top_months"] == ["2026-04", "2026-05"]
     assert set(first["national"]) == {"2026-06"}
     assert set(first["counties"]["Carlow"]) == {
-        "pop", "mains_km", "last_30", "open_total", "months"}
+        "pop",
+        "mains_km",
+        "last_30",
+        "open_total",
+        "months",
+    }
     assert set(first["counties"]["Carlow"]["months"]) == {"2026-06"}
 
 
@@ -94,18 +107,18 @@ def test_data_js_is_loaded_after_the_first_render_and_a_view_that_needs_it_waits
     assert 'loadShard(DATA_STATE, "all", "data.js" + cacheBust(D),' in APP
     guard = "if (needsAll() && D === FIRST) return renderWaiting();"
     assert APP.index("function render() {") < APP.index(guard)
-    needs = APP[APP.index("function needsAll()"):].split("}")[0]
+    needs = APP[APP.index("function needsAll()") :].split("}")[0]
     for view in ('"county"', '"top"', '"open"', '(view === "overview" && curMonth !== LATEST)'):
         assert view in needs
     assert '"area"' not in needs
 
 
 def test_a_data_js_landing_after_the_timeout_is_still_adopted():
-    render = APP[APP.index("function render() {"):]
+    render = APP[APP.index("function render() {") :]
     assert render.index("adopt(window.UISCE_DATA)") < render.index("return renderWaiting();")
     assert 'if (DATA_STATE.all === "ok") D = ' not in APP
 
 
 def test_an_older_data_js_never_moves_the_page_back():
-    adopt = APP[APP.index("function adopt(full) {"):]
+    adopt = APP[APP.index("function adopt(full) {") :]
     assert adopt.index("full.generated_iso < FIRST.generated_iso") < adopt.index("D = full;")

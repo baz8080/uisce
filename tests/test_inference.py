@@ -26,6 +26,7 @@ class TestGetLastHashByCaseId:
 
     def test_latest_record_wins_per_case(self, tmp_path):
         jsonl = tmp_path / "inferred.jsonl"
+
         def record(case_id, inferred_at, description_hash):
             return {
                 "case_id": case_id,
@@ -169,8 +170,13 @@ def test_build_record_shape():
 
 
 def test_build_record_stamps_the_extractor_that_answered():
-    record = build_record(7, "desc", "2026-04-28T00:00:00+00:00",
-                          {"end_source": "completion_update"}, model=RULES_VERSION)
+    record = build_record(
+        7,
+        "desc",
+        "2026-04-28T00:00:00+00:00",
+        {"end_source": "completion_update"},
+        model=RULES_VERSION,
+    )
 
     assert record["model"] == RULES_VERSION
     # prompt_version is stamped regardless: it names the semantics the rules
@@ -191,8 +197,10 @@ def test_a_model_reply_missing_the_window_fields_still_builds_a_record():
 class TestHybridRun:
     """run() is rules first, LLM fallback (notes/rules-vs-llm-end-times.md)."""
 
-    TEMPLATED = ("**Update 10:15am 18/05/2026** Works are now complete and supply "
-                 "should have returned to all the affected areas.")
+    TEMPLATED = (
+        "**Update 10:15am 18/05/2026** Works are now complete and supply "
+        "should have returned to all the affected areas."
+    )
     UNTEMPLATED = "We are investigating reports of supply disruptions."
 
     def _wire(self, tmp_path, monkeypatch, rows):
@@ -230,9 +238,12 @@ class TestHybridRun:
         self, tmp_path, monkeypatch, capsys
     ):
         jsonl = self._wire(
-            tmp_path, monkeypatch,
-            [(1, "2026-05-18T08:00:00+00:00", self.TEMPLATED),
-             (2, "2026-05-18T08:00:00+00:00", self.UNTEMPLATED)],
+            tmp_path,
+            monkeypatch,
+            [
+                (1, "2026-05-18T08:00:00+00:00", self.TEMPLATED),
+                (2, "2026-05-18T08:00:00+00:00", self.UNTEMPLATED),
+            ],
         )
 
         def no_session():
@@ -251,7 +262,8 @@ class TestHybridRun:
         )
         monkeypatch.setattr(inference, "make_session", lambda: object())
         monkeypatch.setattr(
-            inference, "call_llm",
+            inference,
+            "call_llm",
             lambda session, start_date, description: '{"end_source": "not_found"}',
         )
         inference.run([])
@@ -285,10 +297,15 @@ class TestHybridRun:
         )
         monkeypatch.setattr(inference, "make_session", lambda: object())
         monkeypatch.setattr(
-            inference, "call_llm",
-            lambda session, start_date, description: json.dumps({
-                "end_source": "scheduled_end_with_time", "local_date": "2026-05-18",
-                "local_time": "5pm"}),
+            inference,
+            "call_llm",
+            lambda session, start_date, description: json.dumps(
+                {
+                    "end_source": "scheduled_end_with_time",
+                    "local_date": "2026-05-18",
+                    "local_time": "5pm",
+                }
+            ),
         )
 
         # failing, not a silent not_found: the case keeps its previous record
@@ -302,9 +319,12 @@ class TestHybridRun:
 
     def test_multi_pin_dedupe_still_extracts_once(self, tmp_path, monkeypatch):
         jsonl = self._wire(
-            tmp_path, monkeypatch,
-            [(1, "2026-05-18T08:00:00+00:00", self.UNTEMPLATED),
-             (2, "2026-05-18T08:00:00+00:00", self.UNTEMPLATED)],
+            tmp_path,
+            monkeypatch,
+            [
+                (1, "2026-05-18T08:00:00+00:00", self.UNTEMPLATED),
+                (2, "2026-05-18T08:00:00+00:00", self.UNTEMPLATED),
+            ],
         )
         calls = []
         monkeypatch.setattr(inference, "make_session", lambda: object())
@@ -340,8 +360,7 @@ class TestCallLlm:
 
     def _body(self, finish_reason, content):
         return {
-            "choices": [{"finish_reason": finish_reason,
-                         "message": {"content": content}}],
+            "choices": [{"finish_reason": finish_reason, "message": {"content": content}}],
             "usage": {"prompt_tokens": 4018, "completion_tokens": 78},
         }
 
@@ -371,50 +390,100 @@ class TestParseResponse:
             parse_response('```json\n{"end_source": "not_found"}\n```')
 
     def test_accepts_well_formed_values_and_nulls(self):
-        reply = {"end_source": "scheduled_end_with_time", "local_date": "2026-05-18",
-                 "local_time": "23:59", "recurrence": "daily", "window_open": "22:00",
-                 "window_close": "07:00", "window_first_date": "2026-05-10"}
+        reply = {
+            "end_source": "scheduled_end_with_time",
+            "local_date": "2026-05-18",
+            "local_time": "23:59",
+            "recurrence": "daily",
+            "window_open": "22:00",
+            "window_close": "07:00",
+            "window_first_date": "2026-05-10",
+        }
         assert parse_response(json.dumps(reply)) == reply
-        assert parse_response(json.dumps({"end_source": "not_found", "local_date": None,
-                                          "local_time": None}))["local_date"] is None
+        assert (
+            parse_response(
+                json.dumps({"end_source": "not_found", "local_date": None, "local_time": None})
+            )["local_date"]
+            is None
+        )
 
-    @pytest.mark.parametrize("field, value, read_as", [
-        ("local_time", "9:30", {"local_time": "09:30"}),
-        ("local_time", "24:00", {"local_date": "2026-05-19", "local_time": "00:00"}),
-        ("window_open", "7:00", {"window_open": "07:00"}),
-        ("window_close", "24:00", {"window_close": "00:00"}),
-    ])
+    @pytest.mark.parametrize(
+        "field, value, read_as",
+        [
+            ("local_time", "9:30", {"local_time": "09:30"}),
+            ("local_time", "24:00", {"local_date": "2026-05-19", "local_time": "00:00"}),
+            ("window_open", "7:00", {"window_open": "07:00"}),
+            ("window_close", "24:00", {"window_close": "00:00"}),
+        ],
+    )
     def test_a_near_miss_with_one_meaning_is_normalised(self, field, value, read_as):
-        result = parse_response(json.dumps({"end_source": "scheduled_end_with_time",
-                                            "local_date": "2026-05-18", "local_time": "17:00",
-                                            field: value}))
+        result = parse_response(
+            json.dumps(
+                {
+                    "end_source": "scheduled_end_with_time",
+                    "local_date": "2026-05-18",
+                    "local_time": "17:00",
+                    field: value,
+                }
+            )
+        )
         assert {k: result[k] for k in read_as} == read_as
 
-    @pytest.mark.parametrize("field, value", [
-        ("local_time", "5pm"),
-        ("local_date", "28/04/2026"),
-        ("local_date", "2026-02-30"),
-        ("local_date", "20260428"),
-        ("window_first_date", "9 July"),
-    ])
+    @pytest.mark.parametrize(
+        "field, value",
+        [
+            ("local_time", "5pm"),
+            ("local_date", "28/04/2026"),
+            ("local_date", "2026-02-30"),
+            ("local_date", "20260428"),
+            ("window_first_date", "9 July"),
+        ],
+    )
     def test_rejects_a_value_build_cannot_read(self, field, value):
         with pytest.raises(ValueError, match=field):
-            parse_response(json.dumps({"end_source": "scheduled_end_with_time",
-                                       "local_date": "2026-05-18", "local_time": "17:00",
-                                       field: value}))
+            parse_response(
+                json.dumps(
+                    {
+                        "end_source": "scheduled_end_with_time",
+                        "local_date": "2026-05-18",
+                        "local_time": "17:00",
+                        field: value,
+                    }
+                )
+            )
 
     def test_a_midnight_with_a_non_string_date_is_rejected_not_crashed(self):
         with pytest.raises(ValueError, match="local_date"):
-            parse_response(json.dumps({"end_source": "scheduled_end_with_time",
-                                       "local_date": 20260518, "local_time": "24:00"}))
+            parse_response(
+                json.dumps(
+                    {
+                        "end_source": "scheduled_end_with_time",
+                        "local_date": 20260518,
+                        "local_time": "24:00",
+                    }
+                )
+            )
 
 
 def test_a_malformed_record_already_written_is_inferred_again(tmp_path):
-    good = build_record(1, "desc", "2026-06-01T00:00:00+00:00",
-                        {"end_source": "not_found"}, inferred_at="2026-06-01T00:00:00+00:00")
-    bad = build_record(1, "desc", "2026-06-01T00:00:00+00:00",
-                       {"end_source": "scheduled_end_with_time", "local_date": "2026-06-01",
-                        "local_time": "24:00"}, inferred_at="2026-06-02T00:00:00+00:00")
+    good = build_record(
+        1,
+        "desc",
+        "2026-06-01T00:00:00+00:00",
+        {"end_source": "not_found"},
+        inferred_at="2026-06-01T00:00:00+00:00",
+    )
+    bad = build_record(
+        1,
+        "desc",
+        "2026-06-01T00:00:00+00:00",
+        {
+            "end_source": "scheduled_end_with_time",
+            "local_date": "2026-06-01",
+            "local_time": "24:00",
+        },
+        inferred_at="2026-06-02T00:00:00+00:00",
+    )
     path = tmp_path / "inferred.jsonl"
     write_jsonl(path, [bad])
     assert get_last_hash_by_case_id(path) == {}

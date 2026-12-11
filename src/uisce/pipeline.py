@@ -132,6 +132,7 @@ def cases_ddl(sql_type=None):
         f"{name} {sql_type(name, declared)}" for name, declared in CASE_COLUMNS.items()
     )
 
+
 FIELD_MAP = {
     "OBJECTID": "id",
     "WORKTYPE": "work_type",
@@ -335,7 +336,7 @@ def map_cases(cases_to_map):
 def _coordinate(value):
     try:
         value = float(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     return value if math.isfinite(value) else None
 
@@ -906,9 +907,7 @@ def backfill_work_category(conn):
     values behind and needs its own migration."""
     rows = conn.execute("SELECT id, title FROM cases").fetchall()
     updates = [
-        (rule.slug, case_id)
-        for case_id, title in rows
-        if (rule := classify_category(title))
+        (rule.slug, case_id) for case_id, title in rows if (rule := classify_category(title))
     ]
     conn.executemany("UPDATE cases SET work_category = ? WHERE id = ?", updates)
 
@@ -957,9 +956,7 @@ def backfill_reduced_pressure(conn):
         "SELECT id, description FROM cases "
         "WHERE description IS NOT NULL AND COALESCE(reduced_pressure, 0) = 0"
     ).fetchall()
-    updates = [
-        (case_id,) for case_id, description in rows if _PRESSURE_ONLY.search(description)
-    ]
+    updates = [(case_id,) for case_id, description in rows if _PRESSURE_ONLY.search(description)]
     conn.executemany("UPDATE cases SET reduced_pressure = 1 WHERE id = ?", updates)
     return len(updates)
 
@@ -1033,8 +1030,10 @@ def run(skip_geocode=False):
     mapped_cases, unplaced = restore_pins(mapped_cases)
     if unplaced:
         # surfaced on the Actions run: these are live notices missing from the site
-        print(f"::warning::{len(unplaced)} cases the feed has never pinned are left out "
-              f"until it does: {unplaced}")
+        print(
+            f"::warning::{len(unplaced)} cases the feed has never pinned are left out "
+            f"until it does: {unplaced}"
+        )
     CASES_MAPPED_PATH.parent.mkdir(parents=True, exist_ok=True)
     CASES_MAPPED_PATH.write_text(json.dumps(mapped_cases, indent=2))
 

@@ -67,8 +67,17 @@ def supply_events(rows, now, zones=None, zone_rows=()):
         case = resolve_case(r, lifts, now, shared.get(key), key in recurring)
         if case is None:
             continue
-        e = held.setdefault(key, {"sev": case.sev, "first": case.start, "planned": True,
-                                  "inv": False, "pins": [], "votes": []})
+        e = held.setdefault(
+            key,
+            {
+                "sev": case.sev,
+                "first": case.start,
+                "planned": True,
+                "inv": False,
+                "pins": [],
+                "votes": [],
+            },
+        )
         e["sev"] = min(e["sev"], case.sev, key=SEV_ORDER.index)
         e["first"] = min(e["first"], case.start)
         e["planned"] &= r["work_type"] == "Planned"
@@ -78,9 +87,16 @@ def supply_events(rows, now, zones=None, zone_rows=()):
             zone = zones.zone(r["full_lat"], r["full_lon"])
             e["votes"].append((case.start, r["id"], zone_county.get(zone, key[0])))
     return {
-        key: Event(counted_county(key[0], e["votes"]) if e["votes"] else key[0],
-                   e["sev"], e["first"], e["planned"], e["inv"], tuple(e["pins"]))
-        for key, e in held.items() if e["sev"] != "quality"
+        key: Event(
+            counted_county(key[0], e["votes"]) if e["votes"] else key[0],
+            e["sev"],
+            e["first"],
+            e["planned"],
+            e["inv"],
+            tuple(e["pins"]),
+        )
+        for key, e in held.items()
+        if e["sev"] != "quality"
     }
 
 
@@ -119,9 +135,12 @@ def near_another(events, candidates, others, km, days):
         for pin in e.pins:
             i, j = _cell(*pin)
             close = (
-                other for di in (-1, 0, 1) for dj in (-1, 0, 1)
+                other
+                for di in (-1, 0, 1)
+                for dj in (-1, 0, 1)
                 for spot, other in grid.get((i + di, j + dj), ())
-                if other != key and km_apart(pin, spot) <= km
+                if other != key
+                and km_apart(pin, spot) <= km
                 and abs(events[other].first_pub - e.first_pub) <= window
             )
             if next(close, None) is not None:
@@ -132,8 +151,7 @@ def near_another(events, candidates, others, km, days):
 
 def outside_band(national, band=NATIONAL_BAND):
     """[(ym, rate)] of the months whose national rate is outside `band`."""
-    return [(ym, rate) for ym, rate in sorted(national.items())
-            if not band[0] <= rate <= band[1]]
+    return [(ym, rate) for ym, rate in sorted(national.items()) if not band[0] <= rate <= band[1]]
 
 
 def red_half(site, months, letters):
@@ -160,20 +178,27 @@ def run(argv=None):
 
     rows, horizon = read_cases()
     zones, zone_rows = ZoneLookup.from_geojson(), read_zones()
-    site = build_site(rows, horizon, TownLookup.from_csv(SA_TOWNS_PATH), horizon,
-                      zones=zones, zone_rows=zone_rows)
+    site = build_site(
+        rows, horizon, TownLookup.from_csv(SA_TOWNS_PATH), horizon, zones=zones, zone_rows=zone_rows
+    )
     counties = site["counties"]
-    months = [ym for ym in site["months"] if args.lo <= ym <= args.hi
-              and site["national"][ym]["supply_per_100km"] is not None]
+    months = [
+        ym
+        for ym in site["months"]
+        if args.lo <= ym <= args.hi and site["national"][ym]["supply_per_100km"] is not None
+    ]
     if not months:
         raise SystemExit("no month in that range was seen whole")
     events = supply_events(rows, horizon, zones, zone_rows)
     counts = monthly_counts(events, months)
-    published = {(c, ym): counties[c]["months"][ym]["supply_notices"]
-                 for c in counties for ym in months}
+    published = {
+        (c, ym): counties[c]["months"][ym]["supply_notices"] for c in counties for ym in months
+    }
     if any(counts[k] != n for k, n in published.items()):
-        raise SystemExit("this count of supply notices differs from the payload's: "
-                         "supply_events has drifted from build_site")
+        raise SystemExit(
+            "this count of supply notices differs from the payload's: "
+            "supply_events has drifted from build_site"
+        )
 
     km = county_mains_km(zone_rows)
     rates = {k: counties[k[0]]["months"][k[1]]["supply_per_100km"] for k in published}
@@ -181,29 +206,46 @@ def run(argv=None):
     total = sum(published.values())
     planned = sum(counties[c]["months"][ym]["planned"] for c, ym in published)
 
-    print(f"Release read to {local_date(horizon)}; months {months[0]} to {months[-1]}, "
-          f"{len(published)} county-months; cuts {' / '.join(f'{c:g}' for c in cuts)}")
+    print(
+        f"Release read to {local_date(horizon)}; months {months[0]} to {months[-1]}, "
+        f"{len(published)} county-months; cuts {' / '.join(f'{c:g}' for c in cuts)}"
+    )
     n_outage = sum(1 for e in events.values() if e.sev == "outage" and month_of(e) in months)
     print(f"Supply notices {total:,}, of them planned {planned:,}, outage notices {n_outage:,}")
     ordered = sorted(rates.values())
-    print("Per 100 km per month: " + ", ".join(
-        f"{name} {ordered[int(p * (len(ordered) - 1))]:.2f}" for name, p in
-        (("min", 0), ("p10", .1), ("p25", .25), ("median", .5), ("p75", .75), ("p90", .9),
-         ("max", 1))))
+    print(
+        "Per 100 km per month: "
+        + ", ".join(
+            f"{name} {ordered[int(p * (len(ordered) - 1))]:.2f}"
+            for name, p in (
+                ("min", 0),
+                ("p10", 0.1),
+                ("p25", 0.25),
+                ("median", 0.5),
+                ("p75", 0.75),
+                ("p90", 0.9),
+                ("max", 1),
+            )
+        )
+    )
     mix = Counter(letters.values())
     print("Letters: " + ", ".join(f"{g} {mix[g]}" for g in "ABCDEF"))
-    empty = [g for g in "ABCDEF" if not any(
-        letters[c, ym] == g for c in counties for ym in months[-12:])]
-    print(f"Bands holding nothing over the last {len(months[-12:])} months: "
-          f"{', '.join(empty) or 'none'}")
+    empty = [
+        g for g in "ABCDEF" if not any(letters[c, ym] == g for c in counties for ym in months[-12:])
+    ]
+    print(
+        f"Bands holding nothing over the last {len(months[-12:])} months: "
+        f"{', '.join(empty) or 'none'}"
+    )
 
     national = {ym: site["national"][ym]["supply_per_100km"] for ym in months}
     print("Nationally: " + ", ".join(f"{ym} {rate:.2f}" for ym, rate in national.items()))
     out = outside_band(national)
-    print(f"Months outside {NATIONAL_BAND[0]:g} to {NATIONAL_BAND[1]:g}: "
-          + (", ".join(f"{ym} {rate:.2f}" for ym, rate in out) or "none")
-          + ("  <- check how notices are being published before reading it as service"
-             if out else ""))
+    print(
+        f"Months outside {NATIONAL_BAND[0]:g} to {NATIONAL_BAND[1]:g}: "
+        + (", ".join(f"{ym} {rate:.2f}" for ym, rate in out) or "none")
+        + ("  <- check how notices are being published before reading it as service" if out else "")
+    )
 
     print(f"\n{'county':<11}{'rank':>5}  " + "  ".join(f"{ym:>8}" for ym in months))
     pooled = {c: sum(published[c, ym] for ym in months) / km[c] for c in counties}
@@ -220,14 +262,18 @@ def run(argv=None):
     moved = sum(
         letter(round(100.0 * without[k] / km[k[0]], 2), cuts) != letters[k] for k in published
     )
-    print(f"\nInvestigations {len(investigations):,}; with another outage notice within "
-          f"{PAIR_KM:g} km and {PAIR_DAYS} days {len(paired):,}; "
-          f"letters that change if those are not counted: {moved} of {len(published)}")
+    print(
+        f"\nInvestigations {len(investigations):,}; with another outage notice within "
+        f"{PAIR_KM:g} km and {PAIR_DAYS} days {len(paired):,}; "
+        f"letters that change if those are not counted: {moved} of {len(published)}"
+    )
 
     works = {k for k in in_window if events[k].planned and events[k].sev == "maintenance"}
     repeats = near_another(events, works, works, REPEAT_KM, REPEAT_DAYS)
-    print(f"Planned works {len(works):,}; with another within {REPEAT_KM:g} km and "
-          f"{REPEAT_DAYS} days {len(repeats):,} ({len(repeats) / max(len(works), 1):.0%})")
+    print(
+        f"Planned works {len(works):,}; with another within {REPEAT_KM:g} km and "
+        f"{REPEAT_DAYS} days {len(repeats):,} ({len(repeats) / max(len(works), 1):.0%})"
+    )
 
     red, ab = red_half(site, set(months), letters)
     print(f"A and B county-months red on half their days or more: {red} of {ab}")

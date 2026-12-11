@@ -21,10 +21,32 @@ PAGE_SIZE = 1000
 COLUMNS = ["code", "name", "local_authority", "county", "mains_m"]
 
 COUNTIES = {
-    "Carlow", "Cavan", "Clare", "Cork", "Donegal", "Dublin", "Galway", "Kerry",
-    "Kildare", "Kilkenny", "Laois", "Leitrim", "Limerick", "Longford", "Louth",
-    "Mayo", "Meath", "Monaghan", "Offaly", "Roscommon", "Sligo", "Tipperary",
-    "Waterford", "Westmeath", "Wexford", "Wicklow",
+    "Carlow",
+    "Cavan",
+    "Clare",
+    "Cork",
+    "Donegal",
+    "Dublin",
+    "Galway",
+    "Kerry",
+    "Kildare",
+    "Kilkenny",
+    "Laois",
+    "Leitrim",
+    "Limerick",
+    "Longford",
+    "Louth",
+    "Mayo",
+    "Meath",
+    "Monaghan",
+    "Offaly",
+    "Roscommon",
+    "Sligo",
+    "Tipperary",
+    "Waterford",
+    "Westmeath",
+    "Wexford",
+    "Wicklow",
 }
 
 # The layer's 31 local authorities against the site's 26 counties; any other
@@ -46,7 +68,6 @@ def county_of(local_authority):
     if local_authority in COUNTIES:
         return local_authority
     raise ValueError(f"unmapped local authority: {local_authority!r}")
-
 
 
 def query(session, params):
@@ -143,7 +164,7 @@ def write_zones(session, path=WSZ_MAINS_PATH, shapes_path=WSZ_SHAPES_PATH):
         raise RuntimeError("the boundaries are not the zones the mains table lists; not writing")
     try:
         old = read_shapes(shapes_path)
-    except (OSError, ValueError, KeyError):
+    except OSError, ValueError, KeyError:
         old = []  # a missing or broken file must not block the fetch that replaces it
     with open(path, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=COLUMNS)

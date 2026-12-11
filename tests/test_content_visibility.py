@@ -55,5 +55,5 @@ def test_nothing_skips_where_the_clip_margin_is_not_honoured():
         for m in re.finditer("content-visibility: auto", css):
             opened = css.rfind(gate, 0, m.start())
             assert opened != -1
-            between = css[opened:m.start()]
+            between = css[opened : m.start()]
             assert between.count("{") - between.count("}") > 1

@@ -39,12 +39,40 @@ class TestCountyName:
         from uisce.site import COUNTY_POP
 
         authorities = [
-            "CARLOW", "CAVAN", "CLARE", "CORK", "CORK CITY", "DONEGAL", "DUBLIN CITY",
-            "DUN LAOGHAIRE/RATHDOWN", "FINGAL", "GALWAY", "GALWAY CITY", "KERRY", "KILDARE",
-            "KILKENNY", "LAOIS", "LEITRIM", "LIMERICK", "LIMERICK CITY", "LONGFORD", "LOUTH",
-            "MAYO", "MEATH", "MONAGHAN", "NORTH TIPPERARY", "OFFALY", "ROSCOMMON", "SLIGO",
-            "SOUTH DUBLIN", "SOUTH TIPPERARY", "WATERFORD", "WATERFORD CITY", "WESTMEATH",
-            "WEXFORD", "WICKLOW",
+            "CARLOW",
+            "CAVAN",
+            "CLARE",
+            "CORK",
+            "CORK CITY",
+            "DONEGAL",
+            "DUBLIN CITY",
+            "DUN LAOGHAIRE/RATHDOWN",
+            "FINGAL",
+            "GALWAY",
+            "GALWAY CITY",
+            "KERRY",
+            "KILDARE",
+            "KILKENNY",
+            "LAOIS",
+            "LEITRIM",
+            "LIMERICK",
+            "LIMERICK CITY",
+            "LONGFORD",
+            "LOUTH",
+            "MAYO",
+            "MEATH",
+            "MONAGHAN",
+            "NORTH TIPPERARY",
+            "OFFALY",
+            "ROSCOMMON",
+            "SLIGO",
+            "SOUTH DUBLIN",
+            "SOUTH TIPPERARY",
+            "WATERFORD",
+            "WATERFORD CITY",
+            "WESTMEATH",
+            "WEXFORD",
+            "WICKLOW",
         ]
         assert {county_name(a) for a in authorities} == set(COUNTY_POP)
 
@@ -217,16 +245,19 @@ class TestGeographyRows:
 
 class TestFetchSmallAreas:
     def test_the_centroid_rides_on_the_attributes(self, monkeypatch):
-        page = {"features": [
-            {"attributes": _sa("a"), "centroid": {"x": -6.1234567, "y": 53.7654321}},
-            {"attributes": _sa("b")},
-        ]}
+        page = {
+            "features": [
+                {"attributes": _sa("a"), "centroid": {"x": -6.1234567, "y": 53.7654321}},
+                {"attributes": _sa("b")},
+            ]
+        }
 
         class Session:
             def get(self, url, params, timeout):
                 assert params["returnCentroid"] == "true" and params["outSR"] == "4326"
-                return type("R", (), {"raise_for_status": lambda self: None,
-                                      "json": lambda self: page})()
+                return type(
+                    "R", (), {"raise_for_status": lambda self: None, "json": lambda self: page}
+                )()
 
         monkeypatch.setattr(towns, "PAGE_SIZE", 10)
         got = list(fetch_small_areas(Session()))

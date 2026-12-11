@@ -33,6 +33,7 @@ def describes_recurrence(description):
     """Whether a notice's own text announces a repeating window."""
     return bool(RECURRENCE_TEXT.search(re.sub(r"<[^>]+>", " ", description or "")))
 
+
 # end_source values whose end is *observed* (works reported done) rather than
 # *scheduled* (a plan that may or may not have been met). Only an observed end
 # supports a claim about how long works actually took: scheduled ends still
@@ -50,6 +51,7 @@ EARLIEST_START_YEAR = 2000
 
 def plausible_start(start_date):
     return datetime.fromisoformat(start_date).year >= EARLIEST_START_YEAR
+
 
 DB_PATH = Path("out/uisce.db")
 CASES_RAW_PATH = Path("out/cases.json")
