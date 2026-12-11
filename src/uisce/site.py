@@ -2500,41 +2500,9 @@ def build_site(rows, now, towns=None, data_as_of=None, mains_km=None, zones=None
         meta = event_meta.setdefault(
             (case.county, case.ref),
             # first pin wins, matching how the event's open entry is recorded
-            {
-                "title": row["title"],
-                "start": local_date(case.start),
-                "first_pub": case.start,
-                "pins": 0,
-                "confirmed": 0,
-                "scheduled": 0,
-                "sev": case.sev,
-                "loc": row["location"] or "",
-                "open": False,
-                "closed": None,
-                "health": False,
-                "measured": [],
-                "capped": False,
-                "planned": True,
-                "seen": row["first_seen"] or row["start_date"],
-            },
+            _new_event_meta(row, case),
         )
-        meta["pins"] += 1
-        meta["planned"] &= row["work_type"] == "Planned"
-        # the build that first saw any pin; NULL on every case before the column
-        meta["seen"] = min(meta["seen"], row["first_seen"] or row["start_date"])
-        # the earliest publication across the event's pins, which is what
-        # "started this month" means for the completion median. Not
-        # setdefault: rows arrive in id order, not start_date order.
-        meta["first_pub"] = min(meta["first_pub"], case.start)
-        if case.observed_end:
-            meta["confirmed"] += 1
-        elif case.has_end:
-            meta["scheduled"] += 1
-        # the worst class any of the event's pins was put in. A burst published
-        # alongside its own traffic-management notice is a burst.
-        meta["sev"] = min(meta["sev"], case.sev, key=SEV_ORDER.index)
-        meta["loc"] = meta["loc"] or (row["location"] or "")
-        meta["health"] |= knocks_grade(row)
+        _add_pin_to_meta(meta, row, case)
         if case.is_open:
             meta["open"] = True
             notice_text[case.county].setdefault(case.ref, row["description"])
@@ -2594,25 +2562,7 @@ def build_site(rows, now, towns=None, data_as_of=None, mains_km=None, zones=None
     # ym -> (hours, county, ref) of every event the observed median reads
     national_longest = defaultdict(list)
 
-    # county -> first publication of each event whose worst pin is an outage
-    outage_pubs = defaultdict(list)
-    # county -> (first publication, planned) of every event that is not a quality
-    # notice, under the county its main is counted in, not the one that lists it
-    supply_pubs = defaultdict(list)
-    # county -> where the supply notices it lists are counted, and where the ones
-    # counted for it are listed, when that is another county
-    counted_out = defaultdict(Counter)
-    counted_in = defaultdict(Counter)
-    for (county, ref), meta in event_meta.items():
-        if meta["sev"] == "outage":
-            outage_pubs[county].append(meta["first_pub"])
-        if meta["sev"] != "quality":
-            pins = zone_pins.get((county, ref))
-            counted = counted_county(county, pins) if pins else county
-            supply_pubs[counted].append((meta["first_pub"], meta["planned"]))
-            if counted != county:
-                counted_out[county][counted] += 1
-                counted_in[counted][county] += 1
+    outage_pubs, supply_pubs, counted_out, counted_in = _supply_counts(event_meta, zone_pins)
     national_pubs = [pub for pubs in supply_pubs.values() for pub in pubs]
     national_km = sum(mains_km.values())
     site["mains_km"] = round(national_km)
@@ -2663,36 +2613,7 @@ def build_site(rows, now, towns=None, data_as_of=None, mains_km=None, zones=None
             ndays = calendar.monthrange(first.year, first.month)[1]
             today = now.astimezone(DUBLIN).date()
 
-            days = []
-            # Days the month has actually reached: neither before collection
-            # began nor in the future. Counting "clear" over the whole month
-            # counts days that have not happened yet as clear — on 6 August a
-            # county with four bad days out of six read "27/31 clear days".
-            days_elapsed = clear_days = 0
-            for day_index in range(ndays):
-                day = first + timedelta(days=day_index)
-                dlo, dhi = local_midnight(day), local_midnight(day + timedelta(days=1))
-                # one element, not a bare string: a cached page from before
-                # 2026-10-06 destructures [severity, share] and still reads it
-                if dhi <= COLLECTION_START:
-                    days.append(["nd"])
-                    continue
-                # the same predicate dayCells applies client-side, on Dublin's date
-                elapsed = day <= today
-                days_elapsed += elapsed
-                worst = ""
-                for sev in SEV_ORDER:
-                    # Quality never colours a bar: drinking-water safety is the
-                    # healthmark's job, supply is the bar's - and skipping
-                    # it here lets a quality+restriction day fall through to the
-                    # restriction, which no client-side remap could recover.
-                    if sev == "quality":
-                        continue
-                    if overlaps(merged[sev], dlo, dhi):
-                        worst = sev
-                        break
-                clear_days += elapsed and not worst
-                days.append([worst])
+            days, days_elapsed, clear_days = _day_cells(first, ndays, today, merged)
 
             stats = region_month(region, month_key, now)
 
@@ -2772,6 +2693,105 @@ def build_site(rows, now, towns=None, data_as_of=None, mains_km=None, zones=None
     site["recurrence_report"] = recurrence_report(recurrence, pin_tags)
 
     return site
+
+
+def _new_event_meta(row, case):
+    return {
+        "title": row["title"],
+        "start": local_date(case.start),
+        "first_pub": case.start,
+        "pins": 0,
+        "confirmed": 0,
+        "scheduled": 0,
+        "sev": case.sev,
+        "loc": row["location"] or "",
+        "open": False,
+        "closed": None,
+        "health": False,
+        "measured": [],
+        "capped": False,
+        "planned": True,
+        "seen": row["first_seen"] or row["start_date"],
+    }
+
+
+def _add_pin_to_meta(meta, row, case):
+    meta["pins"] += 1
+    meta["planned"] &= row["work_type"] == "Planned"
+    # the build that first saw any pin; NULL on every case before the column
+    meta["seen"] = min(meta["seen"], row["first_seen"] or row["start_date"])
+    # the earliest publication across the event's pins, which is what
+    # "started this month" means for the completion median. Not
+    # setdefault: rows arrive in id order, not start_date order.
+    meta["first_pub"] = min(meta["first_pub"], case.start)
+    if case.observed_end:
+        meta["confirmed"] += 1
+    elif case.has_end:
+        meta["scheduled"] += 1
+    # the worst class any of the event's pins was put in. A burst published
+    # alongside its own traffic-management notice is a burst.
+    meta["sev"] = min(meta["sev"], case.sev, key=SEV_ORDER.index)
+    meta["loc"] = meta["loc"] or (row["location"] or "")
+    meta["health"] |= knocks_grade(row)
+
+
+def _supply_counts(event_meta, zone_pins):
+    """(outage_pubs, supply_pubs, counted_out, counted_in) by county."""
+    # county -> first publication of each event whose worst pin is an outage
+    outage_pubs = defaultdict(list)
+    # county -> (first publication, planned) of every event that is not a quality
+    # notice, under the county its main is counted in, not the one that lists it
+    supply_pubs = defaultdict(list)
+    # county -> where the supply notices it lists are counted, and where the ones
+    # counted for it are listed, when that is another county
+    counted_out = defaultdict(Counter)
+    counted_in = defaultdict(Counter)
+    for (county, ref), meta in event_meta.items():
+        if meta["sev"] == "outage":
+            outage_pubs[county].append(meta["first_pub"])
+        if meta["sev"] != "quality":
+            pins = zone_pins.get((county, ref))
+            counted = counted_county(county, pins) if pins else county
+            supply_pubs[counted].append((meta["first_pub"], meta["planned"]))
+            if counted != county:
+                counted_out[county][counted] += 1
+                counted_in[counted][county] += 1
+    return outage_pubs, supply_pubs, counted_out, counted_in
+
+
+def _day_cells(first, ndays, today, merged):
+    """(cells, days elapsed, clear days) of the month starting `first`."""
+    days = []
+    # Days the month has actually reached: neither before collection
+    # began nor in the future. Counting "clear" over the whole month
+    # counts days that have not happened yet as clear — on 6 August a
+    # county with four bad days out of six read "27/31 clear days".
+    days_elapsed = clear_days = 0
+    for day_index in range(ndays):
+        day = first + timedelta(days=day_index)
+        dlo, dhi = local_midnight(day), local_midnight(day + timedelta(days=1))
+        # one element, not a bare string: a cached page from before
+        # 2026-10-06 destructures [severity, share] and still reads it
+        if dhi <= COLLECTION_START:
+            days.append(["nd"])
+            continue
+        # the same predicate dayCells applies client-side, on Dublin's date
+        elapsed = day <= today
+        days_elapsed += elapsed
+        worst = ""
+        for sev in SEV_ORDER:
+            # Quality never colours a bar: drinking-water safety is the
+            # healthmark's job, supply is the bar's - and skipping
+            # it here lets a quality+restriction day fall through to the
+            # restriction, which no client-side remap could recover.
+            if sev == "quality":
+                continue
+            if overlaps(merged[sev], dlo, dhi):
+                worst = sev
+                break
+        clear_days += elapsed and not worst
+        days.append([worst])
+    return days, days_elapsed, clear_days
 
 
 FEED_SHOWN = 50
