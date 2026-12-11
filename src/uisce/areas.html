@@ -93,7 +93,7 @@
 // whole section, because someone who knows only the county is exactly the
 // visitor the jump nav already served and the search must not serve worse.
 (function () {
-  const q = document.getElementById("q"), count = document.getElementById("qcount");
+  const searchBox = document.getElementById("q"), count = document.getElementById("qcount");
   const nav = document.querySelector("nav");
   const sections = [...document.querySelectorAll("section")].map(sec => ({
     sec,
@@ -107,30 +107,30 @@
   }));
 
   function apply() {
-    const s = q.value.trim().toLowerCase();
-    let n = 0;
+    const query = searchBox.value.trim().toLowerCase();
+    let matches = 0;
     for (const { sec, county, items } of sections) {
-      const wholeCounty = !!s && county.includes(s);
+      const wholeCounty = !!query && county.includes(query);
       let shown = 0;
       for (const { li, text } of items) {
-        const hit = !s || wholeCounty || text.includes(s);
+        const hit = !query || wholeCounty || text.includes(query);
         li.hidden = !hit;
-        if (hit) { shown++; n++; }
+        if (hit) { shown++; matches++; }
       }
-      sec.hidden = !!s && !shown;
+      sec.hidden = !!query && !shown;
     }
-    document.body.classList.toggle("searching", !!s);
+    document.body.classList.toggle("searching", !!query);
     // half its links would scroll to a hidden section during a search
-    nav.hidden = !!s;
-    count.textContent = s
-      ? (n ? `${n.toLocaleString()} ${n === 1 ? "area matches" : "areas match"} “${q.value.trim()}”`
-           : `No area matches “${q.value.trim()}”.`)
+    nav.hidden = !!query;
+    count.textContent = query
+      ? (matches ? `${matches.toLocaleString()} ${matches === 1 ? "area matches" : "areas match"} “${searchBox.value.trim()}”`
+           : `No area matches “${searchBox.value.trim()}”.`)
       : "";
   }
 
-  q.addEventListener("input", apply);
+  searchBox.addEventListener("input", apply);
   // a search field restored by the browser on back/reload starts with a value
-  if (q.value) apply();
+  if (searchBox.value) apply();
 })();
 </script>
 </body>

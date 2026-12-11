@@ -46,7 +46,7 @@ def test_the_section_carries_its_rows_and_its_two_column_rows():
 
 def test_a_search_draws_every_section_because_a_drawn_one_keeps_its_height():
     assert ".searching section[data-county] { content-visibility: visible; }" in AREAS
-    assert 'document.body.classList.toggle("searching", !!s);' in AREAS
+    assert 'document.body.classList.toggle("searching", !!query);' in AREAS
 
 
 def test_nothing_skips_where_the_clip_margin_is_not_honoured():

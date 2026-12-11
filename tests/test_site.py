@@ -2788,7 +2788,7 @@ class TestAreaHistory:
             assert any(e["sev"] == sev for e in listed), day
 
     def test_the_day_list_reads_the_first_charged_day(self):
-        assert "(e.from || e.start) > dayPick" in _app_fn("dayEventsHtml")
+        assert "(event.from || event.start) > dayPick" in _app_fn("dayEventsHtml")
 
     def test_an_open_event_counts_its_hours_to_the_build_not_its_scheduled_end(self):
         """Louth LOU00120479 read 240.8h "so far" 198h after it went up."""
@@ -2858,9 +2858,9 @@ class TestAreaHistory:
         assert _history(rows)[0]["hours"] == 48.0
 
     def test_the_app_says_an_open_event_has_not_started(self):
-        assert 'if (e.ahead) return "not started yet";' in _app_fn("historyDuration")
-        assert "e.open && !e.ahead ? `open since" in _app_fn("historyRow")
-        assert "o.ahead || o.since > today" in _app_fn("openGroups")
+        assert 'if (event.ahead) return "not started yet";' in _app_fn("historyDuration")
+        assert "event.open && !event.ahead ? `open since" in _app_fn("historyRow")
+        assert "notice.ahead || notice.since > today" in _app_fn("openGroups")
 
     def test_a_multi_pin_event_is_one_record_counting_its_pins(self):
         """The same rule the top ten uses: "was this confirmed complete?" is a
@@ -3938,7 +3938,7 @@ class TestDisplayCopy:
 
     def test_an_unlifted_health_notice_is_not_said_to_be_withdrawn(self):
         badge = _app_fn("endBadge")
-        assert badge.index("if (r.health)") < badge.index("withdrawn without")
+        assert badge.index("if (event.health)") < badge.index("withdrawn without")
 
     def test_a_notice_with_no_end_is_still_counted(self):
         badge = _app_fn("endBadge")
@@ -4031,7 +4031,7 @@ class TestExpectedBack:
         assert _back_text("2026-05-12", "2026-05-12T23:59").startswith("expected back by")
 
     def test_the_app_prints_it_on_every_open_list(self):
-        assert "o.back ? ` · ${backText(o.back, now)}`" in _app_fn("openGroups")
+        assert "notice.back ? ` · ${backText(notice.back, now)}`" in _app_fn("openGroups")
         assert 'timeZone: "Europe/Dublin"' in _app_fn("irishNow")
 
 
@@ -4061,17 +4061,19 @@ class TestThePagesSayTheCount:
                 assert word not in text, (page.name, word)
 
     def test_the_newest_month_reads_the_last_30_days_and_no_other_does(self):
-        assert "m.supply_per_100km == null && isLatest()" in _app_fn("onLast30")
-        assert "onLast30(m) ? c.last_30 : m" in _app_fn("figures")
+        assert "month.supply_per_100km == null && isLatest()" in _app_fn("onLast30")
+        assert "onLast30(month) ? countyData.last_30 : month" in _app_fn("figures")
         for view in ("renderOverview", "renderCounty"):
-            assert "figures(c, " in _app_fn(view)
+            assert "figures(countyData, " in _app_fn(view)
             assert "m.supply_grade" not in _app_fn(view)
 
     def test_the_letter_is_said_to_count_supply_notices(self, tmp_path):
         assert "graded on supply notices" in _app_fn("basisNote")
         assert "Supply notices published per 100&nbsp;km" in APP
         for view in ("renderOverview", "renderCounty"):
-            assert "f.supply_grade" in _app_fn(view) and "f.supply_per_100km" in _app_fn(view)
+            assert "stats.supply_grade" in _app_fn(view) and "stats.supply_per_100km" in _app_fn(
+                view
+            )
             assert "outage notices per 100" not in _app_fn(view)
         write_site(build_site([_case()], AFTER_MAY, TOWNS), tmp_path, TOWNS)
         county = (tmp_path / "c" / "carlow.html").read_text()
@@ -4080,7 +4082,7 @@ class TestThePagesSayTheCount:
 
     def test_the_top_ten_ranks_on_hours_and_prints_no_headcount(self):
         top = _app_fn("renderTop")
-        assert "topHours(r)" in top and "endBadge(r, false)" in top
+        assert "topHours(event)" in top and "endBadge(event, false)" in top
         for word in ("person_h", "people", "fmtPersonH"):
             assert word not in top
         assert 'location.hash === "#top"' in APP

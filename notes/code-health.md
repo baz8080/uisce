@@ -33,6 +33,18 @@ order (string hashing is seeded per process) and in "52.5h so far" (the clock). 
 (`PYTHONHASHSEED=0` and a `datetime.now` that returns one instant) and two builds of `main`
 match exactly.
 
+### The inline JS (2026-12-11)
+
+The one-letter names in `site.html`'s script, `areas.html`'s and `zonefind.js` went the same
+way, renamed with `eslint-scope` and checked by the same two tests: blanked ASTs identical, and
+every identifier resolving to the same declaration as before (that check caught `n` to `shown`
+in `areas.html`, which an inner `let shown` would have captured). The page's globals got names
+too, `D` to `data` and `go` to `navigate` among them; `pl` became `wordFor`, not `plural`,
+because statusui's bundle declares a `plural` of its own that does something else, and
+`test_ui_globals` refused the clash. `li` stays: it is the element it names. Only the three
+pages that inline these scripts changed in the build, and both builds, driven through the same
+steps in Chromium, showed the same text on every view.
+
 ### Declined
 
 - **Splitting `resolve_case`.** 156 lines, of which 93 are code and about 30 of those its two

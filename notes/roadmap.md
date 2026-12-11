@@ -36,10 +36,6 @@ Started 2026-09-05, from the follow-ups the nine PRs of the missing-features sur
    collections, which is why the function is still 256 lines after the moves
    (code-health.md, "Declined"). Grouping them into an object would let the pass split; it is a
    redesign, so it needs the byte-identical build check in code-health.md, not only the tests.
-5. **The naming sweep for the inline JS.** About 36 one-letter declarations and parameters in
-   `site.html`'s script, 4 in `zonefind.js`, 3 in `areas.html`; `uisce-check-style` reads
-   Python only. Check: the built pages identical but for the renamed names, and
-   `test_ui_globals`.
 
 ## Waiting on a check by hand
 
@@ -49,11 +45,6 @@ Started 2026-09-05, from the follow-ups the nine PRs of the missing-features sur
   from a session, so this needs a browser.
 
 ## Decisions waiting on the owner
-
-- **The owner-decision comment at `site.py` in `resolve_case`.** "(owner decision, 2026-09-24)"
-  names a person and a date, which `uisce-check-style` refuses on a changed line. Either keep
-  the rule and write it as "Owner's rule: ..." with the date left to notes/, or let the check
-  pass a comment that names the note it came from.
 
 - **LLM prompt reads "until midnight on D" as the start of D.** Deferred by the owner on
   2026-09-24 and tracked in issue #102; a prompt change needs its own care. The prompt line `- 12 noon (12:00pm) is 12:00. 12

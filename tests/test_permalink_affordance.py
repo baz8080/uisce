@@ -46,9 +46,9 @@ def test_the_county_label_claims_the_months_and_not_every_notice():
 def test_the_county_link_sits_under_the_heading_and_not_in_the_footer():
     """Placement is the point: above the month tabs, directly under the county
     name, the same position lifts and esb use."""
-    head = SITE_HTML.index('<span class="pop">${c.pop.toLocaleString()}')
+    head = SITE_HTML.index('<span class="pop">${countyData.pop.toLocaleString()}')
     link = SITE_HTML.index('<div class="sub"><a href="c/${county.toLowerCase()}.html">')
-    tabs = SITE_HTML.index('<div class="months">${monthTabs(D.months, curMonth, "setMonth")}')
+    tabs = SITE_HTML.index('<div class="months">${monthTabs(data.months, curMonth, "setMonth")}')
     assert head < link < tabs
     assert "countyHistoryLink" not in SITE_HTML
 
@@ -69,8 +69,8 @@ def test_the_area_view_links_to_the_area_page_when_there_is_one():
     conditional on the slug — which the payload carries precisely because the
     app cannot derive it."""
     area_view = _view("function renderArea()", "// ---- routing ----")
-    assert "t && t.slug ?" in area_view
-    assert 'href="a/${areaCounty.toLowerCase()}/${t.slug}.html"' in area_view
+    assert "area && area.slug ?" in area_view
+    assert 'href="a/${areaCounty.toLowerCase()}/${area.slug}.html"' in area_view
 
 
 def test_the_area_label_names_the_address_and_not_the_content():
@@ -98,7 +98,7 @@ def test_a_towns_row_points_at_the_page_when_the_area_has_one():
     """The hole the overview rows had until 2026-08-26, in the last place still
     carrying it: a paged area's row linked at the hash. The Electoral Divisions
     keep the hash, because the app view is the only surface they have."""
-    assert "a/${slug(county)}/${t.slug}.html" in SITE_HTML
+    assert "a/${slug(county)}/${town.slug}.html" in SITE_HTML
     assert "`#area/${encodeURIComponent(county)}/${encodeURIComponent(code)}`" in SITE_HTML
 
 
@@ -107,6 +107,6 @@ def test_a_modified_click_is_left_to_the_browser_where_the_href_is_a_page():
     three rows whose href is a real page have to ask first. The hash links do
     not: there is nothing on the other side worth a new tab."""
     assert SITE_HTML.count("if (newTab(event)) return true;") == 3
-    for row in ("${name}</a>", "${esc(t.name)}</a>", "${esc(name)}</a>\n"):
+    for row in ("${name}</a>", "${esc(town.name)}</a>", "${esc(name)}</a>\n"):
         anchor = SITE_HTML[: SITE_HTML.index(row)].rsplit("<a href=", 1)[1]
         assert "newTab(event)" in anchor
