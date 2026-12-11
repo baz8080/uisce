@@ -7,6 +7,7 @@ rules it predates. Exit 0 clean, 1 with findings, 2 when it could not look.
 import ast
 import io
 import json
+import os
 import re
 import subprocess
 import sys
@@ -51,8 +52,8 @@ def git(*args):
 
 def default_base():
     """The merge's first parent in a PR's CI run, else the merge-base with the newer main."""
-    parents = git("rev-list", "--parents", "-n", "1", "HEAD").split()
-    if len(parents) > 2:
+    # only in CI: a branch here can have main merged into it, and HEAD^1 of that is no base
+    if os.environ.get("GITHUB_EVENT_NAME") == "pull_request":
         return "HEAD^1"
     mains = []
     for ref in ("main", "origin/main"):
@@ -95,7 +96,11 @@ def bound_names(tree):
     """(line, name, kind) for every name the code binds outside a comprehension or lambda."""
 
     def targets(node):
-        return [(n.lineno, n.id) for n in ast.walk(node) if isinstance(n, ast.Name)]
+        return [
+            (n.lineno, n.id)
+            for n in ast.walk(node)
+            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
+        ]
 
     for node in ast.walk(tree):
         if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
@@ -172,13 +177,15 @@ def from_hook():
 def run(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     try:
+        # git prints paths from the top of the repo, and they are opened from here
+        os.chdir(git("rev-parse", "--show-toplevel").strip())
         if "--hook" in argv:
             changed = from_hook()
         else:
             base = argv[argv.index("--base") + 1] if "--base" in argv else default_base()
             changed = changed_lines(base)
         report = check(changed)
-    except (CouldNotLook, ValueError, OSError) as error:
+    except (CouldNotLook, IndexError, ValueError, OSError) as error:
         print(f"uisce-check-style could not look: {error}", file=sys.stderr)
         # In a hook, 2 would block the edit; 1 only shows the message.
         return 1 if "--hook" in argv else 2

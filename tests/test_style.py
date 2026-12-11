@@ -44,6 +44,9 @@ def test_a_short_name_is_refused(source):
         "x0, y1 = 0, 1\n",
         "def winding(x, y, ring):\n    pass\n",
         "obj.x = 1\n",
+        "out[n] = 1\n",
+        "e.title = 'x'\n",
+        "totals[n] += 1\n",
     ],
 )
 def test_a_name_that_reads_is_allowed(source):
@@ -77,6 +80,8 @@ def test_a_file_that_does_not_parse_is_not_looked_at():
 @pytest.fixture
 def repo(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
+    # CI runs this suite as a pull_request event, which picks a different base
+    monkeypatch.delenv("GITHUB_EVENT_NAME", raising=False)
 
     def git(*args):
         subprocess.run(["git", *args], check=True, capture_output=True)
@@ -106,3 +111,32 @@ def test_the_run_fails_on_a_new_short_name_only(repo, tmp_path, capsys):
 
 def test_a_missing_base_is_could_not_look(repo):
     assert style.run(["--base", "no-such-ref"]) == 2
+
+
+def test_a_merge_of_main_into_the_branch_is_not_the_base(repo, tmp_path):
+    (tmp_path / "mine.py").write_text("n = 1\n")
+    repo("add", ".")
+    repo("commit", "-q", "-m", "branch work")
+    repo("checkout", "-q", "main")
+    (tmp_path / "theirs.py").write_text("total = 1\n")
+    repo("add", ".")
+    repo("commit", "-q", "-m", "main moves on")
+    repo("checkout", "-q", "work")
+    repo("merge", "-q", "--no-edit", "main")
+    assert set(style.changed_lines(style.default_base())) == {"mine.py"}
+
+
+def test_a_pull_request_run_compares_with_the_merge_first_parent(repo, monkeypatch):
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    assert style.default_base() == "HEAD^1"
+
+
+def test_a_base_flag_with_no_value_is_could_not_look(repo):
+    assert style.run(["--base"]) == 2
+
+
+def test_a_run_from_a_subdirectory_still_sees_the_change(repo, tmp_path, monkeypatch):
+    (tmp_path / "pkg").mkdir()
+    (tmp_path / "pkg" / "mod.py").write_text("z = 3\n")
+    monkeypatch.chdir(tmp_path / "pkg")
+    assert style.run([]) == 1
