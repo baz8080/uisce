@@ -2994,63 +2994,9 @@ def write_site(site, site_dir, towns=None):
     first = inline_json(first_render_payload(site))
     site_dir.mkdir(parents=True, exist_ok=True)
     (site_dir / "data.js").write_text(data)
-    # the noscript fallback: the county pages carry the same figures statically
-    county_links = " · ".join(
-        f'<a href="{COUNTY_DIR}/{county_slug(c)}.html">{html.escape(c)}</a>'
-        for c in sorted(site["counties"])
-    )
-    (site_dir / "index.html").write_text(
-        page_html(
-            SITE_HTML,
-            {
-                "CANONICAL": f"{BASE_URL}/",
-                "COUNTY-LINKS": county_links,
-                "FIRST-RENDER": first,
-                "ZONE-V": html.escape(site.get("generated", "")),
-                "ZONEFIND": ZONEFIND_JS.read_text() if zones else "",
-            },
-        )
-    )
-    sizes = {"feeds": 0}
-    feed_dir = site_dir / FEED_DIR
-    feed_dir.mkdir(exist_ok=True)
-    # the national feed is the newest of every county's, so a county's own can
-    # never carry a notice the national one skipped
-    national = sorted(
-        (e for entries in feed.values() for e in entries),
-        key=lambda e: (e["seen"], e["ref"]),
-        reverse=True,
-    )[:FEED_SHOWN]
-    feeds = [("feed.xml", "Irish water supply disruptions", national)] + [
-        (f"{FEED_DIR}/{county_slug(c)}.xml", f"Co. {c} water supply disruptions", feed.get(c, []))
-        for c in site["counties"]
-    ]
-    for path, title, entries in feeds:
-        doc = atom_feed(title, path, entries, site["generated_iso"])
-        (site_dir / path).write_text(doc)
-        sizes["feeds"] += len(doc.encode())
-
-    shard_bytes = county_shard_bytes = 0
-    for name, sub, payload in (
-        ("UISCE_HISTORY", HISTORY_DIR, history),
-        ("UISCE_COUNTY", COUNTY_SHARD_DIR, county_data),
-    ):
-        shard_dir = site_dir / sub
-        shard_dir.mkdir(exist_ok=True)
-        for county in site["counties"]:
-            # keyed by the county's real name, so the page never has to invert
-            # the slug; the ||= guard makes a shard self-sufficient and
-            # order-independent
-            body = (
-                f"window.{name} = window.{name} || {{}};\n"
-                f"window.{name}[{json.dumps(county)}] = "
-                f"{json.dumps(payload.get(county, {}))};"
-            )
-            (shard_dir / f"{county_slug(county)}.js").write_text(body)
-            if sub == HISTORY_DIR:
-                shard_bytes += len(body.encode())
-            else:
-                county_shard_bytes += len(body.encode())
+    _write_index(site_dir, site, first, zones)
+    sizes = _write_feeds(site_dir, site, feed)
+    shard_bytes, county_shard_bytes = _write_shards(site_dir, site, history, county_data)
 
     # The directory. Substituted rather than copied, unlike index.html: the rows
     # are the page, and generating them into a template keeps the markup and CSS
@@ -3060,164 +3006,27 @@ def write_site(site, site_dir, towns=None):
     zone_cells_written = (0, 0, 0)
     pages = ["", "areas.html"]
     if towns is not None:
-        # The search index: every Census settlement, noticed or not, so a
-        # reader finds their town even when it has never had a notice. Fetched
-        # by bindSearch on the first keystroke, never in the initial payload.
-        #
-        # An entry is `[name, slug]` where the area has a page and a bare name
-        # where it does not, which is what lets a hit be a link straight to it.
-        # The gate is the payload's own slug rather than area_has_page: 904
-        # names are eligible but only the ones with notices get a page built,
-        # and the difference would be a search result that 404s.
-        names = defaultdict(set)
-        for code, name in towns.name.items():
-            county = towns.county[code]
-            if county not in site["counties"]:
-                continue
-            # the history, not the breakdown: an area whose every notice is still
-            # ahead has no month row, but its page is built all the same
-            area = history.get(county, {}).get(code) or {}
-            if "slug" in area:
-                in_zones = sorted(
-                    zones[z]["name"] for z in area_zones.get((county, code), ()) if z in zones
-                )
-                names[county].add((name, area["slug"], *([tuple(in_zones)] if in_zones else [])))
-            else:
-                names[county].add(name)
-        for zone in zones.values():
-            if zone["county"] in site["counties"]:
-                names[zone["county"]].add((zone["name"], zone_path(zone["name"])))
-
-        def entry(item):
-            return item if isinstance(item, str) else [*item[:2], *map(list, item[2:])]
-
-        def by_name(item):
-            return item if isinstance(item, str) else item[0]
-
-        # UISCE_PLACES, not UISCE_SEARCH: search.js is fetched lazily, so a tab
-        # opened before a deploy pairs its own inlined ui.js with the current
-        # file. The entries carry a slug now, and the old searchHits calls
-        # toLowerCase on them - renaming with the shape means that reader gets
-        # the box's own "unavailable, try reloading" rather than a dropdown
-        # stuck on "Searching".
-        search = (
-            "window.UISCE_PLACES = "
-            + statusui.dumps(
-                {c: [entry(e) for e in sorted(v, key=by_name)] for c, v in sorted(names.items())}
-            )
-            + ";"
-        )
-        (site_dir / "search.js").write_text(search)
-        search_bytes = len(search.encode())
-        index = area_index(history, towns)
-        page = page_html(
-            AREAS_HTML,
-            {"AREAS": _area_index_html(index), "CANONICAL": f"{BASE_URL}/areas.html"},
-        )
-        (site_dir / "areas.html").write_text(page)
-        index_bytes = len(page.encode())
-
-        # The indexable surface, one page per county in the payload — the same
-        # set the shards cover, so a county the app can route to is always a
-        # county a search result can land on. A county with no notice at all is
-        # absent from both, and has no page rather than an empty one; every one
-        # of the 26 has had notices since collection began.
-        county_dir = site_dir / COUNTY_DIR
-        county_dir.mkdir(exist_ok=True)
-        by_county = dict(index)
-        all_counties = sorted(site["counties"])
+        search_bytes = _write_search(site_dir, site, towns, history, zones, area_zones)
+        index, index_bytes = _write_area_index(site_dir, history, towns)
         built = (
             datetime.fromisoformat(site["generated_iso"])
             .astimezone(DUBLIN)
             .strftime("%Y-%m-%dT%H:%M")
         )
-        for county in all_counties:
-            slug = county_slug(county)
-            areas = by_county.get(county, [])
-            events = county_events(history.get(county, {}))
-            body = county_page_html(
-                county,
-                site["counties"][county] | county_data[county],
-                areas,
-                events,
-                site["months"],
-                all_counties,
-                built[:10],
-                notice_text.get(county),
-                built,
-                counted_elsewhere.get(county),
-            )
-            page = page_html(
-                COUNTY_HTML,
-                {
-                    "FEED": f"../{FEED_DIR}/{slug}.xml",
-                    "TITLE": html.escape(
-                        f"Co. {county} water supply disruptions - Uisce Éireann notices"
-                    ),
-                    # The counts and the listing now agree, but the order still
-                    # matters: the record first, what the page holds after it, so
-                    # a snippet truncated by width leaves a true sentence.
-                    "DESC": html.escape(
-                        f"Co. {county}: {len(events):,} Uisce Éireann "
-                        f"notice{'' if len(events) == 1 else 's'} across {len(areas):,} "
-                        f"area{'' if len(areas) == 1 else 's'} - water outages, boil "
-                        f"notices, restrictions and works. Month-by-month totals and "
-                        f"every notice published."
-                    ),
-                    "CANONICAL": f"{BASE_URL}/{COUNTY_DIR}/{slug}.html",
-                    "BODY": body,
-                },
-            )
-            (county_dir / f"{slug}.html").write_text(page)
-            county_bytes += len(page.encode())
-            pages.append(f"{COUNTY_DIR}/{slug}.html")
-        n_county_pages = len(all_counties)
-
-        # One page per area that names a place - see area_has_page. Written from
-        # the history that is already in hand, so this costs a render and no new
-        # arithmetic; the app's area view reads the same events out of the shard.
-        for county, areas in index:
-            for code, name, pop, _count in areas:
-                if not area_has_page(code):
-                    continue
-                events = history.get(county, {}).get(code, {}).get("events", [])
-                rel = area_path(county, name)
-                path = site_dir / rel
-                path.parent.mkdir(parents=True, exist_ok=True)
-                page = page_html(
-                    AREA_HTML,
-                    {
-                        "FEED": f"../../{FEED_DIR}/{county_slug(county)}.xml",
-                        "TITLE": html.escape(f"{name}, Co. {county} - water outages and notices"),
-                        "DESC": html.escape(
-                            f"{name}, Co. {county}"
-                            + (f" - {pop:,} people" if pop is not None else "")
-                            + f". {len(events):,} Uisce Éireann "
-                            f"notice{'' if len(events) == 1 else 's'} published here: "
-                            f"water outages, boil notices, restrictions and works, "
-                            f"every one of them, newest first."
-                        ),
-                        "CANONICAL": f"{BASE_URL}/{rel}",
-                        "BODY": area_page_html(
-                            county,
-                            name,
-                            pop,
-                            events,
-                            county_data[county]["towns"].get(code, {}).get("months"),
-                            site["months"],
-                            sorted(
-                                (zones[z]["name"], zone_path(zones[z]["name"]))
-                                for z in area_zones.get((county, code), ())
-                                if z in zones
-                            ),
-                            built[:10],
-                        ),
-                    },
-                )
-                path.write_text(page)
-                area_bytes += len(page.encode())
-                pages.append(rel)
-                n_area_pages += 1
+        n_county_pages, county_bytes = _write_county_pages(
+            site_dir,
+            site,
+            index,
+            history,
+            county_data,
+            notice_text,
+            counted_elsewhere,
+            built,
+            pages,
+        )
+        n_area_pages, area_bytes = _write_area_pages(
+            site_dir, site, index, history, county_data, zones, area_zones, built, pages
+        )
 
         if zones:
             n_zone_pages, zone_bytes = _write_zone_pages(
@@ -3245,6 +3054,248 @@ def write_site(site, site_dir, towns=None):
         "zone_cells": zone_cells_written,
         "sitemap_urls": len(pages),
     }
+
+
+def _write_index(site_dir, site, first, zones):
+    # the noscript fallback: the county pages carry the same figures statically
+    county_links = " · ".join(
+        f'<a href="{COUNTY_DIR}/{county_slug(c)}.html">{html.escape(c)}</a>'
+        for c in sorted(site["counties"])
+    )
+    (site_dir / "index.html").write_text(
+        page_html(
+            SITE_HTML,
+            {
+                "CANONICAL": f"{BASE_URL}/",
+                "COUNTY-LINKS": county_links,
+                "FIRST-RENDER": first,
+                "ZONE-V": html.escape(site.get("generated", "")),
+                "ZONEFIND": ZONEFIND_JS.read_text() if zones else "",
+            },
+        )
+    )
+
+
+def _write_feeds(site_dir, site, feed):
+    """Atom feeds, national and one per county; returns {"feeds": their bytes}."""
+    sizes = {"feeds": 0}
+    feed_dir = site_dir / FEED_DIR
+    feed_dir.mkdir(exist_ok=True)
+    # the national feed is the newest of every county's, so a county's own can
+    # never carry a notice the national one skipped
+    national = sorted(
+        (e for entries in feed.values() for e in entries),
+        key=lambda e: (e["seen"], e["ref"]),
+        reverse=True,
+    )[:FEED_SHOWN]
+    feeds = [("feed.xml", "Irish water supply disruptions", national)] + [
+        (f"{FEED_DIR}/{county_slug(c)}.xml", f"Co. {c} water supply disruptions", feed.get(c, []))
+        for c in site["counties"]
+    ]
+    for path, title, entries in feeds:
+        doc = atom_feed(title, path, entries, site["generated_iso"])
+        (site_dir / path).write_text(doc)
+        sizes["feeds"] += len(doc.encode())
+    return sizes
+
+
+def _write_shards(site_dir, site, history, county_data):
+    """Two shards per county; returns (history shard bytes, county shard bytes)."""
+    shard_bytes = county_shard_bytes = 0
+    for name, sub, payload in (
+        ("UISCE_HISTORY", HISTORY_DIR, history),
+        ("UISCE_COUNTY", COUNTY_SHARD_DIR, county_data),
+    ):
+        shard_dir = site_dir / sub
+        shard_dir.mkdir(exist_ok=True)
+        for county in site["counties"]:
+            # keyed by the county's real name, so the page never has to invert
+            # the slug; the ||= guard makes a shard self-sufficient and
+            # order-independent
+            body = (
+                f"window.{name} = window.{name} || {{}};\n"
+                f"window.{name}[{json.dumps(county)}] = "
+                f"{json.dumps(payload.get(county, {}))};"
+            )
+            (shard_dir / f"{county_slug(county)}.js").write_text(body)
+            if sub == HISTORY_DIR:
+                shard_bytes += len(body.encode())
+            else:
+                county_shard_bytes += len(body.encode())
+    return shard_bytes, county_shard_bytes
+
+
+def _write_search(site_dir, site, towns, history, zones, area_zones):
+    # The search index: every Census settlement, noticed or not, so a
+    # reader finds their town even when it has never had a notice. Fetched
+    # by bindSearch on the first keystroke, never in the initial payload.
+    #
+    # An entry is `[name, slug]` where the area has a page and a bare name
+    # where it does not, which is what lets a hit be a link straight to it.
+    # The gate is the payload's own slug rather than area_has_page: 904
+    # names are eligible but only the ones with notices get a page built,
+    # and the difference would be a search result that 404s.
+    names = defaultdict(set)
+    for code, name in towns.name.items():
+        county = towns.county[code]
+        if county not in site["counties"]:
+            continue
+        # the history, not the breakdown: an area whose every notice is still
+        # ahead has no month row, but its page is built all the same
+        area = history.get(county, {}).get(code) or {}
+        if "slug" in area:
+            in_zones = sorted(
+                zones[z]["name"] for z in area_zones.get((county, code), ()) if z in zones
+            )
+            names[county].add((name, area["slug"], *([tuple(in_zones)] if in_zones else [])))
+        else:
+            names[county].add(name)
+    for zone in zones.values():
+        if zone["county"] in site["counties"]:
+            names[zone["county"]].add((zone["name"], zone_path(zone["name"])))
+
+    def entry(item):
+        return item if isinstance(item, str) else [*item[:2], *map(list, item[2:])]
+
+    def by_name(item):
+        return item if isinstance(item, str) else item[0]
+
+    # UISCE_PLACES, not UISCE_SEARCH: search.js is fetched lazily, so a tab
+    # opened before a deploy pairs its own inlined ui.js with the current
+    # file. The entries carry a slug now, and the old searchHits calls
+    # toLowerCase on them - renaming with the shape means that reader gets
+    # the box's own "unavailable, try reloading" rather than a dropdown
+    # stuck on "Searching".
+    search = (
+        "window.UISCE_PLACES = "
+        + statusui.dumps(
+            {c: [entry(e) for e in sorted(v, key=by_name)] for c, v in sorted(names.items())}
+        )
+        + ";"
+    )
+    (site_dir / "search.js").write_text(search)
+    search_bytes = len(search.encode())
+    return search_bytes
+
+
+def _write_area_index(site_dir, history, towns):
+    index = area_index(history, towns)
+    page = page_html(
+        AREAS_HTML,
+        {"AREAS": _area_index_html(index), "CANONICAL": f"{BASE_URL}/areas.html"},
+    )
+    (site_dir / "areas.html").write_text(page)
+    index_bytes = len(page.encode())
+    return index, index_bytes
+
+
+def _write_county_pages(
+    site_dir, site, index, history, county_data, notice_text, counted_elsewhere, built, pages
+):
+    """c/<county>.html for every county; appends their paths to `pages` and returns
+    (county pages written, their bytes)."""
+    county_bytes = 0
+    # The indexable surface, one page per county in the payload — the same
+    # set the shards cover, so a county the app can route to is always a
+    # county a search result can land on. A county with no notice at all is
+    # absent from both, and has no page rather than an empty one; every one
+    # of the 26 has had notices since collection began.
+    county_dir = site_dir / COUNTY_DIR
+    county_dir.mkdir(exist_ok=True)
+    by_county = dict(index)
+    all_counties = sorted(site["counties"])
+    for county in all_counties:
+        slug = county_slug(county)
+        areas = by_county.get(county, [])
+        events = county_events(history.get(county, {}))
+        body = county_page_html(
+            county,
+            site["counties"][county] | county_data[county],
+            areas,
+            events,
+            site["months"],
+            all_counties,
+            built[:10],
+            notice_text.get(county),
+            built,
+            counted_elsewhere.get(county),
+        )
+        page = page_html(
+            COUNTY_HTML,
+            {
+                "FEED": f"../{FEED_DIR}/{slug}.xml",
+                "TITLE": html.escape(
+                    f"Co. {county} water supply disruptions - Uisce Éireann notices"
+                ),
+                # The counts and the listing now agree, but the order still
+                # matters: the record first, what the page holds after it, so
+                # a snippet truncated by width leaves a true sentence.
+                "DESC": html.escape(
+                    f"Co. {county}: {len(events):,} Uisce Éireann "
+                    f"notice{'' if len(events) == 1 else 's'} across {len(areas):,} "
+                    f"area{'' if len(areas) == 1 else 's'} - water outages, boil "
+                    f"notices, restrictions and works. Month-by-month totals and "
+                    f"every notice published."
+                ),
+                "CANONICAL": f"{BASE_URL}/{COUNTY_DIR}/{slug}.html",
+                "BODY": body,
+            },
+        )
+        (county_dir / f"{slug}.html").write_text(page)
+        county_bytes += len(page.encode())
+        pages.append(f"{COUNTY_DIR}/{slug}.html")
+    n_county_pages = len(all_counties)
+    return n_county_pages, county_bytes
+
+
+def _write_area_pages(site_dir, site, index, history, county_data, zones, area_zones, built, pages):
+    n_area_pages = area_bytes = 0
+    # One page per area that names a place - see area_has_page. Written from
+    # the history that is already in hand, so this costs a render and no new
+    # arithmetic; the app's area view reads the same events out of the shard.
+    for county, areas in index:
+        for code, name, pop, _count in areas:
+            if not area_has_page(code):
+                continue
+            events = history.get(county, {}).get(code, {}).get("events", [])
+            rel = area_path(county, name)
+            path = site_dir / rel
+            path.parent.mkdir(parents=True, exist_ok=True)
+            page = page_html(
+                AREA_HTML,
+                {
+                    "FEED": f"../../{FEED_DIR}/{county_slug(county)}.xml",
+                    "TITLE": html.escape(f"{name}, Co. {county} - water outages and notices"),
+                    "DESC": html.escape(
+                        f"{name}, Co. {county}"
+                        + (f" - {pop:,} people" if pop is not None else "")
+                        + f". {len(events):,} Uisce Éireann "
+                        f"notice{'' if len(events) == 1 else 's'} published here: "
+                        f"water outages, boil notices, restrictions and works, "
+                        f"every one of them, newest first."
+                    ),
+                    "CANONICAL": f"{BASE_URL}/{rel}",
+                    "BODY": area_page_html(
+                        county,
+                        name,
+                        pop,
+                        events,
+                        county_data[county]["towns"].get(code, {}).get("months"),
+                        site["months"],
+                        sorted(
+                            (zones[z]["name"], zone_path(zones[z]["name"]))
+                            for z in area_zones.get((county, code), ())
+                            if z in zones
+                        ),
+                        built[:10],
+                    ),
+                },
+            )
+            path.write_text(page)
+            area_bytes += len(page.encode())
+            pages.append(rel)
+            n_area_pages += 1
+    return n_area_pages, area_bytes
 
 
 def _write_zone_pages(site_dir, zones, unzoned, history, towns, pages, version):
