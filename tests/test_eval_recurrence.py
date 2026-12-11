@@ -12,14 +12,14 @@ class TestPlain:
 class TestScore:
     def _file(self, tmp_path, rows, fieldnames=FIELDNAMES):
         path = tmp_path / "recurrence_review_2026-08-02.csv"
-        with open(path, "w", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=fieldnames)
-            w.writeheader()
-            for r in rows:
-                w.writerow({k: r.get(k, "") for k in fieldnames})
+        with open(path, "w", newline="") as csv_file:
+            writer = csv.DictWriter(csv_file, fieldnames=fieldnames)
+            writer.writeheader()
+            for row in rows:
+                writer.writerow({k: row.get(k, "") for k in fieldnames})
         return path
 
-    def _row(self, **kw):
+    def _row(self, **fields):
         base = {
             "case_id": 1,
             "reference_num": "CAR1",
@@ -28,7 +28,7 @@ class TestScore:
             "effect": "downgraded to restriction",
             "human_verdict": "",
         }
-        return base | kw
+        return base | fields
 
     def test_reports_nothing_labelled(self, tmp_path, capsys):
         path = self._file(tmp_path, [self._row()])

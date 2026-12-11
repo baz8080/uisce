@@ -14,10 +14,10 @@ from pathlib import Path
 SITE_HTML = (Path(__file__).resolve().parent.parent / "src" / "uisce" / "site.html").read_text()
 
 
-def _view(fn, until):
+def _view(start, until):
     """The body of one render function, so a claim about the county view cannot
     be satisfied by wording that only appears in the area view."""
-    body = SITE_HTML[SITE_HTML.index(fn) :]
+    body = SITE_HTML[SITE_HTML.index(start) :]
     return body[: body.index(until)]
 
 

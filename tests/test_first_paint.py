@@ -14,7 +14,7 @@ APP = SITE_HTML.read_text()
 HEAD = APP[: APP.index("</head>")]
 
 
-def _fn(name):
+def _js_function(name):
     body = APP[APP.index(f"function {name}(") :]
     return body[: body.index("\n}\n")]
 
@@ -37,13 +37,13 @@ def test_what_the_first_render_fills_or_pushes_is_marked():
 
 
 def test_render_releases_the_page_before_it_measures_the_month_strip():
-    body = _fn("render")
+    body = _js_function("render")
     assert "pending(shardPending());" in body
     assert body.index("pending(shardPending());") < body.index("revealMonthTab(")
 
 
 def test_only_the_view_whose_own_shard_is_loading_holds_the_footer():
-    body = _fn("shardPending")
+    body = _js_function("shardPending")
     assert 'HISTORY_STATE[areaCounty] === "loading"' in body
     assert 'COUNTY_STATE[county] === "loading"' in body
 

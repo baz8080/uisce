@@ -98,9 +98,9 @@ class TestThePath:
 
 class TestRepeatSpots:
     def test_two_notices_within_200_m_are_a_spot(self):
-        a, b = (52.0, -7.0), (52.0015, -7.0)
-        assert km_apart(a, b) < SPOT_KM
-        [(_centre, _coords, keys)] = repeat_spots([(a, "R1"), (b, "R2")])
+        here, nearby = (52.0, -7.0), (52.0015, -7.0)
+        assert km_apart(here, nearby) < SPOT_KM
+        [(_centre, _coords, keys)] = repeat_spots([(here, "R1"), (nearby, "R2")])
         assert keys == {"R1", "R2"}
 
     def test_one_notice_pinned_twice_is_not(self):
@@ -359,8 +359,8 @@ class TestWhichZoneAmIIn:
             ("", ""),
             ("Testzone", "z/testzone.html"),
         ]
-        n, total, largest = written
-        assert n >= 1 and 0 < largest <= total
+        cells, total, largest = written
+        assert cells >= 1 and 0 < largest <= total
 
 
 # the zone beside the default pin is run from Kilkenny

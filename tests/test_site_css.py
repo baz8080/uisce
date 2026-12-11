@@ -71,7 +71,7 @@ SPARES_UNTIL_FOUND = ':not([hidden="until-found"])'
 SIMPLE = r"\*|#[\w-]+|\.[\w-]+|\[[^\]]*\]|:not\([^)]*\)|::?[\w-]+|[a-zA-Z][\w-]*"
 
 
-def _matches(sel, el):
+def _matches(sel, element):
     """Does `sel` select `el`?
 
     Only the subject — the last compound selector — is read; an ancestor or
@@ -83,10 +83,10 @@ def _matches(sel, el):
         if simple == "*":
             continue
         if simple.startswith("#"):
-            if simple[1:] != el.get("id"):
+            if simple[1:] != element.get("id"):
                 return False
         elif simple.startswith("."):
-            if simple[1:] not in el.get("classes", ()):
+            if simple[1:] not in element.get("classes", ()):
                 return False
         elif simple.startswith("["):
             # the only attribute either page selects on
@@ -96,7 +96,7 @@ def _matches(sel, el):
             continue  # these pages set plain `hidden`, never until-found
         elif simple.startswith(":"):
             return False  # :hover, :focus-visible — not a resting state
-        elif simple != el.get("tag"):
+        elif simple != element.get("tag"):
             return False
     return True
 
@@ -109,13 +109,13 @@ def _specificity(sel):
     )
 
 
-def _winning(rules, el, media):
+def _winning(rules, element, media):
     """The value the cascade gives `el` in `media`, or None where no author rule
     applies — for `display`, that is where the UA stylesheet's
     `[hidden] { display: none }` stands."""
     best, winner = None, None
     for order, (sel, value, important, rule_media) in enumerate(rules):
-        if rule_media not in (None, media) or not _matches(sel, el):
+        if rule_media not in (None, media) or not _matches(sel, element):
             continue
         key = (important, _specificity(sel), order)
         if best is None or key > best:
@@ -130,11 +130,11 @@ def _contexts(rules):
 
 def _assert_hidden_stays_hidden(path, elements):
     rules = _rules(_stylesheet(path))
-    for el in elements:
+    for element in elements:
         for media in _contexts(rules):
-            display = _winning(rules, el, media)
+            display = _winning(rules, element, media)
             assert display in (None, "none"), (
-                f"{path.name}: {el} is display:{display} while [hidden] is set"
+                f"{path.name}: {element} is display:{display} while [hidden] is set"
                 f"{'' if media is None else ' under ' + media}"
                 " — the UA rule for the hidden attribute needs an author rule to"
                 " beat this one, or the element stays on screen"

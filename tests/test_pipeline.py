@@ -202,7 +202,7 @@ class LiveFeed:
         if params.get("returnCountOnly"):
             return FakeResponse({"count": len(self.ids)})
         after = int(re.fullmatch(r"OBJECTID > (-?\d+)", params["where"]).group(1))
-        n = min(params["resultRecordCount"], self.cap or params["resultRecordCount"])
+        page_size = min(params["resultRecordCount"], self.cap or params["resultRecordCount"])
         # storage order unless asked, and a server that ignores the ask
         by_key = params.get("orderByFields") == "OBJECTID" and self.ordered
         rest = [i for i in (sorted(self.ids) if by_key else self.ids) if i > after]
@@ -211,8 +211,8 @@ class LiveFeed:
             self.after_first_page(self)
         return FakeResponse(
             {
-                "features": [{"attributes": {"OBJECTID": i}} for i in rest[:n]],
-                "exceededTransferLimit": len(rest) > n,
+                "features": [{"attributes": {"OBJECTID": i}} for i in rest[:page_size]],
+                "exceededTransferLimit": len(rest) > page_size,
             }
         )
 

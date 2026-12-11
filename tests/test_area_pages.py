@@ -67,9 +67,9 @@ class TestWhichAreasGetOne:
         file changes shape these move, and the choice deserves re-making rather
         than inheriting."""
         codes = {}
-        with open(SA_TOWNS_PATH, newline="", encoding="utf-8") as fh:
-            for r in csv.DictReader(fh):
-                codes.setdefault(r["town_code"], (r["town_name"], r["town_county"]))
+        with open(SA_TOWNS_PATH, newline="", encoding="utf-8") as csv_file:
+            for row in csv.DictReader(csv_file):
+                codes.setdefault(row["town_code"], (row["town_name"], row["town_county"]))
         assert len(codes) == 3717
         assert sum(1 for c in codes if area_has_page(c)) == 904
         assert sum(1 for c in codes if c.startswith("ed:")) == 2808
@@ -80,9 +80,9 @@ class TestWhichAreasGetOne:
         """A code is not a filename, so the path is keyed on county and name.
         Name alone is not enough — 185 repeat across counties."""
         codes = {}
-        with open(SA_TOWNS_PATH, newline="", encoding="utf-8") as fh:
-            for r in csv.DictReader(fh):
-                codes.setdefault(r["town_code"], (r["town_name"], r["town_county"]))
+        with open(SA_TOWNS_PATH, newline="", encoding="utf-8") as csv_file:
+            for row in csv.DictReader(csv_file):
+                codes.setdefault(row["town_code"], (row["town_name"], row["town_county"]))
         paths = [
             area_path(county, name) for code, (name, county) in codes.items() if area_has_page(code)
         ]
@@ -137,15 +137,21 @@ class TestThePage:
         assert "Burst Water Main - Carlow" in page
         assert "1,000 people" in page
 
-    @pytest.mark.parametrize("n,expected", [(2, "1 other area,"), (4, "3 other areas,")])
-    def test_it_says_when_a_notice_is_listed_in_more_than_one_area(self, n, expected):
+    @pytest.mark.parametrize("area_count,expected", [(2, "1 other area,"), (4, "3 other areas,")])
+    def test_it_says_when_a_notice_is_listed_in_more_than_one_area(self, area_count, expected):
         """One event published as pins in several areas appears in each of their
         histories. Meeting the same burst twice reads as double-counting unless
         the row says so — the app's area view carries the same note.
 
         The fixture corpus has one area, so the rule is exercised on the
         renderer rather than end to end."""
-        event = {"ref": "R", "title": "Burst", "sev": "outage", "start": "2026-05-01", "areas": n}
+        event = {
+            "ref": "R",
+            "title": "Burst",
+            "sev": "outage",
+            "start": "2026-05-01",
+            "areas": area_count,
+        }
         assert expected in _events_html([event], listed_in="area")
 
     def test_a_row_prints_no_estimate_of_the_people_affected(self):
@@ -229,8 +235,8 @@ MONTHS = ["2026-04", "2026-05", "2026-06"]
 
 class TestTheDayBar:
     def test_a_notice_colours_its_first_charged_day_to_its_last(self):
-        [(ym, cells)] = area_bars([_notice(end="2026-05-03")], MONTHS, "2026-05-10")
-        assert ym == "2026-05" and len(cells) == 31
+        [(month_key, cells)] = area_bars([_notice(end="2026-05-03")], MONTHS, "2026-05-10")
+        assert month_key == "2026-05" and len(cells) == 31
         assert cells[:4] == ["outage", "outage", "outage", ""]
 
     def test_a_window_that_opens_after_publication_starts_the_colour_there(self):
