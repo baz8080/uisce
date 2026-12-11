@@ -2764,7 +2764,7 @@ def _day_cells(first, ndays, today, merged):
     days = []
     # Days the month has actually reached: neither before collection
     # began nor in the future. Counting "clear" over the whole month
-    # counts days that have not happened yet as clear — on 6 August a
+    # counts days that have not happened yet as clear: on 6 August a
     # county with four bad days out of six read "27/31 clear days".
     days_elapsed = clear_days = 0
     for day_index in range(ndays):
