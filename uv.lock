@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.14"
 
 [[package]]
@@ -203,7 +203,7 @@ wheels = [
 [[package]]
 name = "statusui"
 version = "0.1.0"
-source = { git = "https://github.com/baz8080/statusui#159e5be5da694186a3c9166d8717b2b8e31648e3" }
+source = { git = "https://github.com/baz8080/statusui#52495837cfdcc53ccabba06068eb5f5450e58632" }
 
 [[package]]
 name = "uisce"
