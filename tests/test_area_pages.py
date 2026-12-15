@@ -83,9 +83,7 @@ class TestWhichAreasGetOne:
         with open(SA_TOWNS_PATH, newline="", encoding="utf-8") as csv_file:
             for row in csv.DictReader(csv_file):
                 codes.setdefault(row["town_code"], (row["town_name"], row["town_county"]))
-        paths = [
-            area_path(county, name) for code, (name, county) in codes.items() if area_has_page(code)
-        ]
+        paths = [area_path(county, name) for code, (name, county) in codes.items() if area_has_page(code)]
         assert len(set(paths)) == len(paths) == 904
         assert all(p.startswith("a/") and p.endswith(".html") for p in paths)
 
@@ -102,9 +100,7 @@ class TestThePage:
         _write(tmp_path)
         page = tmp_path / area_path("Carlow", "Testtown")
         assert page.exists()
-        assert f'<link rel="canonical" href="{BASE_URL}/a/carlow/testtown.html">' in (
-            page.read_text()
-        )
+        assert f'<link rel="canonical" href="{BASE_URL}/a/carlow/testtown.html">' in (page.read_text())
 
     def test_it_needs_no_javascript_to_say_anything(self, tmp_path):
         """The whole point of the page, and the same bar the county pages meet:
@@ -205,12 +201,9 @@ class TestThePage:
         page = (tmp_path / area_path("Carlow", "Testtown")).read_text()
         frag = re.search(r'href="\.\./\.\./index\.html(#[^"]*)"', page).group(1)
 
-        site_html = (
-            Path(__file__).resolve().parent.parent / "src" / "uisce" / "site.html"
-        ).read_text()
+        site_html = (Path(__file__).resolve().parent.parent / "src" / "uisce" / "site.html").read_text()
         routes = [
-            re.compile(pat.replace("\\/", "/"))
-            for pat in re.findall(r"location\.hash\.match\(/(.+?)/\)", site_html)
+            re.compile(pat.replace("\\/", "/")) for pat in re.findall(r"location\.hash\.match\(/(.+?)/\)", site_html)
         ]
         assert len(routes) == 2, "the router's patterns moved; this test reads them"
         assert any(r.match(frag) for r in routes), frag
@@ -306,6 +299,4 @@ class TestTheRestOfTheSite:
     def test_slug_matches_statusui_so_the_path_and_the_payload_agree(self):
         """The page is written at one and the app links to the other; a drift
         between them is a 404 nobody would notice until a reader hit it."""
-        assert area_path("Dublin", "Dún Laoghaire").endswith(
-            f"{statusui.slug('Dún Laoghaire')}.html"
-        )
+        assert area_path("Dublin", "Dún Laoghaire").endswith(f"{statusui.slug('Dún Laoghaire')}.html")

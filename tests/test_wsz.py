@@ -108,9 +108,7 @@ class FakeSession:
     def __init__(self, count, features=(), error=None, shapes=None):
         self.count, self.features, self.error = count, list(features), error
         self.shapes = (
-            shapes
-            if shapes is not None
-            else [layer_shape(f["attributes"]["SCHEME_COD"]) for f in self.features]
+            shapes if shapes is not None else [layer_shape(f["attributes"]["SCHEME_COD"]) for f in self.features]
         )
 
     def get(self, url, params, timeout):

@@ -13,15 +13,12 @@ EARLIER = "2026-11-30T16:30:00+00:00"
 def _db(served, gone, gone_earlier=0):
     conn = sqlite3.connect(":memory:")
     conn.execute(
-        "CREATE TABLE cases (id INTEGER PRIMARY KEY, start_date TEXT, status TEXT, "
-        "last_seen TEXT, vanished_at TEXT)"
+        "CREATE TABLE cases (id INTEGER PRIMARY KEY, start_date TEXT, status TEXT, last_seen TEXT, vanished_at TEXT)"
     )
     rows = [("2026-11-20T09:00:00+00:00", "Closed", THIS_BUILD, None)] * served
     rows += [("2026-07-03T09:00:00+00:00", "Open", EARLIER, THIS_BUILD)] * gone
     rows += [("2026-07-03T09:00:00+00:00", "Open", EARLIER, EARLIER)] * gone_earlier
-    conn.executemany(
-        "INSERT INTO cases (start_date, status, last_seen, vanished_at) VALUES (?, ?, ?, ?)", rows
-    )
+    conn.executemany("INSERT INTO cases (start_date, status, last_seen, vanished_at) VALUES (?, ?, ?, ?)", rows)
     return conn
 
 
@@ -46,10 +43,7 @@ class TestVanished:
 def _site(rates):
     """A payload of one county whose months carry `rates`; None is a month not seen whole."""
     months = [f"2026-{m:02d}" for m in range(5, 5 + len(rates))]
-    figures = {
-        ym: {"supply_notices": 100, "planned": 40, "supply_per_100km": rate}
-        for ym, rate in zip(months, rates)
-    }
+    figures = {ym: {"supply_notices": 100, "planned": 40, "supply_per_100km": rate} for ym, rate in zip(months, rates)}
     return {"months": months, "national": figures, "counties": {"Carlow": {"months": figures}}}
 
 
@@ -111,9 +105,7 @@ class TestOpeningIssues:
         assert "--label data-check" in create and "--assignee someone" in create
 
     def test_a_finding_already_raised_is_not_raised_again_even_if_closed(self, tmp_path):
-        out, calls = self._run(
-            tmp_path, ["Data check: seen", "Data check: a new one"], existing=["Data check: seen"]
-        )
+        out, calls = self._run(tmp_path, ["Data check: seen", "Data check: a new one"], existing=["Data check: seen"])
         assert "already raised: Data check: seen" in out
         assert [call for call in calls if call.startswith("issue list")] == [
             "issue list --state all --label data-check --limit 1000 --json title --jq .[].title"

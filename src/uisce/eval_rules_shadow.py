@@ -71,15 +71,11 @@ def run(argv=None):
     # compare the rules with themselves
     with open(JSONL_PATH) as jsonl:
         by_case, _ = readable_latest(
-            r
-            for r in (json.loads(line) for line in jsonl if line.strip())
-            if r.get("model") == MODEL_NAME
+            r for r in (json.loads(line) for line in jsonl if line.strip()) if r.get("model") == MODEL_NAME
         )
 
     conn = sqlite3.connect(DB_PATH)
-    rows = conn.execute(
-        "SELECT id, start_date, description FROM cases WHERE description IS NOT NULL"
-    ).fetchall()
+    rows = conn.execute("SELECT id, start_date, description FROM cases WHERE description IS NOT NULL").fetchall()
     conn.close()
 
     started = time.monotonic()
@@ -115,13 +111,8 @@ def run(argv=None):
     for kind, cases in outcomes.items():
         for _, record, _, _ in cases:
             source = record.get("end_source") or "?"
-            per_class.setdefault(
-                source, {"agree": 0, "disagree": 0, "recurrence": 0, "abstain": 0}
-            )[kind] += 1
-    print(
-        f"\n{'LLM end_source':<26} {'agree':>7} {'disagree':>9} "
-        f"{'recurring':>10} {'abstain':>8} {'coverage':>9}"
-    )
+            per_class.setdefault(source, {"agree": 0, "disagree": 0, "recurrence": 0, "abstain": 0})[kind] += 1
+    print(f"\n{'LLM end_source':<26} {'agree':>7} {'disagree':>9} {'recurring':>10} {'abstain':>8} {'coverage':>9}")
     for source in sorted(per_class):
         tally = per_class[source]
         total = sum(tally.values())

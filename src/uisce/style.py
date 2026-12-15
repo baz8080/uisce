@@ -96,11 +96,7 @@ def bound_names(tree):
     """(line, name, kind) for every name the code binds outside a comprehension or lambda."""
 
     def targets(node):
-        return [
-            (n.lineno, n.id)
-            for n in ast.walk(node)
-            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
-        ]
+        return [(n.lineno, n.id) for n in ast.walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
 
     for node in ast.walk(tree):
         if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):

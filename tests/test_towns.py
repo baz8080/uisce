@@ -184,9 +184,7 @@ class TestAreaRows:
     def test_an_unsettled_small_area_is_grouped_around_its_electoral_division(self):
         """Not bare "Celbridge": that Electoral Division is the parish around the
         town, and the town has its own row on the same page."""
-        rows = area_rows(
-            [_small_area("a", electoral_division="CELBRIDGE", county="KILDARE")], {}, {}, {}
-        )
+        rows = area_rows([_small_area("a", electoral_division="CELBRIDGE", county="KILDARE")], {}, {}, {})
         assert rows == [("a", "ed:Kildare:Celbridge", "Around Celbridge", "Kildare")]
 
     def test_a_straddling_settlement_keeps_one_county_across_both_sides(self):
@@ -214,9 +212,7 @@ class TestCheckPopulations:
         assert wrong == [("T1", 19999, 20000)]
 
     def test_the_saps_state_total_row_is_not_mistaken_for_a_settlement(self):
-        _, wrong = check_populations(
-            {"a": "T1"}, {"a": 20000}, {"T1": 20000, "Ireland": 5_149_139}, {"T1"}
-        )
+        _, wrong = check_populations({"a": "T1"}, {"a": 20000}, {"T1": 20000, "Ireland": 5_149_139}, {"T1"})
         assert wrong == []
 
     def test_a_split_settlement_is_not_checked_against_its_old_code(self):
@@ -260,9 +256,7 @@ class TestFetchSmallAreas:
         class Session:
             def get(self, url, params, timeout):
                 assert params["returnCentroid"] == "true" and params["outSR"] == "4326"
-                return type(
-                    "R", (), {"raise_for_status": lambda self: None, "json": lambda self: page}
-                )()
+                return type("R", (), {"raise_for_status": lambda self: None, "json": lambda self: page})()
 
         monkeypatch.setattr(towns, "PAGE_SIZE", 10)
         got = list(fetch_small_areas(Session()))

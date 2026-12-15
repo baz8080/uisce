@@ -156,14 +156,12 @@ def unreadable_fields(result):
     fields = [
         f
         for f in ("local_time", "window_open", "window_close")
-        if result.get(f) is not None
-        and not (isinstance(result[f], str) and _CLOCK.fullmatch(result[f]))
+        if result.get(f) is not None and not (isinstance(result[f], str) and _CLOCK.fullmatch(result[f]))
     ]
     fields += [
         f
         for f in ("local_date", "window_first_date")
-        if result.get(f) is not None
-        and not (isinstance(result[f], str) and _is_iso_date(result[f]))
+        if result.get(f) is not None and not (isinstance(result[f], str) and _is_iso_date(result[f]))
     ]
     return fields
 
@@ -183,9 +181,7 @@ def readable_latest(records):
         if current is None or record["inferred_at"] > current["inferred_at"]:
             pick[record["case_id"]] = record
     newer = [
-        r
-        for case_id, r in bad.items()
-        if case_id not in latest or r["inferred_at"] > latest[case_id]["inferred_at"]
+        r for case_id, r in bad.items() if case_id not in latest or r["inferred_at"] > latest[case_id]["inferred_at"]
     ]
     return latest, newer
 
@@ -214,16 +210,12 @@ def is_current(state, description):
         return False
     digest, version, model = state
     return (
-        digest == hash_description(description)
-        and version == PROMPT_VERSION
-        and model in (MODEL_NAME, RULES_VERSION)
+        digest == hash_description(description) and version == PROMPT_VERSION and model in (MODEL_NAME, RULES_VERSION)
     )
 
 
 def cases_needing_inference(conn, last_state_by_case_id, force=False):
-    cur = conn.execute(
-        "SELECT id, start_date, description FROM cases WHERE description IS NOT NULL"
-    )
+    cur = conn.execute("SELECT id, start_date, description FROM cases WHERE description IS NOT NULL")
     return [
         {"id": case_id, "start_date": start_date, "description": description}
         for case_id, start_date, description in cur
@@ -284,14 +276,8 @@ def _normalise(result):
     if result.get("window_close") == "24:00":
         result["window_close"] = "00:00"
     local_date = result.get("local_date")
-    if (
-        result.get("local_time") == "24:00"
-        and isinstance(local_date, str)
-        and _is_iso_date(local_date)
-    ):
-        result["local_date"] = (
-            date.fromisoformat(result["local_date"]) + timedelta(days=1)
-        ).isoformat()
+    if result.get("local_time") == "24:00" and isinstance(local_date, str) and _is_iso_date(local_date):
+        result["local_date"] = (date.fromisoformat(result["local_date"]) + timedelta(days=1)).isoformat()
         result["local_time"] = "00:00"
     return result
 
@@ -337,9 +323,7 @@ def run(argv=None):
         action="store_true",
         help="re-infer every case, even if description and prompt version match",
     )
-    parser.add_argument(
-        "--limit", type=int, default=None, help="stop after N cases (useful on slow local hardware)"
-    )
+    parser.add_argument("--limit", type=int, default=None, help="stop after N cases (useful on slow local hardware)")
     parser.add_argument(
         "--rules-only",
         action="store_true",
@@ -353,8 +337,7 @@ def run(argv=None):
     if args.limit is not None:
         cases = cases[: args.limit]
     print(
-        f"{len(cases)} cases to process ({RULES_VERSION} first, "
-        f"falling back to {MODEL_NAME} prompt v{PROMPT_VERSION})"
+        f"{len(cases)} cases to process ({RULES_VERSION} first, falling back to {MODEL_NAME} prompt v{PROMPT_VERSION})"
     )
 
     # Rules first, LLM fallback (notes/rules-vs-llm-end-times.md). The session

@@ -128,9 +128,7 @@ def cases_ddl(sql_type=None):
     string is built so there is no snapshot to go stale.
     """
     sql_type = sql_type or (lambda name, declared: declared)
-    return ",\n                ".join(
-        f"{name} {sql_type(name, declared)}" for name, declared in CASE_COLUMNS.items()
-    )
+    return ",\n                ".join(f"{name} {sql_type(name, declared)}" for name, declared in CASE_COLUMNS.items())
 
 
 FIELD_MAP = {
@@ -300,8 +298,7 @@ def map_cases(cases_to_map):
         # later in store_cases). The feed uses '' and null interchangeably;
         # normalise to None so DB queries only need one representation.
         mapped_case = {
-            mapped: (None if attrs.get(source) == "" else attrs.get(source))
-            for source, mapped in FIELD_MAP.items()
+            mapped: (None if attrs.get(source) == "" else attrs.get(source)) for source, mapped in FIELD_MAP.items()
         }
 
         mapped_case["start_date"] = _epoch_ms_to_iso(mapped_case["start_date"])
@@ -532,8 +529,7 @@ def check_schema_version(conn, db_path=DB_PATH):
         return
     if version > SCHEMA_VERSION:
         raise RuntimeError(
-            f"{db_path} is schema v{version}, newer than this code's "
-            f"v{SCHEMA_VERSION}. Update the package."
+            f"{db_path} is schema v{version}, newer than this code's v{SCHEMA_VERSION}. Update the package."
         )
 
     columns = {row[1] for row in conn.execute("PRAGMA table_info(cases)")}
@@ -563,10 +559,7 @@ def store_cases(conn, cases, now=None):
     columns = ", ".join(DB_CASE_COLUMNS)
     updates = ", ".join(f"{c} = excluded.{c}" for c in DB_CASE_COLUMNS if c != "id")
 
-    rows = [
-        tuple(record[col] for col in DB_CASE_COLUMNS) + (now, now, record["start_date"])
-        for record in cases
-    ]
+    rows = [tuple(record[col] for col in DB_CASE_COLUMNS) + (now, now, record["start_date"]) for record in cases]
 
     # upsert rather than INSERT OR REPLACE so an existing row's first_seen
     # survives; last_seen advances on every download that includes the case.
@@ -617,8 +610,7 @@ def store_cases(conn, cases, now=None):
     cur.execute("DELETE FROM downloaded")
     cur.executemany("INSERT INTO downloaded VALUES (?)", [(r["id"],) for r in cases])
     cur.execute(
-        "UPDATE cases SET vanished_at = ? "
-        "WHERE vanished_at IS NULL AND id NOT IN (SELECT id FROM downloaded)",
+        "UPDATE cases SET vanished_at = ? WHERE vanished_at IS NULL AND id NOT IN (SELECT id FROM downloaded)",
         (now,),
     )
     vanished = cur.rowcount
@@ -906,9 +898,7 @@ def backfill_work_category(conn):
     the same discipline MIGRATIONS documents. Renaming a slug leaves stale
     values behind and needs its own migration."""
     rows = conn.execute("SELECT id, title FROM cases").fetchall()
-    updates = [
-        (rule.slug, case_id) for case_id, title in rows if (rule := classify_category(title))
-    ]
+    updates = [(rule.slug, case_id) for case_id, title in rows if (rule := classify_category(title))]
     conn.executemany("UPDATE cases SET work_category = ? WHERE id = ?", updates)
 
     unmatched = unmatched_categories(conn)
@@ -953,8 +943,7 @@ def backfill_reduced_pressure(conn):
     every other backfill.
     """
     rows = conn.execute(
-        "SELECT id, description FROM cases "
-        "WHERE description IS NOT NULL AND COALESCE(reduced_pressure, 0) = 0"
+        "SELECT id, description FROM cases WHERE description IS NOT NULL AND COALESCE(reduced_pressure, 0) = 0"
     ).fetchall()
     updates = [(case_id,) for case_id, description in rows if _PRESSURE_ONLY.search(description)]
     conn.executemany("UPDATE cases SET reduced_pressure = 1 WHERE id = ?", updates)
@@ -983,10 +972,7 @@ def skip_geocoding(cases, db_path=DB_PATH):
     db_path.parent.mkdir(parents=True, exist_ok=True)
     with sqlite3.connect(db_path) as conn:
         _create_geocode_cache_table(conn)
-        cached = {
-            (row[0], row[1])
-            for row in conn.execute("SELECT rounded_lat, rounded_lon FROM geocode_cache")
-        }
+        cached = {(row[0], row[1]) for row in conn.execute("SELECT rounded_lat, rounded_lon FROM geocode_cache")}
         missing = {(c["rounded_lat"], c["rounded_lon"]) for c in cases} - cached
         conn.executemany(
             _GEOCODE_INSERT,
@@ -1010,10 +996,7 @@ def backfill(db_path=DB_PATH):
     print(f"Set work_category for {categorised} cases from title categories")
     print(f"Overrode work_type for {overridden} cases from title categories")
     if pressure:
-        print(
-            f"Set reduced_pressure for {pressure} case(s) whose text describes "
-            "pressure, not supply loss"
-        )
+        print(f"Set reduced_pressure for {pressure} case(s) whose text describes pressure, not supply loss")
 
 
 def run(skip_geocode=False):
@@ -1030,10 +1013,7 @@ def run(skip_geocode=False):
     mapped_cases, unplaced = restore_pins(mapped_cases)
     if unplaced:
         # surfaced on the Actions run: these are live notices missing from the site
-        print(
-            f"::warning::{len(unplaced)} cases the feed has never pinned are left out "
-            f"until it does: {unplaced}"
-        )
+        print(f"::warning::{len(unplaced)} cases the feed has never pinned are left out until it does: {unplaced}")
     CASES_MAPPED_PATH.parent.mkdir(parents=True, exist_ok=True)
     CASES_MAPPED_PATH.write_text(json.dumps(mapped_cases, indent=2))
 

@@ -104,25 +104,16 @@ def summarise(records):
         per_class[rec["truth"][0]][outcome] += 1
 
     total = Counter()
-    print(
-        f"\n{'end_source (human truth)':<26} {'correct':>8} {'incorrect':>10} "
-        f"{'abstain':>8} {'accuracy':>9}"
-    )
+    print(f"\n{'end_source (human truth)':<26} {'correct':>8} {'incorrect':>10} {'abstain':>8} {'accuracy':>9}")
     for source in sorted(per_class):
         counts = per_class[source]
         total.update(counts)
         judged = counts["correct"] + counts["incorrect"]
         acc = f"{100 * counts['correct'] / judged:.0f}%" if judged else "n/a"
-        print(
-            f"{source:<26} {counts['correct']:>8} {counts['incorrect']:>10} "
-            f"{counts['abstain']:>8} {acc:>9}"
-        )
+        print(f"{source:<26} {counts['correct']:>8} {counts['incorrect']:>10} {counts['abstain']:>8} {acc:>9}")
     judged = total["correct"] + total["incorrect"]
     acc = f"{100 * total['correct'] / judged:.1f}%" if judged else "n/a"
-    print(
-        f"{'TOTAL':<26} {total['correct']:>8} {total['incorrect']:>10} "
-        f"{total['abstain']:>8} {acc:>9}"
-    )
+    print(f"{'TOTAL':<26} {total['correct']:>8} {total['incorrect']:>10} {total['abstain']:>8} {acc:>9}")
     if total["abstain"]:
         answered = judged
         print(
@@ -139,12 +130,8 @@ def run(argv=None):
         default=None,
         help="Labelled round file to replay (default: newest in data/eval)",
     )
-    parser.add_argument(
-        "--out", type=Path, default=None, help="Where to write the replay results CSV"
-    )
-    parser.add_argument(
-        "--limit", type=int, default=None, help="Replay only the first N labelled rows (smoke test)"
-    )
+    parser.add_argument("--out", type=Path, default=None, help="Where to write the replay results CSV")
+    parser.add_argument("--limit", type=int, default=None, help="Replay only the first N labelled rows (smoke test)")
     parser.add_argument(
         "--extractor",
         choices=("llm", "rules"),

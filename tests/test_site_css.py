@@ -142,9 +142,7 @@ def _assert_hidden_stays_hidden(path, elements):
 
 
 def test_a_hidden_rule_that_spares_until_found_still_hides_these_pages():
-    rules = _rules(
-        '[hidden]:not([hidden="until-found"]) { display: none !important; } #v { display: flex; }'
-    )
+    rules = _rules('[hidden]:not([hidden="until-found"]) { display: none !important; } #v { display: flex; }')
     assert _winning(rules, {"tag": "div", "id": "v"}, None) == "none"
     assert _specificity('[hidden]:not([hidden="until-found"])') == (0, 2, 0)
 
@@ -160,9 +158,7 @@ class TestHiddenViews:
         return ids
 
     def test_every_view_container_is_hidden_when_the_attribute_is_set(self):
-        _assert_hidden_stays_hidden(
-            SITE_HTML, [{"tag": "div", "id": vid} for vid in self._view_ids()]
-        )
+        _assert_hidden_stays_hidden(SITE_HTML, [{"tag": "div", "id": vid} for vid in self._view_ids()])
 
     def test_the_overview_still_reorders_itself_on_a_phone(self):
         # the flex column carries the narrow-screen ordering; the fix must not

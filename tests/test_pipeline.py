@@ -116,11 +116,7 @@ class TestMapCases:
 class TestRestorePins:
     def _db(self, tmp_path):
         db_path = tmp_path / "u.db"
-        cases = [
-            case_record(
-                id=1, full_lat=53.123456, full_lon=-6.5, rounded_lat=53.1235, rounded_lon=-6.5
-            )
-        ]
+        cases = [case_record(id=1, full_lat=53.123456, full_lon=-6.5, rounded_lat=53.1235, rounded_lon=-6.5)]
         skip_geocoding(cases, db_path)
         pipeline.create_db(cases, db_path)
         return db_path
@@ -249,9 +245,7 @@ class TestDownloadCases:
             now="2026-09-02T00:00:00+00:00",
         )
         return sorted(
-            i
-            for (i,) in conn.execute("SELECT id FROM cases WHERE vanished_at IS NOT NULL")
-            if i in set(feed.ids)
+            i for (i,) in conn.execute("SELECT id FROM cases WHERE vanished_at IS NOT NULL") if i in set(feed.ids)
         )
 
     def test_a_deletion_mid_download_loses_no_live_case(self):
@@ -286,12 +280,8 @@ class TestDownloadCases:
         assert pipeline.unvanished_cases(db_path) == 0
         assert not db_path.exists()
         conn = make_cases_table(sqlite3.connect(db_path))
-        pipeline.store_cases(
-            conn, [case_record(id=1, status="Open"), case_record(id=2, status="Closed")]
-        )
-        pipeline.store_cases(
-            conn, [case_record(id=2, status="Closed"), case_record(id=3, status="Open")]
-        )
+        pipeline.store_cases(conn, [case_record(id=1, status="Open"), case_record(id=2, status="Closed")])
+        pipeline.store_cases(conn, [case_record(id=2, status="Closed"), case_record(id=3, status="Open")])
         conn.commit()
         assert pipeline.unvanished_cases(db_path) == 2
 
@@ -428,15 +418,10 @@ class TestGeocodeAll:
 
     def test_consecutive_failures_trip_the_circuit_breaker(self, tmp_path, monkeypatch):
         monkeypatch.setattr(pipeline, "LOCATIONIQ_GEOCODE_SLEEP", 0)
-        cases = [
-            {"rounded_lat": 51.0 + i / 10, "rounded_lon": -8.1}
-            for i in range(pipeline.GEOCODE_CIRCUIT_BREAKER)
-        ]
+        cases = [{"rounded_lat": 51.0 + i / 10, "rounded_lon": -8.1} for i in range(pipeline.GEOCODE_CIRCUIT_BREAKER)]
 
         with pytest.raises(RuntimeError, match="looks down"):
-            geocode_all(
-                cases, "key", db_path=tmp_path / "test.db", session=GeocodeSession(fail=True)
-            )
+            geocode_all(cases, "key", db_path=tmp_path / "test.db", session=GeocodeSession(fail=True))
 
     def test_success_is_cached_and_not_refetched(self, tmp_path, monkeypatch):
         monkeypatch.setattr(pipeline, "LOCATIONIQ_GEOCODE_SLEEP", 0)
@@ -447,9 +432,7 @@ class TestGeocodeAll:
         assert session.calls == 1
 
         with sqlite3.connect(db_path) as conn:
-            row = conn.execute(
-                "SELECT rounded_lat, rounded_lon, county FROM geocode_cache"
-            ).fetchone()
+            row = conn.execute("SELECT rounded_lat, rounded_lon, county FROM geocode_cache").fetchone()
         assert row == (51.9, -8.1, "County Cork")
 
         # a second run resumes from the cache and makes no requests
@@ -464,9 +447,7 @@ class TestCategoryRulesTable:
         seen = {}
         for rule in CATEGORY_RULES:
             for variant in rule.variants:
-                assert variant not in seen, (
-                    f"{variant!r} is in both {seen.get(variant)} and {rule.slug}"
-                )
+                assert variant not in seen, f"{variant!r} is in both {seen.get(variant)} and {rule.slug}"
                 seen[variant] = rule.slug
 
     def test_slugs_are_unique(self):
@@ -708,9 +689,7 @@ def _cases_db(db_path, version=pipeline.SCHEMA_VERSION):
     """A DB carrying the declared `cases` schema at `version`, as create_db wrote
     it at the time. `version=0` is the pre-versioning shape: structurally v1 but
     unstamped."""
-    cols = ", ".join(
-        f"{c} TEXT" if c != "id" else "id INTEGER PRIMARY KEY" for c in pipeline.DB_CASE_COLUMNS
-    )
+    cols = ", ".join(f"{c} TEXT" if c != "id" else "id INTEGER PRIMARY KEY" for c in pipeline.DB_CASE_COLUMNS)
     extra = ["work_category TEXT", "first_seen TEXT", "last_seen TEXT"]
     if version >= 2:
         extra.append("closed_at TEXT")
@@ -737,9 +716,7 @@ def test_backfill_runs_standalone_on_existing_db(tmp_path):
     backfill(db_path=db_path)  # no network, adds the column and derives
 
     with sqlite3.connect(db_path) as conn:
-        rows = conn.execute(
-            "SELECT id, title, work_type, work_category FROM cases ORDER BY id"
-        ).fetchall()
+        rows = conn.execute("SELECT id, title, work_type, work_category FROM cases ORDER BY id").fetchall()
     assert rows == [
         (1, "Burst Water Main – Cork", "Unplanned", "burst_main"),
         (2, "Mains Flushing – Kerry", "Planned", "mains_flushing"),
@@ -801,15 +778,15 @@ class TestSchemaVersion:
         db_path = tmp_path / "v1.db"
         _cases_db(db_path, version=1)
         with sqlite3.connect(db_path) as conn:
-            conn.execute(
-                "INSERT INTO cases (id, title, status, first_seen) "
-                "VALUES (1, 'Burst', 'Closed', 'x')"
-            )
+            conn.execute("INSERT INTO cases (id, title, status, first_seen) VALUES (1, 'Burst', 'Closed', 'x')")
         with sqlite3.connect(db_path) as conn:
             pipeline.check_schema_version(conn, db_path)
-            assert conn.execute(
-                "SELECT title, status, first_seen, closed_at FROM cases"
-            ).fetchone() == ("Burst", "Closed", "x", None)
+            assert conn.execute("SELECT title, status, first_seen, closed_at FROM cases").fetchone() == (
+                "Burst",
+                "Closed",
+                "x",
+                None,
+            )
 
     def test_unstamped_but_structurally_v1_db_is_migrated(self, tmp_path):
         # DBs built before versioning began read as v0 but carry every v1
@@ -883,9 +860,7 @@ class TestSchemaIsDeclaredOnce:
         assert fixture == real
 
     def test_fed_and_stamped_columns_partition_the_schema(self):
-        assert set(pipeline.DB_CASE_COLUMNS) | pipeline.STAMPED_CASE_COLUMNS == set(
-            pipeline.CASE_COLUMNS
-        )
+        assert set(pipeline.DB_CASE_COLUMNS) | pipeline.STAMPED_CASE_COLUMNS == set(pipeline.CASE_COLUMNS)
         assert not set(pipeline.DB_CASE_COLUMNS) & pipeline.STAMPED_CASE_COLUMNS
 
     def test_the_v1_floor_is_the_schema_minus_what_migrations_can_add(self):
@@ -900,12 +875,8 @@ class TestSchemaIsDeclaredOnce:
         """The actual claim: one entry in CASE_COLUMNS plus a MIGRATIONS step is
         the whole edit. Nothing here is hand-listed, so if a fourth statement of
         the schema reappears, this fails."""
-        monkeypatch.setattr(
-            pipeline, "CASE_COLUMNS", {**pipeline.CASE_COLUMNS, "probe_col": "TEXT"}
-        )
-        monkeypatch.setattr(
-            pipeline, "MIGRATIONS", {**pipeline.MIGRATIONS, 4: {"probe_col": "TEXT"}}
-        )
+        monkeypatch.setattr(pipeline, "CASE_COLUMNS", {**pipeline.CASE_COLUMNS, "probe_col": "TEXT"})
+        monkeypatch.setattr(pipeline, "MIGRATIONS", {**pipeline.MIGRATIONS, 4: {"probe_col": "TEXT"}})
         monkeypatch.setattr(pipeline, "SCHEMA_VERSION", 4)
 
         db_path = tmp_path / "probe.db"
@@ -963,9 +934,7 @@ class TestLoadCasesSeenStamps:
         return make_cases_table(sqlite3.connect(":memory:"))
 
     def _record(self, **overrides):
-        return case_record(
-            **{"id": 1, "title": "Burst Water Main – Cork", "status": "Open", **overrides}
-        )
+        return case_record(**{"id": 1, "title": "Burst Water Main – Cork", "status": "Open", **overrides})
 
     def test_fresh_insert_stamps_first_and_last_seen(self):
         conn = self._conn()
@@ -982,9 +951,7 @@ class TestLoadCasesSeenStamps:
 
     def test_case_absent_from_download_keeps_stale_last_seen(self):
         conn = self._conn()
-        pipeline.store_cases(
-            conn, [self._record(), self._record(id=2)], now="2026-07-01T00:00:00+00:00"
-        )
+        pipeline.store_cases(conn, [self._record(), self._record(id=2)], now="2026-07-01T00:00:00+00:00")
         pipeline.store_cases(conn, [self._record()], now="2026-07-08T00:00:00+00:00")
         stale = conn.execute("SELECT last_seen FROM cases WHERE id = 2").fetchone()
         assert stale == ("2026-07-01T00:00:00+00:00",)
@@ -1002,9 +969,7 @@ class TestLoadCasesClosedAt:
         return conn.execute("SELECT closed_at FROM cases WHERE id = ?", (case_id,)).fetchone()[0]
 
     def _first_start(self, conn, case_id=1):
-        return conn.execute(
-            "SELECT first_start_date FROM cases WHERE id = ?", (case_id,)
-        ).fetchone()[0]
+        return conn.execute("SELECT first_start_date FROM cases WHERE id = ?", (case_id,)).fetchone()[0]
 
     def _start(self, conn, case_id=1):
         return conn.execute("SELECT start_date FROM cases WHERE id = ?", (case_id,)).fetchone()[0]
@@ -1105,9 +1070,7 @@ class TestLoadCasesVanishedAt:
 
     def test_absence_from_a_download_is_stamped_once(self):
         conn = self._conn()
-        pipeline.store_cases(
-            conn, [self._record(), self._record(id=2)], now="2026-07-01T00:00:00+00:00"
-        )
+        pipeline.store_cases(conn, [self._record(), self._record(id=2)], now="2026-07-01T00:00:00+00:00")
         assert pipeline.store_cases(conn, [self._record()], now="2026-07-08T00:00:00+00:00") == 1
         assert pipeline.store_cases(conn, [self._record()], now="2026-07-09T00:00:00+00:00") == 0
         assert self._vanished(conn, 1) is None
@@ -1151,9 +1114,7 @@ class TestBackfillReducedPressure:
         return conn
 
     def test_a_notice_describing_only_low_pressure_sets_the_flag(self):
-        conn = self._conn(
-            "A reservoir interruption may cause low pressure to Ballyduff and surrounding areas."
-        )
+        conn = self._conn("A reservoir interruption may cause low pressure to Ballyduff and surrounding areas.")
         assert pipeline.backfill_reduced_pressure(conn) == 1
         assert conn.execute("SELECT reduced_pressure FROM cases").fetchone()[0] == 1
 
@@ -1161,9 +1122,7 @@ class TestBackfillReducedPressure:
         """ "...low pressure AND supply disruptions" announces both, and the supply
         loss is the part that accrues. 100 cases say this; only 2 say pressure
         alone, so matching loosely here would reclassify fifty times too much."""
-        conn = self._conn(
-            "A reservoir interruption may cause low pressure and supply disruptions to Clonea."
-        )
+        conn = self._conn("A reservoir interruption may cause low pressure and supply disruptions to Clonea.")
         assert pipeline.backfill_reduced_pressure(conn) == 0
 
     def test_an_ordinary_supply_disruption_is_untouched(self):

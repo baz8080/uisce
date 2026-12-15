@@ -56,9 +56,7 @@ def test_a_name_that_reads_is_allowed(source):
 
 def test_only_changed_lines_are_held_to_it():
     source = "n = 1\nm = 2\n"
-    assert style.findings_in("x.py", source, {2}) == [
-        (2, "variable `m` is too short to say what it is")
-    ]
+    assert style.findings_in("x.py", source, {2}) == [(2, "variable `m` is too short to say what it is")]
 
 
 def test_a_comment_naming_the_owner_and_a_date_is_refused():

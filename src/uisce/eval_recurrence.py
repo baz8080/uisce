@@ -128,9 +128,7 @@ def consequential(db_path=DB_PATH, now=None):
                 "text_says_recurring": "yes" if event["says_recurring"] else "no",
                 "model_says_recurring": "yes" if event["window"] else "no",
                 "model_window": (
-                    f"{event['window'][0]}-{event['window'][1]} from {event['window'][2]}"
-                    if event["window"]
-                    else ""
+                    f"{event['window'][0]}-{event['window'][1]} from {event['window'][2]}" if event["window"] else ""
                 ),
                 "human_verdict": "",
                 "human_window": "",

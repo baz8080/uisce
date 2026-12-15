@@ -131,11 +131,7 @@ def bootstrap_ci(deltas, resamples=2000, seed=0):
 
 def summarise(records):
     def ok(layout, rnd=None):
-        return [
-            r
-            for r in records
-            if r["layout"] == layout and not r["error"] and (rnd is None or r["round"] == rnd)
-        ]
+        return [r for r in records if r["layout"] == layout and not r["error"] and (rnd is None or r["round"] == rnd)]
 
     print(
         f"\n{'layout':<8} {'round':>5} {'n':>4} {'median s':>9} {'mean s':>7} {'p90 s':>7} "
@@ -174,9 +170,7 @@ def summarise(records):
     deltas = [statistics.fmean(d) for d in per_case.values()]
     lo, hi = bootstrap_ci(deltas)
     faster = sum(d < 0 for d in deltas)
-    tok = statistics.fmean(
-        split["completion_tokens"] - user["completion_tokens"] for user, split in pairs
-    )
+    tok = statistics.fmean(split["completion_tokens"] - user["completion_tokens"] for user, split in pairs)
     print(f"\nPaired over {len(deltas)} cases ({len(pairs)} pairs), split minus user:")
     print(
         f"  seconds: mean {statistics.fmean(deltas):+.2f}  median "
@@ -185,10 +179,7 @@ def summarise(records):
     )
     print(
         f"  completion tokens: mean {tok:+.1f}   prompt tokens: mean "
-        f"{
-            statistics.fmean(
-                split['prompt_tokens'] - user['prompt_tokens'] for user, split in pairs
-            ):+.1f}"
+        f"{statistics.fmean(split['prompt_tokens'] - user['prompt_tokens'] for user, split in pairs):+.1f}"
     )
     differ = sum(user["answer"] != split["answer"] for user, split in pairs)
     print(f"  answers that differ between layouts: {differ}/{len(pairs)}")
@@ -196,9 +187,7 @@ def summarise(records):
 
 
 def run(argv=None):
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(
         "--rounds",
         type=int,

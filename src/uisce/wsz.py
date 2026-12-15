@@ -99,9 +99,7 @@ def fetch_features(session, params):
         yield from features
         offset += len(features)
         # GeoJSON responses carry the flag under properties
-        more = data.get("exceededTransferLimit") or (data.get("properties") or {}).get(
-            "exceededTransferLimit"
-        )
+        more = data.get("exceededTransferLimit") or (data.get("properties") or {}).get("exceededTransferLimit")
         if not features or (not more and len(features) < PAGE_SIZE):
             return
 

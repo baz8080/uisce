@@ -197,8 +197,7 @@ def sample(argv=None):
 
     counts = Counter(row["end_source"] for row in picked)
     print(
-        f"Wrote {len(picked)} rows to {out_path} (seed {args.seed}, "
-        f"{len(exclude)} previously sampled cases excluded)"
+        f"Wrote {len(picked)} rows to {out_path} (seed {args.seed}, {len(exclude)} previously sampled cases excluded)"
     )
     for source, count in sorted(counts.items()):
         print(f"  {source}: {count}")
@@ -285,9 +284,7 @@ def sample_fresh(argv=None):
 
 def score(argv=None):
     parser = argparse.ArgumentParser(description="Score a labelled end-time eval CSV")
-    parser.add_argument(
-        "--csv", type=Path, default=None, help="Round file to score (default: newest in data/eval)"
-    )
+    parser.add_argument("--csv", type=Path, default=None, help="Round file to score (default: newest in data/eval)")
     args = parser.parse_args(argv)
 
     path = args.csv
@@ -321,16 +318,10 @@ def score(argv=None):
         total.update(tally)
         judged = tally["correct"] + tally["incorrect"]
         acc = f"{100 * tally['correct'] / judged:.0f}%" if judged else "n/a"
-        print(
-            f"{source:<26} {tally['correct']:>8} {tally['incorrect']:>10} "
-            f"{tally['unsure']:>7} {acc:>9}"
-        )
+        print(f"{source:<26} {tally['correct']:>8} {tally['incorrect']:>10} {tally['unsure']:>7} {acc:>9}")
     judged = total["correct"] + total["incorrect"]
     acc = f"{100 * total['correct'] / judged:.1f}%" if judged else "n/a"
-    print(
-        f"{'TOTAL':<26} {total['correct']:>8} {total['incorrect']:>10} "
-        f"{total['unsure']:>7} {acc:>9}"
-    )
+    print(f"{'TOTAL':<26} {total['correct']:>8} {total['incorrect']:>10} {total['unsure']:>7} {acc:>9}")
 
     wrong = [r for r in labelled if r["human_verdict"].strip().lower() == "incorrect"]
     if wrong:

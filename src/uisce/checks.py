@@ -81,11 +81,7 @@ def vanished_finding(conn, tolerance=FEED_COUNT_TOLERANCE):
 
 def band_finding(site, band=NATIONAL_BAND):
     """The newest month seen whole, when its national rate is outside `band`."""
-    whole = [
-        month_key
-        for month_key in site["months"]
-        if site["national"][month_key]["supply_per_100km"] is not None
-    ]
+    whole = [month_key for month_key in site["months"] if site["national"][month_key]["supply_per_100km"] is not None]
     if not whole:
         return None
     month_key = whole[-1]
@@ -108,14 +104,12 @@ def band_finding(site, band=NATIONAL_BAND):
             movers.append((now["supply_per_100km"] - usual, county, usual, now))
     movers.sort(key=lambda mover: -abs(mover[0]))
     counties = "\n".join(
-        f"| {county} | {usual:.2f} | {now['supply_per_100km']:.2f} | "
-        f"{now['supply_notices']:,} | {now['planned']:,} |"
+        f"| {county} | {usual:.2f} | {now['supply_per_100km']:.2f} | {now['supply_notices']:,} | {now['planned']:,} |"
         for _, county, usual, now in movers[:6]
     )
     label = statusui.month_label(month_key)
     return Finding(
-        f"Data check: national rate of {rate:.2f} in {month_key} is outside "
-        f"{band[0]:g} to {band[1]:g}",
+        f"Data check: national rate of {rate:.2f} in {month_key} is outside {band[0]:g} to {band[1]:g}",
         f"{label} closed at {rate:.2f} supply notices per 100 km of water main nationally "
         f"({month['supply_notices']:,} notices, {month['planned']:,} of them planned), "
         f"outside the {band[0]:g} to {band[1]:g} the months before it kept to.\n\n"
