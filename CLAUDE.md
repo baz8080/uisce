@@ -1,5 +1,9 @@
 # uisce
 
+<!-- house-style:begin - managed by baz8080/baz8080-house-style; change it there, not here -->
+@.house/CLAUDE.md
+<!-- house-style:end -->
+
 A static status site for Uisce Éireann water disruption notices, built from an ArcGIS feed.
 `notes/` carries measured findings and settled decisions across 13 files, indexed in
 `notes/README.md`, with retired text in `notes/archive/`. Too much to read wholesale, which is why
