@@ -42,6 +42,8 @@ def test_a_short_name_is_refused(source):
         "_ = 1\n",
         "db = connect()\n",
         "lo, hi = 0, 1\n",
+        "ts = now()\n",
+        "z = 0\n",
         "x0, y1 = 0, 1\n",
         "def winding(x, y, ring):\n    pass\n",
         "obj.x = 1\n",
@@ -140,8 +142,3 @@ def test_a_run_from_a_subdirectory_still_sees_the_change(repo, tmp_path, monkeyp
     monkeypatch.chdir(tmp_path / "pkg")
     assert style.run([]) == 1
     assert Path.cwd() == tmp_path / "pkg"
-
-
-def test_the_house_words_ts_and_z_are_names():
-    assert not style.is_cryptic("ts")
-    assert not style.is_cryptic("z")
