@@ -4,43 +4,35 @@ Adds to `.house/style/`. Everything there applies.
 
 ## Shared helpers
 
-Look here before writing one:
+Look here before writing one. All are in `site.py` unless named otherwise.
 
-- `plausible_start` in `config.py`: the one test of whether a `start_date` can be read at all.
-- `local_midnight` and `local_date` in `site.py`: Dublin's day boundaries held as UTC instants.
-- `county_slug` in `site.py` for page paths. `statusui.slug()` and `ui.js`'s `slug()` differ, so a
-  page's slug ships in the payload rather than being worked out again in the browser.
-- `html.escape` for every value put into a page.
-- The tokens, base CSS, row/bar/card components and the JS helpers come from `statusui` (see
-  CLAUDE.md, "The UI is shared").
+- Start dates: `plausible_start` in `config.py` decides whether a `start_date` can be read at all;
+  `publication` and `measured_span` are the readings built on it.
+- Dates: `parse_dt` (ISO text to a UTC instant), `local_date`, `local_midnight`, `month_bounds` and
+  `month_list`, all cut at Dublin's midnight.
+- Page paths: `area_path`, `zone_path` and `county_slug`. A place name is slugged by
+  `statusui.slug`, never by a new slugger.
+- `notice_url` for the link to a notice on water.ie; `html.escape` for every value put into a page.
 
 ## CSS
 
-- Colours are `statusui`'s custom properties: `--page`, `--surface`, `--ink`, `--ink-2`, `--muted`,
-  `--border`, `--grid`, `--cell-empty`, and the severity set `--good`, `--fair`, `--maint`,
-  `--warning`, `--serious`, `--serious-deep`, `--severe`, `--critical` with their `-text` forms.
-  A new colour is added there, not here.
-- There is no spacing scale: `site.css` and `bar.css` use pixel values. Take a size from a
-  neighbouring rule that does the same job rather than inventing one.
+- Colours are `statusui`'s custom properties, in its `base.css`. A new colour is added there.
+- `html-css.md` CSS rule 2 asks for a spacing scale, and uisce has none: `site.css` and `bar.css`
+  use pixel values. Take a size from a neighbouring rule that does the same job.
 
 ## Owner's rules
 
-- Rule 1 (names): `xs` and `ys` are lists of plane coordinates and are fine, as are the words
-  `ok`, `io`, `ui`, `to`, `at` and `on`. A year-month key is `month_key`, never `ym`.
+- Rule 1 (names): the two-letter words in `TWO_LETTER_WORDS` in `style.py` (`on`, `ok`, `io`,
+  `ui`, `to`, `at` beyond the house list) read as the word itself, and `xs` and `ys` are the
+  coordinate lists of the winding-number code, so all are allowed. A year-month key is
+  `month_key`.
 
-## What `uisce-check-style` cannot see
+## `uisce-check-style`
 
-It reads only the Python lines a branch adds or changes, and it also refuses an em dash in a new
-comment. It does not look at:
+It also refuses an em dash in a new comment, and `--base <rev>` overrides its base. It cannot see:
 
 - JS, CSS or the HTML templates;
-- names bound inside a comprehension or lambda, which it skips on purpose, however long the
-  comprehension runs;
-- two-letter codes in strings and test fixtures, or names it lists as words;
-- an em dash in a docstring or a string, since it reads comments only;
-- function length, or a helper written again beside the one above.
+- names bound inside a comprehension or lambda, however long the comprehension runs;
+- an em dash in a docstring or a string.
 
-Those are left to `/simplify` in review.
-
-A Claude Code hook (`.claude/settings.json`) formats each Python file after an edit and runs the
-check on it.
+The edit hook that runs it is in `.claude/settings.json`.

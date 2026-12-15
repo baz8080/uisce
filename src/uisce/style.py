@@ -15,7 +15,7 @@ import tokenize
 from pathlib import Path
 
 COUNTERS = {"i", "j", "k"}
-COORDINATES = {"x", "y", "xs", "ys"}
+COORDINATES = {"x", "y", "z", "xs", "ys"}
 # Short words that read as what they are; everything else of two letters is a code.
 TWO_LETTER_WORDS = {
     "db",
@@ -25,6 +25,7 @@ TWO_LETTER_WORDS = {
     "hi",
     "km",
     "tz",
+    "ts",
     "io",
     "os",
     "re",

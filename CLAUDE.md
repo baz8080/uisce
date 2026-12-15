@@ -113,21 +113,16 @@ with the evidence that closed them.
   when it closes and put the outcome where it belongs.
 - Comments follow `.house/style/general.md`. Here, what the reader cannot see is usually the
   feed's behaviour: a re-stamped `start_date` or a `status` the extraction outranks.
-- The checks before anything ships, in the house order (`.house/style/python.md`), are
-  `uv run ruff format --check`, `uv run ruff check`, `uv run uisce-check-style` and `uv run pytest`.
-  Names and layout follow [docs/code-style.md](docs/code-style.md). The payload-shape tests in
+- The style check is `uv run uisce-check-style` and the tests `uv run pytest`, run in the house
+  order. Names and layout follow [docs/code-style.md](docs/code-style.md). The payload-shape tests in
   `tests/test_site.py` are guards: when one fails because a key was added, that is the guard working.
+- `data/eval/*.csv` is recorded data (`.house/style/writing.md`): never re-punctuated.
 - The `cases` schema is declared once, as `CASE_COLUMNS` in `pipeline.py`. `create_db`,
   `DB_CASE_COLUMNS`, the `V1`/`REQUIRED` migration sets and the test fixtures all derive from it.
   Adding a column is one entry there plus a `MIGRATIONS` step and a `SCHEMA_VERSION` bump;
   `TestSchemaIsDeclaredOnce` fails if a second statement of the schema reappears.
 - Migrations are additive nullable columns only; anything that rewrites data is a rebuild, and a
   rebuild costs the accumulated archive.
-
-## Recorded data
-
-`data/eval/*.csv` is recorded data and is **never** re-punctuated, under the house dash rule or any
-other: fixing a character in a sample changes what was sampled.
 
 ## Commands
 
