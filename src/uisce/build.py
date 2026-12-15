@@ -1,7 +1,7 @@
 import json
 import re
 import sqlite3
-from datetime import date, datetime, time, timezone
+from datetime import UTC, date, datetime, time
 
 from uisce.config import (
     DB_PATH,
@@ -68,7 +68,7 @@ def reported_end_utc(local_date, local_time):
     else:
         hour, minute, second = 23, 59, 59
 
-    return datetime(year, month, day, hour, minute, second, tzinfo=DUBLIN).astimezone(timezone.utc)
+    return datetime(year, month, day, hour, minute, second, tzinfo=DUBLIN).astimezone(UTC)
 
 
 def compute_notice_to_end_seconds(start_date, end_source, local_date, local_time):
@@ -130,9 +130,7 @@ def date_forms(value):
     """Ways a notice might write a date, given "YYYY-MM-DD"."""
     day = date.fromisoformat(value)
     month = MONTHS[day.month - 1]
-    suffix = (
-        "th" if 4 <= day.day % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(day.day % 10, "th")
-    )
+    suffix = "th" if 4 <= day.day % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(day.day % 10, "th")
     return {
         f"{day.day} {month}",
         f"{day.day:02d} {month}",

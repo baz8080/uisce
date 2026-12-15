@@ -15,7 +15,7 @@ import tokenize
 from pathlib import Path
 
 COUNTERS = {"i", "j", "k"}
-COORDINATES = {"x", "y", "xs", "ys"}
+COORDINATES = {"x", "y", "z", "xs", "ys"}
 # Short words that read as what they are; everything else of two letters is a code.
 TWO_LETTER_WORDS = {
     "db",
@@ -25,6 +25,7 @@ TWO_LETTER_WORDS = {
     "hi",
     "km",
     "tz",
+    "ts",
     "io",
     "os",
     "re",
@@ -96,11 +97,7 @@ def bound_names(tree):
     """(line, name, kind) for every name the code binds outside a comprehension or lambda."""
 
     def targets(node):
-        return [
-            (n.lineno, n.id)
-            for n in ast.walk(node)
-            if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)
-        ]
+        return [(n.lineno, n.id) for n in ast.walk(node) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)]
 
     for node in ast.walk(tree):
         if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
@@ -195,7 +192,7 @@ def run(argv=None):
     for finding in report:
         print(finding, file=sys.stderr)
     if report:
-        print("See docs/code-style.md.", file=sys.stderr)
+        print("See .house/style/general.md and docs/code-style.md.", file=sys.stderr)
         # A hook's exit 2 puts the message in front of the editing session.
         return 2 if "--hook" in argv else 1
     return 0

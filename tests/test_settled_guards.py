@@ -54,8 +54,7 @@ class TestFirstInferenceStartIsPinned:
         with sqlite3.connect(db) as conn:
             make_cases_table(conn)
             conn.execute(
-                "INSERT INTO cases (id, description, status, start_date) VALUES (1, 'x', "
-                "'Closed', ?)",
+                "INSERT INTO cases (id, description, status, start_date) VALUES (1, 'x', 'Closed', ?)",
                 (self.BACKWARD_RESTAMP,),
             )
         monkeypatch.setattr(build, "JSONL_PATH", jsonl)
@@ -125,7 +124,7 @@ def test_the_printed_grade_legend_matches_count_grade():
         legend.group(1),
     )
     assert [letter for letter, *_ in items] == list("ABCDEF")
-    for (letter, fewer, cut, more), bound in zip(items, SUPPLY_CUTS):
+    for (letter, fewer, cut, more), bound in zip(items[:-1], SUPPLY_CUTS, strict=True):
         assert (fewer, more) == ("fewer than", "")
         assert float(cut) == bound
         assert count_grade(bound - 0.01) == letter
@@ -149,9 +148,7 @@ class TestInitialBudgetWarnsNeverFails:
         monkeypatch.setattr(statusui, "size_report", lambda *a, **k: (initial, "report"))
         site.run()
 
-    def test_an_over_budget_initial_load_is_warned_and_the_build_completes(
-        self, tmp_path, monkeypatch, capsys
-    ):
+    def test_an_over_budget_initial_load_is_warned_and_the_build_completes(self, tmp_path, monkeypatch, capsys):
         self._run(tmp_path, monkeypatch, site.INITIAL_BUDGET + 1)
         out = capsys.readouterr().out
         assert f"::warning::initial load {site.INITIAL_BUDGET + 1:,} bytes" in out
@@ -198,9 +195,7 @@ class TestOneNamePerThing:
     def test_every_link_to_the_directory_names_it_the_same_way(self, pages):
         linking = set()
         for path, text in pages.items():
-            for label in re.findall(
-                r'<a href="[^"]*areas\.html(?:#[^"]*)?"[^>]*>(.*?)</a>', text, re.S
-            ):
+            for label in re.findall(r'<a href="[^"]*areas\.html(?:#[^"]*)?"[^>]*>(.*?)</a>', text, re.S):
                 linking.add(path)
                 assert label.lower().endswith("every area with a notice"), (path, label)
         assert {"c/carlow.html", "a/carlow/testtown.html"} <= linking
@@ -238,9 +233,7 @@ def test_the_site_never_reads_the_water_outage_flag():
 @pytest.mark.parametrize("work_type", ["Planned", "Unplanned", None])
 @pytest.mark.parametrize("category", CATEGORIES)
 def test_the_water_outage_flag_changes_nothing(category, work_type):
-    off, on = (
-        _case(work_category=category, work_type=work_type, water_outage=flag) for flag in (0, 1)
-    )
+    off, on = (_case(work_category=category, work_type=work_type, water_outage=flag) for flag in (0, 1))
     assert classify(off) == classify(on)
     assert classify(off, recurring=True) == classify(on, recurring=True)
     assert knocks_grade(off) == knocks_grade(on)

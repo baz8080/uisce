@@ -118,9 +118,7 @@ class TestApplyStamps:
         updates, _ = apply_stamps({1: "2026-07-06"}, db, write=True)
         assert updates == []
         with sqlite3.connect(db) as conn:
-            assert conn.execute("SELECT closed_at FROM cases").fetchone() == (
-                "2026-07-08T00:00:00+00:00",
-            )
+            assert conn.execute("SELECT closed_at FROM cases").fetchone() == ("2026-07-08T00:00:00+00:00",)
 
     def test_currently_open_row_is_skipped(self, tmp_path):
         # Reopened since the last snapshot: stamping it would hide it from any
@@ -154,9 +152,7 @@ def test_replayed_and_live_stamps_share_one_column(tmp_path):
     apply_stamps({2: "2026-07-06"}, db, write=True)
     # case 1 closes later, on the live path
     with sqlite3.connect(db) as conn:
-        pipeline.store_cases(
-            conn, [record | {"id": 1, "status": "Closed"}], now="2026-07-22T00:00:00+00:00"
-        )
+        pipeline.store_cases(conn, [record | {"id": 1, "status": "Closed"}], now="2026-07-22T00:00:00+00:00")
         stamps = dict(conn.execute("SELECT id, closed_at FROM cases ORDER BY id"))
 
     assert stamps == {1: "2026-07-22T00:00:00+00:00", 2: "2026-07-06"}

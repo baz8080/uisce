@@ -24,9 +24,7 @@ RECURRING = "daily"
 # abstains on it — the window *values* are what needed a language model, see
 # site.py:recurring_events); rules.py importing it from site.py would invert
 # the pipeline's direction, same as DUBLIN and RECURRING above.
-RECURRENCE_TEXT = re.compile(
-    r"\b(daily|nightly|each night|every night|each day|overnight (?:from|between))\b", re.I
-)
+RECURRENCE_TEXT = re.compile(r"\b(daily|nightly|each night|every night|each day|overnight (?:from|between))\b", re.I)
 
 
 def describes_recurrence(description):

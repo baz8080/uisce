@@ -74,9 +74,7 @@ class TestGetCasesNeedingInference:
     def _make_db(self, tmp_path, rows):
         db = tmp_path / "test.db"
         conn = sqlite3.connect(db)
-        conn.execute(
-            "CREATE TABLE cases (id INTEGER PRIMARY KEY, start_date TEXT, description TEXT)"
-        )
+        conn.execute("CREATE TABLE cases (id INTEGER PRIMARY KEY, start_date TEXT, description TEXT)")
         conn.executemany("INSERT INTO cases VALUES (?, ?, ?)", rows)
         conn.commit()
         conn.close()
@@ -147,9 +145,7 @@ def test_build_record_shape():
         "window_close": None,
         "window_first_date": None,
     }
-    record = build_record(
-        7, "desc text", "2026-04-28T00:00:00+00:00", result, inferred_at="2026-05-01T00:00:00+00:00"
-    )
+    record = build_record(7, "desc text", "2026-04-28T00:00:00+00:00", result, inferred_at="2026-05-01T00:00:00+00:00")
 
     assert record == {
         "case_id": 7,
@@ -206,9 +202,7 @@ class TestHybridRun:
     def _wire(self, tmp_path, monkeypatch, rows):
         db = tmp_path / "test.db"
         conn = sqlite3.connect(db)
-        conn.execute(
-            "CREATE TABLE cases (id INTEGER PRIMARY KEY, start_date TEXT, description TEXT)"
-        )
+        conn.execute("CREATE TABLE cases (id INTEGER PRIMARY KEY, start_date TEXT, description TEXT)")
         conn.executemany("INSERT INTO cases VALUES (?, ?, ?)", rows)
         conn.commit()
         conn.close()
@@ -218,9 +212,7 @@ class TestHybridRun:
         return jsonl
 
     def test_rules_covered_run_never_touches_the_llm(self, tmp_path, monkeypatch):
-        jsonl = self._wire(
-            tmp_path, monkeypatch, [(1, "2026-05-18T08:00:00+00:00", self.TEMPLATED)]
-        )
+        jsonl = self._wire(tmp_path, monkeypatch, [(1, "2026-05-18T08:00:00+00:00", self.TEMPLATED)])
 
         def no_session():
             raise AssertionError("a fully rules-covered run must not open a session")
@@ -234,9 +226,7 @@ class TestHybridRun:
         assert record["end_source"] == "completion_update"
         assert (record["local_date"], record["local_time"]) == ("2026-05-18", "10:15")
 
-    def test_rules_only_skips_abstentions_without_touching_the_llm(
-        self, tmp_path, monkeypatch, capsys
-    ):
+    def test_rules_only_skips_abstentions_without_touching_the_llm(self, tmp_path, monkeypatch, capsys):
         jsonl = self._wire(
             tmp_path,
             monkeypatch,
@@ -257,9 +247,7 @@ class TestHybridRun:
         assert "1 left for the LLM" in capsys.readouterr().out
 
     def test_abstention_falls_back_to_the_llm(self, tmp_path, monkeypatch):
-        jsonl = self._wire(
-            tmp_path, monkeypatch, [(1, "2026-05-18T08:00:00+00:00", self.UNTEMPLATED)]
-        )
+        jsonl = self._wire(tmp_path, monkeypatch, [(1, "2026-05-18T08:00:00+00:00", self.UNTEMPLATED)])
         monkeypatch.setattr(inference, "make_session", lambda: object())
         monkeypatch.setattr(
             inference,
@@ -272,12 +260,8 @@ class TestHybridRun:
         assert record["model"] == MODEL_NAME
         assert record["end_source"] == "not_found"
 
-    def test_a_failed_case_is_counted_and_the_run_exits_non_zero(
-        self, tmp_path, monkeypatch, capsys
-    ):
-        jsonl = self._wire(
-            tmp_path, monkeypatch, [(1, "2026-05-18T08:00:00+00:00", self.UNTEMPLATED)]
-        )
+    def test_a_failed_case_is_counted_and_the_run_exits_non_zero(self, tmp_path, monkeypatch, capsys):
+        jsonl = self._wire(tmp_path, monkeypatch, [(1, "2026-05-18T08:00:00+00:00", self.UNTEMPLATED)])
         monkeypatch.setattr(inference, "make_session", lambda: object())
 
         def failing_llm(session, start_date, description):
@@ -289,12 +273,8 @@ class TestHybridRun:
         assert "1 failed" in capsys.readouterr().out
         assert jsonl.read_text() == ""
 
-    def test_an_unreadable_llm_value_fails_the_case_and_writes_nothing(
-        self, tmp_path, monkeypatch, capsys
-    ):
-        jsonl = self._wire(
-            tmp_path, monkeypatch, [(1, "2026-05-18T08:00:00+00:00", self.UNTEMPLATED)]
-        )
+    def test_an_unreadable_llm_value_fails_the_case_and_writes_nothing(self, tmp_path, monkeypatch, capsys):
+        jsonl = self._wire(tmp_path, monkeypatch, [(1, "2026-05-18T08:00:00+00:00", self.UNTEMPLATED)])
         monkeypatch.setattr(inference, "make_session", lambda: object())
         monkeypatch.setattr(
             inference,
@@ -366,9 +346,7 @@ class TestCallLlm:
 
     def test_returns_the_content_when_the_model_stopped_on_its_own(self):
         session = self.FakeSession(self._body("stop", '{"end_source": "not_found"}'))
-        assert inference.call_llm(session, "2026-05-18T08:00:00+00:00", "notice") == (
-            '{"end_source": "not_found"}'
-        )
+        assert inference.call_llm(session, "2026-05-18T08:00:00+00:00", "notice") == ('{"end_source": "not_found"}')
 
     def test_truncation_is_named_rather_than_left_to_json(self):
         session = self.FakeSession(self._body("length", '{"notes":"half a sen'))
@@ -401,9 +379,9 @@ class TestParseResponse:
         }
         assert parse_response(json.dumps(reply)) == reply
         assert (
-            parse_response(
-                json.dumps({"end_source": "not_found", "local_date": None, "local_time": None})
-            )["local_date"]
+            parse_response(json.dumps({"end_source": "not_found", "local_date": None, "local_time": None}))[
+                "local_date"
+            ]
             is None
         )
 

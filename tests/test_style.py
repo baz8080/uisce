@@ -42,6 +42,8 @@ def test_a_short_name_is_refused(source):
         "_ = 1\n",
         "db = connect()\n",
         "lo, hi = 0, 1\n",
+        "ts = now()\n",
+        "z = 0\n",
         "x0, y1 = 0, 1\n",
         "def winding(x, y, ring):\n    pass\n",
         "obj.x = 1\n",
@@ -56,9 +58,7 @@ def test_a_name_that_reads_is_allowed(source):
 
 def test_only_changed_lines_are_held_to_it():
     source = "n = 1\nm = 2\n"
-    assert style.findings_in("x.py", source, {2}) == [
-        (2, "variable `m` is too short to say what it is")
-    ]
+    assert style.findings_in("x.py", source, {2}) == [(2, "variable `m` is too short to say what it is")]
 
 
 def test_a_comment_naming_the_owner_and_a_date_is_refused():
@@ -98,16 +98,16 @@ def repo(tmp_path, monkeypatch):
 
 
 def test_the_diff_names_added_lines_and_untracked_files(repo, tmp_path):
-    (tmp_path / "old.py").write_text("q = 1\ntotal = 2\nz = 3\n")
+    (tmp_path / "old.py").write_text("q = 1\ntotal = 2\nw = 3\n")
     (tmp_path / "new.py").write_text("total = 1\nw = 2\n")
     assert style.changed_lines(style.default_base()) == {"old.py": {3}, "new.py": {1, 2}}
 
 
 def test_the_run_fails_on_a_new_short_name_only(repo, tmp_path, capsys):
     assert style.run([]) == 0
-    (tmp_path / "old.py").write_text("q = 1\ntotal = 2\nz = 3\n")
+    (tmp_path / "old.py").write_text("q = 1\ntotal = 2\nw = 3\n")
     assert style.run([]) == 1
-    assert "old.py:3: variable `z`" in capsys.readouterr().err
+    assert "old.py:3: variable `w`" in capsys.readouterr().err
 
 
 def test_a_missing_base_is_could_not_look(repo):
@@ -138,7 +138,7 @@ def test_a_base_flag_with_no_value_is_could_not_look(repo):
 
 def test_a_run_from_a_subdirectory_still_sees_the_change(repo, tmp_path, monkeypatch):
     (tmp_path / "pkg").mkdir()
-    (tmp_path / "pkg" / "mod.py").write_text("z = 3\n")
+    (tmp_path / "pkg" / "mod.py").write_text("w = 3\n")
     monkeypatch.chdir(tmp_path / "pkg")
     assert style.run([]) == 1
     assert Path.cwd() == tmp_path / "pkg"

@@ -72,10 +72,7 @@ def apply_stamps(closed_at, db_path, write):
     reopened past."""
     with sqlite3.connect(db_path) as conn:
         current = dict(conn.execute("SELECT id, status FROM cases"))
-        existing = {
-            case_id
-            for (case_id,) in conn.execute("SELECT id FROM cases WHERE closed_at IS NOT NULL")
-        }
+        existing = {case_id for (case_id,) in conn.execute("SELECT id FROM cases WHERE closed_at IS NOT NULL")}
         updates = [
             (tag, case_id)
             for case_id, tag in closed_at.items()

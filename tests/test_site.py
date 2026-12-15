@@ -2,7 +2,7 @@ import json
 import re
 import sqlite3
 import xml.etree.ElementTree as ET
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 from conftest import site_case as _case
@@ -56,7 +56,6 @@ from uisce.site import (
 )
 from uisce.wsz import county_mains_km, read_zones
 
-UTC = timezone.utc
 APP = SITE_HTML.read_text()
 
 
@@ -75,13 +74,13 @@ def _open(**overrides):
     reported no end. The default fixture carries a completion, and since
     2026-09-05 a passed completion closes a case whatever `status` says, so
     `_case(status="Open")` is a *contradiction*, not shorthand for open."""
-    base = dict(
-        status="Open",
-        notice_to_end_seconds=None,
-        end_source="not_found",
-        end_local_date=None,
-        end_local_time=None,
-    )
+    base = {
+        "status": "Open",
+        "notice_to_end_seconds": None,
+        "end_source": "not_found",
+        "end_local_date": None,
+        "end_local_time": None,
+    }
     return _case(**(base | overrides))
 
 
@@ -128,14 +127,9 @@ class TestClassify:
         quality events, where they accrued no downtime at all."""
         assert classify(_case(work_category="burst_main", do_not_drink=1)) == "outage"
         assert classify(_case(work_category="burst_main", boil_water_notice=1)) == "outage"
-        assert (
-            classify(_case(work_category="mains_repair", work_type=None, do_not_drink=1))
-            == "outage"
-        )
+        assert classify(_case(work_category="mains_repair", work_type=None, do_not_drink=1)) == "outage"
         # the categories still carry it, which is the whole point
-        assert (
-            classify(_case(work_category="consumption_notice_issued", do_not_drink=0)) == "quality"
-        )
+        assert classify(_case(work_category="consumption_notice_issued", do_not_drink=0)) == "quality"
 
     def test_restriction_flags_are_degraded(self):
         assert classify(_case(work_category=None, work_type=None, reduced_pressure=1)) == "degraded"
@@ -155,10 +149,7 @@ class TestClassify:
         assert classify(_case(work_category="reservoir_interruption")) == "outage"
         assert classify(_case(work_category="reservoir_interruption"), recurring=True) == "degraded"
         assert classify(_case(work_category="burst_main"), recurring=True) == "degraded"
-        assert (
-            classify(_case(work_category="mains_repair", work_type=None), recurring=True)
-            == "degraded"
-        )
+        assert classify(_case(work_category="mains_repair", work_type=None), recurring=True) == "degraded"
 
     def test_a_repeating_window_never_promotes_something_that_was_not_an_outage(self):
         """A nightly leak-detection round is still works, not a restriction."""
@@ -170,10 +161,7 @@ class TestClassify:
         """Two Reservoir Interruption notices describe only low pressure. The
         pipeline sets reduced_pressure from the text, and classify already reads
         that flag ahead of the hard categories, so no severity rule is needed."""
-        assert (
-            classify(_case(work_category="reservoir_interruption", reduced_pressure=1))
-            == "degraded"
-        )
+        assert classify(_case(work_category="reservoir_interruption", reduced_pressure=1)) == "degraded"
 
     def test_an_unclassifiable_title_does_not_accrue_as_an_outage(self):
         # NULL work_category used to group with the unplanned repairs and accrue
@@ -201,9 +189,7 @@ class TestBoilNoticeFate:
         return _case(**(defaults | overrides))
 
     def test_paired_lift_gives_the_real_end(self):
-        lifts = {
-            ("Carlow", "boil_notice_lifted"): [("somewhere", _utc("2026-05-04T09:00:00+00:00"))]
-        }
+        lifts = {("Carlow", "boil_notice_lifted"): [("somewhere", _utc("2026-05-04T09:00:00+00:00"))]}
         outcome, (_, end) = boil_notice_fate(self._notice(), lifts, NOW)
         assert outcome == "paired"
         assert end == _utc("2026-05-04T09:00:00+00:00")
@@ -226,9 +212,7 @@ class TestBoilNoticeFate:
     def test_stale_notice_with_a_lift_is_still_paired(self):
         """Exclusion must not beat a real end signal."""
         old = self._notice(start_date="2026-01-01T00:00:00+00:00")
-        lifts = {
-            ("Carlow", "boil_notice_lifted"): [("somewhere", _utc("2026-01-05T00:00:00+00:00"))]
-        }
+        lifts = {("Carlow", "boil_notice_lifted"): [("somewhere", _utc("2026-01-05T00:00:00+00:00"))]}
         outcome, (_, end) = boil_notice_fate(old, lifts, NOW)
         assert outcome == "paired"
         assert end == _utc("2026-01-05T00:00:00+00:00")
@@ -240,9 +224,7 @@ class TestBoilNoticeFate:
     def test_lift_before_the_pin_start_clamps_to_the_token_second(self):
         """Multi-pin lifts publish untidily; a negative duration must not result,
         and nor may a zero-length one, which drops the notice from its month."""
-        lifts = {
-            ("Carlow", "boil_notice_lifted"): [("somewhere", _utc("2026-04-30T00:00:00+00:00"))]
-        }
+        lifts = {("Carlow", "boil_notice_lifted"): [("somewhere", _utc("2026-04-30T00:00:00+00:00"))]}
         outcome, (_, end) = boil_notice_fate(self._notice(), lifts, NOW)
         assert outcome == "paired"
         assert end == _utc("2026-05-01T00:00:01+00:00")
@@ -252,9 +234,7 @@ class TestBoilNoticeFate:
         question from what it may charge. The cap is the caller's (`charged_end`),
         so this reports the lift itself — which is what lets the health marker
         stand on the evidence while the arithmetic stays bounded."""
-        lifts = {
-            ("Carlow", "boil_notice_lifted"): [("somewhere", _utc("2026-05-21T00:00:00+00:00"))]
-        }
+        lifts = {("Carlow", "boil_notice_lifted"): [("somewhere", _utc("2026-05-21T00:00:00+00:00"))]}
         outcome, (in_force, end) = boil_notice_fate(self._notice(), lifts, NOW)
         assert outcome == "paired"
         # the marker stands to the lift itself, 20 days out...
@@ -265,11 +245,7 @@ class TestBoilNoticeFate:
     def test_a_lift_of_the_other_kind_never_pairs(self):
         """A do-not-consume lift for the same scheme is a different notice's end;
         pairing across kinds would close a boil notice a lift never mentioned."""
-        lifts = {
-            ("Carlow", "consumption_notice_lifted"): [
-                ("somewhere", _utc("2026-05-04T09:00:00+00:00"))
-            ]
-        }
+        lifts = {("Carlow", "consumption_notice_lifted"): [("somewhere", _utc("2026-05-04T09:00:00+00:00"))]}
         outcome, _ = boil_notice_fate(self._notice(), lifts, NOW)
         assert outcome == "accrue"
 
@@ -325,20 +301,18 @@ class TestRestampedStart:
     @staticmethod
     def _restamped(**overrides):
         # completion at 12:00 Irish time on 5 May is 11:00 UTC, 98h after the pinned start
-        base = dict(
-            start_date="2026-05-05T09:00:00+00:00",
-            end_input_start_date="2026-05-01T09:00:00+00:00",
-            notice_to_end_seconds=98 * 3600.0,
-            end_local_date="2026-05-05",
-            end_local_time="12:00",
-        )
+        base = {
+            "start_date": "2026-05-05T09:00:00+00:00",
+            "end_input_start_date": "2026-05-01T09:00:00+00:00",
+            "notice_to_end_seconds": 98 * 3600.0,
+            "end_local_date": "2026-05-05",
+            "end_local_time": "12:00",
+        }
         return _case(**(base | overrides))
 
     def test_the_span_runs_from_the_start_it_was_measured_from(self):
         case = resolve_case(self._restamped(), {}, NOW)
-        assert case.intervals == [
-            (_utc("2026-05-01T09:00:00+00:00"), _utc("2026-05-05T11:00:00+00:00"))
-        ]
+        assert case.intervals == [(_utc("2026-05-01T09:00:00+00:00"), _utc("2026-05-05T11:00:00+00:00"))]
         assert case.start == _utc("2026-05-01T09:00:00+00:00")
 
     def test_the_charged_hours_stop_at_the_notice_own_end(self):
@@ -385,14 +359,14 @@ class TestImplausibleStart:
     @staticmethod
     def _typo(**overrides):
         # build.py measures no span from such a start; the completion is 11:00 UTC
-        base = dict(
-            id=2,
-            start_date="0206-05-05T09:00:00+00:00",
-            first_seen="2026-05-05T12:00:00+00:00",
-            notice_to_end_seconds=None,
-            end_local_date="2026-05-05",
-            end_local_time="12:00",
-        )
+        base = {
+            "id": 2,
+            "start_date": "0206-05-05T09:00:00+00:00",
+            "first_seen": "2026-05-05T12:00:00+00:00",
+            "notice_to_end_seconds": None,
+            "end_local_date": "2026-05-05",
+            "end_local_time": "12:00",
+        }
         return _case(**(base | overrides))
 
     def test_the_notice_is_dated_from_its_first_sighting(self):
@@ -510,14 +484,10 @@ class TestDublinDays:
         row = _scheduled(closed_at="2026-07-31T23:30:00+00:00")
         now = datetime(2026, 8, 5, tzinfo=UTC)
         assert closed_on(row, now, _utc(row["start_date"])) == "2026-08-01"
-        assert closed_on(row | {"closed_at": "2026-07-17"}, now, _utc(row["start_date"])) == (
-            "2026-07-17"
-        )
+        assert closed_on(row | {"closed_at": "2026-07-17"}, now, _utc(row["start_date"])) == ("2026-07-17")
 
     def test_the_clock_change_months_keep_every_day(self):
-        months = build_site([_case()], datetime(2027, 3, 31, 12, tzinfo=UTC), TOWNS)["counties"][
-            "Carlow"
-        ]["months"]
+        months = build_site([_case()], datetime(2027, 3, 31, 12, tzinfo=UTC), TOWNS)["counties"]["Carlow"]["months"]
         assert len(months["2026-10"]["days"]) == len(months["2027-03"]["days"]) == 31
 
     def test_july_is_finished_in_the_first_hour_of_august(self):
@@ -543,9 +513,7 @@ class TestSchemePairing:
         early = {key: [("ardfinnan", _utc("2026-05-01T00:00"))]}
         assert paired_lift(early, key, "Ardfinnan PWS", start) is None
         # a do-not-consume lift naming the same scheme is a different notice's end
-        other = {
-            ("Tipperary", "consumption_notice_lifted"): [("ardfinnan", _utc("2026-06-23T10:00"))]
-        }
+        other = {("Tipperary", "consumption_notice_lifted"): [("ardfinnan", _utc("2026-06-23T10:00"))]}
         assert paired_lift(other, key, "Ardfinnan PWS", start) is None
 
 
@@ -676,9 +644,7 @@ class TestBuildSite:
     def test_open_case_with_no_signal_at_all_runs_to_now(self):
         # end_source None = downloaded since the last uisce-infer run
         for source in ("not_found", None):
-            row = _case(
-                status="Open", notice_to_end_seconds=None, end_source=source, end_local_date=None
-            )
+            row = _case(status="Open", notice_to_end_seconds=None, end_source=source, end_local_date=None)
             assert resolve_case(row, {}, NOW).intervals == [(_utc(row["start_date"]), NOW)]
             month = build_site([row], NOW)["counties"]["Carlow"]["months"]["2026-05"]
             assert [d[0] for d in month["days"][:9]] == ["outage"] * 9
@@ -843,11 +809,7 @@ class TestBuildSite:
             reference_num="COR2",
             start_date="2026-05-09T00:00:00+00:00",
         )
-        lifts = {
-            ("Carlow", "consumption_notice_lifted"): [
-                (norm_scheme(lift["location"]), _utc(lift["start_date"]))
-            ]
-        }
+        lifts = {("Carlow", "consumption_notice_lifted"): [(norm_scheme(lift["location"]), _utc(lift["start_date"]))]}
         case = resolve_case(issue, lifts, NOW)
         # the token footprint survives the available lift: pairing was refused
         assert case.intervals[0][1] - case.intervals[0][0] == timedelta(seconds=1)
@@ -858,14 +820,14 @@ class TestBuildSite:
         saying the water may not be safe on the 25th. health_now is the live
         count. It is inclusive of the interval end because an ongoing notice
         accrues to exactly `now`, and a half-open test calls those lifted."""
-        base = dict(
-            work_category="consumption_notice_issued",
-            status="Open",
-            notice_to_end_seconds=None,
-            end_source="not_found",
-            end_local_date=None,
-            reference_num="COR1",
-        )
+        base = {
+            "work_category": "consumption_notice_issued",
+            "status": "Open",
+            "notice_to_end_seconds": None,
+            "end_source": "not_found",
+            "end_local_date": None,
+            "reference_num": "COR1",
+        }
         standing = _case(**base, start_date="2026-05-05T00:00:00+00:00")
         month = build_site([standing], NOW)["counties"]["Carlow"]["months"]["2026-05"]
         assert (month["health_n"], month["health_now"]) == (1, 1)
@@ -976,9 +938,7 @@ class TestTownBreakdown:
     def test_an_open_case_names_its_area_instead_of_being_listed_twice(self):
         """The county's list is the only copy; the front end groups it by area."""
         county = build_site([_open()], NOW, TOWNS)["counties"]["Carlow"]
-        assert [(o["title"], o["area"]) for o in county["open"]] == [
-            ("Burst Water Main - Carlow", "T1")
-        ]
+        assert [(o["title"], o["area"]) for o in county["open"]] == [("Burst Water Main - Carlow", "T1")]
         assert "open" not in county["towns"]["T1"]
 
 
@@ -1016,13 +976,13 @@ class TestVanished:
     close it otherwise, and the open list would carry it for good."""
 
     def _row(self, **overrides):
-        base = dict(
-            status="Open",
-            notice_to_end_seconds=None,
-            end_source="not_found",
-            end_local_date=None,
-            vanished_at="2026-05-05T12:00:00+00:00",
-        )
+        base = {
+            "status": "Open",
+            "notice_to_end_seconds": None,
+            "end_source": "not_found",
+            "end_local_date": None,
+            "vanished_at": "2026-05-05T12:00:00+00:00",
+        }
         return _case(**(base | overrides))
 
     def test_it_is_neither_open_nor_resolved(self):
@@ -1057,14 +1017,14 @@ class TestOpenReading:
     # CAR00119809's shape: published 08:40, complete at 14:36 the same day,
     # still 'Open' in the feed two days later
     def _complete(self, **overrides):
-        base = dict(
-            status="Open",
-            start_date="2026-05-08T08:40:00+00:00",
-            notice_to_end_seconds=17747.0,
-            end_source="completion_update",
-            end_local_date="2026-05-08",
-            end_local_time="14:36",
-        )
+        base = {
+            "status": "Open",
+            "start_date": "2026-05-08T08:40:00+00:00",
+            "notice_to_end_seconds": 17747.0,
+            "end_source": "completion_update",
+            "end_local_date": "2026-05-08",
+            "end_local_time": "14:36",
+        }
         return _case(**(base | overrides))
 
     def test_a_reported_completion_closes_it_everywhere(self, tmp_path):
@@ -1124,16 +1084,16 @@ class TestOpenReading:
         assert not is_open(row, NOW)
 
     def _standing(self, cat="consumption_notice_issued", **overrides):
-        base = dict(
-            work_category=cat,
-            status="Open",
-            notice_to_end_seconds=None,
-            end_source="not_found",
-            end_local_date=None,
-            end_local_time=None,
-            location="Downings",
-            reference_num="ISS1",
-        )
+        base = {
+            "work_category": cat,
+            "status": "Open",
+            "notice_to_end_seconds": None,
+            "end_source": "not_found",
+            "end_local_date": None,
+            "end_local_time": None,
+            "location": "Downings",
+            "reference_num": "ISS1",
+        }
         return _case(**(base | overrides))
 
     def _lift(self, cat, start_date):
@@ -1244,9 +1204,7 @@ class TestResolved:
             _case(id=11, status="Closed", full_lat=52.837),
         ]
         site = build_site(rows, NOW, TOWNS)
-        assert site["counties"]["Carlow"]["resolved"]["2026-05"]["cases"][0]["closed"] == (
-            "2026-05-02"
-        )
+        assert site["counties"]["Carlow"]["resolved"]["2026-05"]["cases"][0]["closed"] == ("2026-05-02")
         assert site["history"]["Carlow"]["T1"]["events"][0]["closed"] == "2026-05-02"
 
     def test_a_paired_lift_dates_the_close(self):
@@ -1298,9 +1256,7 @@ class TestResolved:
             closed_at="2026-06-02T04:00:00+00:00",
         )
         county = build_site([row], datetime(2026, 6, 10, tzinfo=UTC), TOWNS)
-        assert county["counties"]["Carlow"]["resolved"]["2026-06"]["cases"][0]["closed"] == (
-            "2026-06-02"
-        )
+        assert county["counties"]["Carlow"]["resolved"]["2026-06"]["cases"][0]["closed"] == ("2026-06-02")
 
     def test_a_completion_before_a_restamped_start_falls_back_to_closed_at(self):
         """The history reads a close before the start as a withdrawal."""
@@ -1373,7 +1329,7 @@ OCTOBER = datetime(2026, 10, 6, tzinfo=UTC)
 def _notices(county, prefix, per_month, **overrides):
     """One closed burst main per notice, `per_month` of them in May to September."""
     rows = []
-    for month, count in zip(range(5, 10), per_month):
+    for month, count in zip(range(5, 10), per_month, strict=True):
         for i in range(count):
             ref = f"{prefix}{len(rows) + 1:08d}"
             rows.append(
@@ -1411,10 +1367,8 @@ class TestSupplyNotices:
             ("Kerry", "KER", self.KERRY, self.KERRY_PLANNED),
             ("Carlow", "CAR", self.CARLOW, self.CARLOW_PLANNED),
         ):
-            rows += _notices(county, prefix, [t - p for t, p in zip(total, planned)])
-            rows += _notices(
-                county, prefix + "P", planned, work_category="essential_works", work_type="Planned"
-            )
+            rows += _notices(county, prefix, [t - p for t, p in zip(total, planned, strict=True)])
+            rows += _notices(county, prefix + "P", planned, work_category="essential_works", work_type="Planned")
         rows += list(extra)
         return build_site([dict(r, id=i + 1) for i, r in enumerate(rows)], OCTOBER, TOWNS)
 
@@ -1475,7 +1429,7 @@ class TestSupplyNotices:
 
     def test_the_cuts_are_two_three_four_six_and_eight(self):
         assert SUPPLY_CUTS == (2.0, 3.0, 4.0, 6.0, 8.0)
-        for above, below, cut in zip("ABCDE", "BCDEF", SUPPLY_CUTS):
+        for above, below, cut in zip("ABCDE", "BCDEF", SUPPLY_CUTS, strict=True):
             assert count_grade(cut - 0.01) == above
             assert count_grade(cut) == below
 
@@ -1566,9 +1520,7 @@ class TestNoticesPer100km:
         assert site["counties"]["Carlow"]["months"]["2026-05"]["outage_notices"] == 1
 
     def test_a_notice_dated_ahead_of_the_build_waits_for_its_day(self):
-        ahead = _open(
-            county="Carlow", reference_num="CAR00000106", start_date="2026-10-20T09:00:00+00:00"
-        )
+        ahead = _open(county="Carlow", reference_num="CAR00000106", start_date="2026-10-20T09:00:00+00:00")
         site = self._site([ahead])
         assert site["counties"]["Carlow"]["months"]["2026-10"]["outage_notices"] == 0
 
@@ -1631,7 +1583,7 @@ class TestNoticesPer100km:
         assert "supply_grade" not in site["last_30"]
 
     def test_one_notice_on_the_first_of_the_month_does_not_set_the_letter(self):
-        first = datetime(2026, 11, 1, 6, tzinfo=timezone.utc)
+        first = datetime(2026, 11, 1, 6, tzinfo=UTC)
         fresh = _case(
             county="Carlow",
             reference_num="CAR00000904",
@@ -1665,14 +1617,14 @@ class TestNoticesPer100km:
 
     def test_a_month_is_lettered_from_the_instant_it_ends(self):
         rows = _notices("Carlow", "CAR", self.CARLOW)
-        end = datetime(2026, 9, 30, 23, tzinfo=timezone.utc)  # Dublin midnight
+        end = datetime(2026, 9, 30, 23, tzinfo=UTC)  # Dublin midnight
         for now, lettered in ((end - timedelta(seconds=1), False), (end, True)):
             sep = build_site(rows, now, TOWNS)["counties"]["Carlow"]["months"]["2026-09"]
             assert (sep["supply_grade"] is not None) is lettered
 
     def test_a_stale_release_counts_only_to_its_last_read(self):
         rows = _notices("Carlow", "CAR", self.CARLOW)
-        last_read = datetime(2026, 9, 29, 7, tzinfo=timezone.utc)
+        last_read = datetime(2026, 9, 29, 7, tzinfo=UTC)
         stale = build_site(rows, OCTOBER, TOWNS, data_as_of=last_read)
         fresh = build_site(rows, last_read, TOWNS)
         assert stale["counties"]["Carlow"]["months"]["2026-09"]["supply_grade"] is None
@@ -1710,9 +1662,7 @@ class TestClearDays:
     """
 
     def _month(self, now, month_key="2026-05"):
-        return build_site([_case(start_date=MAY_1)], now, TOWNS)["counties"]["Carlow"]["months"][
-            month_key
-        ]
+        return build_site([_case(start_date=MAY_1)], now, TOWNS)["counties"]["Carlow"]["months"][month_key]
 
     def test_the_in_progress_month_counts_only_days_that_have_happened(self):
         month = self._month(NOW)  # 10 May 2026
@@ -1735,9 +1685,7 @@ class TestClearDays:
 
     def test_clear_days_never_exceeds_days_elapsed(self):
         for now in (NOW, AFTER_MAY):
-            for month_key, month in build_site([_case()], now, TOWNS)["counties"]["Carlow"][
-                "months"
-            ].items():
+            for month_key, month in build_site([_case()], now, TOWNS)["counties"]["Carlow"]["months"].items():
                 assert month["clear_days"] <= month["days_elapsed"], month_key
 
 
@@ -1747,9 +1695,9 @@ class TestQualityDaysDoNotColourTheBars:
     bar shows availability alone."""
 
     def test_a_quality_only_day_renders_clear(self):
-        month = build_site([_case(work_category="boil_notice_issued")], NOW, TOWNS)["counties"][
-            "Carlow"
-        ]["months"]["2026-05"]
+        month = build_site([_case(work_category="boil_notice_issued")], NOW, TOWNS)["counties"]["Carlow"]["months"][
+            "2026-05"
+        ]
         assert month["days"][0] == [""]
         assert month["clear_days"] == 10  # the notice day included
         assert month["events"]["quality"] == 1  # still counted, just not painted
@@ -1916,9 +1864,7 @@ class TestTopEvents:
     def test_the_badge_counts_pins_not_events(self):
         """Region.observed_end is OR'd across an event's pins, so it would call
         this an observed completion; 3 of its 4 notices only stated a plan."""
-        rows = [_case(id=1)] + [
-            _case(id=i, end_source="scheduled_end_with_time") for i in (2, 3, 4)
-        ]
+        rows = [_case(id=1)] + [_case(id=i, end_source="scheduled_end_with_time") for i in (2, 3, 4)]
         row = build_site(rows, AFTER_MAY, TOWNS)["top"]["2026-05"][0]
         assert (row["pins"], row["confirmed"], row["scheduled"]) == (4, 1, 3)
 
@@ -2160,9 +2106,7 @@ class TestRecurrenceGuard:
         keep their token footprint; a new field must not reopen them."""
         case = self._resolve(_recurring(notice_to_end_seconds=None, status="Closed"))
         assert case.rec == "none"
-        assert case.intervals == [
-            (_utc("2026-05-01T09:00:00+00:00"), _utc("2026-05-01T09:00:01+00:00"))
-        ]
+        assert case.intervals == [(_utc("2026-05-01T09:00:00+00:00"), _utc("2026-05-01T09:00:01+00:00"))]
 
 
 class TestRecurringIntervals:
@@ -2410,9 +2354,7 @@ class TestSharedWindows:
         rows = [
             _recurring(id=1),
             _recurring(id=2),
-            _recurring(
-                id=3, end_window_open="20:00", end_window_close="06:00", end_local_time="06:00"
-            ),
+            _recurring(id=3, end_window_open="20:00", end_window_close="06:00", end_local_time="06:00"),
         ]
         assert event_windows(rows)[("Carlow", "CAR00000001")] == ("22:00", "07:00", "2026-05-01")
 
@@ -2506,9 +2448,7 @@ class TestEventNaming:
         now = datetime(2026, 6, 15, tzinfo=UTC)
         site = build_site(self._pins(), now, self.TOWNS)
         top_area = {r["area"] for r in site["top"]["2026-05"]}
-        rows = self._pins(
-            status="Open", notice_to_end_seconds=None, end_source="not_found", end_local_date=None
-        )
+        rows = self._pins(status="Open", notice_to_end_seconds=None, end_source="not_found", end_local_date=None)
         county = build_site(rows, now, self.TOWNS)["counties"]["Carlow"]
         open_area = {c["area"] for c in county["open"]}
         assert len(open_area) == 1
@@ -2526,9 +2466,7 @@ class TestEventNaming:
 
     def test_an_event_is_never_named_after_an_area_no_pin_was_placed_in(self):
         now = datetime(2026, 6, 15, tzinfo=UTC)
-        rows = self._pins(
-            status="Open", notice_to_end_seconds=None, end_source="not_found", end_local_date=None
-        )
+        rows = self._pins(status="Open", notice_to_end_seconds=None, end_source="not_found", end_local_date=None)
         county = build_site(rows, now, self.TOWNS)["counties"]["Carlow"]
         homes = {self.TOWNS.place(r["full_lat"], r["full_lon"], "Carlow") for r in rows}
         for case in county["open"]:
@@ -2563,9 +2501,7 @@ class TestDescribesRecurrence:
         """They fail in opposite directions: the extraction misses a window when
         the notice also carries a completion update, and the text misses the
         enumerated form that names its days instead of saying "daily"."""
-        text_only = _case(
-            id=1, reference_num="CAR1", description="Works take place nightly from 10pm until 7am."
-        )
+        text_only = _case(id=1, reference_num="CAR1", description="Works take place nightly from 10pm until 7am.")
         model_only = _case(
             id=2,
             reference_num="CAR2",
@@ -2780,11 +2716,7 @@ class TestAreaHistory:
         coloured = [(f"2026-05-{i + 1:02d}", sev) for i, (sev,) in enumerate(days) if sev]
         assert len(coloured) > 5
         for day, sev in coloured:
-            listed = [
-                e
-                for e in events
-                if (e.get("from") or e["start"]) <= day <= (e.get("end") or e["start"])
-            ]
+            listed = [e for e in events if (e.get("from") or e["start"]) <= day <= (e.get("end") or e["start"])]
             assert any(e["sev"] == sev for e in listed), day
 
     def test_the_day_list_reads_the_first_charged_day(self):
@@ -2865,9 +2797,7 @@ class TestAreaHistory:
     def test_a_multi_pin_event_is_one_record_counting_its_pins(self):
         """The same rule the top ten uses: "was this confirmed complete?" is a
         count across the event's notices, never a boolean."""
-        rows = [_case(id=1)] + [
-            _case(id=i, end_source="scheduled_end_with_time") for i in (2, 3, 4)
-        ]
+        rows = [_case(id=1)] + [_case(id=i, end_source="scheduled_end_with_time") for i in (2, 3, 4)]
         events = _history(rows)
         assert len(events) == 1
         assert (events[0]["pins"], events[0]["confirmed"], events[0]["scheduled"]) == (4, 1, 3)
@@ -3248,8 +3178,7 @@ class TestNoticeText:
         page = (tmp_path / "c" / "carlow.html").read_text()
         block = re.search(r'<section id="open">.*?</section>', page, re.S).group(0)
         by_title = {
-            re.search(r"<strong>(.*?)</strong>", r).group(1): r
-            for r in re.findall(r"<li>.*?</li>", block, re.S)
+            re.search(r"<strong>(.*?)</strong>", r).group(1): r for r in re.findall(r"<li>.*?</li>", block, re.S)
         }
         link = '· <a href="https://wtr.ie/CAR00000001">CAR00000001</a>'
         assert link in by_title["Trailing space"]
@@ -3372,9 +3301,7 @@ class TestFeeds:
         ]
         self._write(tmp_path, rows)
         entries, namespaces = self._entries(tmp_path / "feed.xml")
-        ids = {
-            e.find("a:id", namespaces).text.removeprefix(f"{BASE_URL}/n/carlow/") for e in entries
-        }
+        ids = {e.find("a:id", namespaces).text.removeprefix(f"{BASE_URL}/n/carlow/") for e in entries}
         # unchanged for every reference that was already clean, so no reader
         # sees an old entry as new
         assert ids == {
@@ -3486,9 +3413,7 @@ class TestIndexablePages:
             ],
         )
         page = (tmp_path / "c" / "dublin.html").read_text()
-        assert (
-            "Over the last 30 days: 1 supply notice, 0 of them planned, too soon for a rate."
-        ) in page
+        assert ("Over the last 30 days: 1 supply notice, 0 of them planned, too soon for a rate.") in page
         assert "None" not in page
         assert "km of water main, from Uisce Éireann's supply zones" in page
         assert "availability" not in page.lower() and "person-hours" not in page.lower()
@@ -3507,10 +3432,7 @@ class TestIndexablePages:
         )
         write_site(site, tmp_path, TOWNS)
         page = (tmp_path / "c" / "dublin.html").read_text()
-        assert (
-            "Over the last 30 days: grade <strong>A</strong>, 1 supply notice, "
-            "0 of them planned, 0.02 per"
-        ) in page
+        assert ("Over the last 30 days: grade <strong>A</strong>, 1 supply notice, 0 of them planned, 0.02 per") in page
 
     def test_an_empty_county_page_still_renders_and_says_so(self, tmp_path):
         """A county with no notice is a page a search result can still land on,
@@ -3528,9 +3450,7 @@ class TestIndexablePages:
         points at a page or at the hash route depending on the area."""
         site = build_site([_case()], NOW, TOWNS)
         county, areas = area_index(site["history"], TOWNS)[0]
-        assert _area_items(county, areas, "../") == _area_items(county, areas).replace(
-            'href="', 'href="../'
-        )
+        assert _area_items(county, areas, "../") == _area_items(county, areas).replace('href="', 'href="../')
 
     def test_the_directory_links_to_every_county_page(self, tmp_path):
         """A sitemap is a weak discovery signal; an internal link is the strong
@@ -3596,9 +3516,7 @@ class TestIndexablePages:
             slug = county_slug(county)
             expected[f"c/{slug}.html"] = f"{BASE_URL}/c/{slug}.html"
         for rel, want in expected.items():
-            found = re.findall(
-                r'<link rel="canonical" href="([^"]*)">', (tmp_path / rel).read_text()
-            )
+            found = re.findall(r'<link rel="canonical" href="([^"]*)">', (tmp_path / rel).read_text())
             assert found == [want], rel
 
     def test_no_marker_survives_into_a_published_page(self, tmp_path):
@@ -3932,9 +3850,7 @@ class TestDisplayCopy:
         title = re.search(r'<th title="([^"]*)">Open</th>', APP).group(1)
         assert "own text already reports the works complete" in title
         assert "after 14 days with no lift" in title
-        assert title in re.search(r'const OPEN_NOTE = "([^"]*)"', APP).group(1).replace(
-            " right now", ""
-        )
+        assert title in re.search(r'const OPEN_NOTE = "([^"]*)"', APP).group(1).replace(" right now", "")
 
     def test_an_unlifted_health_notice_is_not_said_to_be_withdrawn(self):
         badge = _app_fn("endBadge")
@@ -4071,9 +3987,7 @@ class TestThePagesSayTheCount:
         assert "graded on supply notices" in _app_fn("basisNote")
         assert "Supply notices published per 100&nbsp;km" in APP
         for view in ("renderOverview", "renderCounty"):
-            assert "stats.supply_grade" in _app_fn(view) and "stats.supply_per_100km" in _app_fn(
-                view
-            )
+            assert "stats.supply_grade" in _app_fn(view) and "stats.supply_per_100km" in _app_fn(view)
             assert "outage notices per 100" not in _app_fn(view)
         write_site(build_site([_case()], AFTER_MAY, TOWNS), tmp_path, TOWNS)
         county = (tmp_path / "c" / "carlow.html").read_text()

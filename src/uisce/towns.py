@@ -19,9 +19,7 @@ from collections import Counter, defaultdict
 
 from uisce.config import SA_TOWNS_PATH, make_session
 
-SAPS_CSV_URL = (
-    "https://www.cso.ie/en/media/csoie/census/census2022/SAPS_2022_Small_Area_UR_171024.csv"
-)
+SAPS_CSV_URL = "https://www.cso.ie/en/media/csoie/census/census2022/SAPS_2022_Small_Area_UR_171024.csv"
 BUA_CSV_URL = "https://www.cso.ie/en/media/csoie/census/census2022/SAPS_2022_BUA_270923.csv"
 SMALL_AREAS_URL = (
     "https://services-eu1.arcgis.com/BuS9rtTsYEV5C0xh/arcgis/rest/services/"
@@ -279,9 +277,7 @@ def geography_rows(rows, small_areas, sa_pop):
     neither cannot place a pin or count toward an area, so it is left out."""
     centroid = {a["SA_GUID_2022"]: a["centroid"] for a in small_areas}
     return sorted(
-        (*row, *centroid[row[0]], sa_pop[row[0]])
-        for row in rows
-        if centroid.get(row[0]) and row[0] in sa_pop
+        (*row, *centroid[row[0]], sa_pop[row[0]]) for row in rows if centroid.get(row[0]) and row[0] in sa_pop
     )
 
 

@@ -1,34 +1,36 @@
 # Code style
 
-The rules for Python in `src/` and `tests/`. Comments, punctuation and where decisions go are in
-`CLAUDE.md` ("Conventions", "Punctuation") and are not repeated here.
+Adds to `.house/style/`. Everything there applies.
 
-## The rules
+## Shared helpers
 
-1. **Names say what a thing is.** No one-letter names outside a comprehension or a lambda;
-   counters and scan positions (`i`, `j`, `k`) and plane coordinates (`x`, `y`, `xs`, `ys`) are
-   fine. Two-letter codes are out too: `ym` is `month_key`, `ns` is `namespaces`, `iv` is
-   `intervals`. Short words that are the word itself (`db`, `id`, `lo`, `hi`, `km`, `tz`, `on`)
-   and coordinate pairs (`x0`, `y1`) are fine. Functions are named for what they return or do.
-2. **One name, one job.** Two functions with one name must do the same thing. Look for a helper
-   before writing one: `plausible_start` in `config.py`, `local_midnight` and `local_date` in
-   `site.py`, and the UI helpers in `statusui`.
-3. **A function fits a screen**, about 50 lines. Pull steps out under names that read as an
-   outline of the function they came from.
-4. **ruff format owns layout.** One thing per line; don't pack logic into one long expression.
-5. **No dead code**, stale comments or commented-out code.
+Look here before writing one. All are in `site.py` unless named otherwise.
 
-Tidy the lines a change touches, not the whole file. When a fix touches a line that breaks rule 1,
-rename the name everywhere it is used, in the same change.
+- Start dates: `plausible_start` in `config.py` decides whether a `start_date` can be read at all;
+  `publication` and `measured_span` are the readings built on it.
+- Dates: `parse_dt` turns ISO text into a UTC instant; `local_date`, `local_midnight`,
+  `month_bounds` and `month_list` cut at Dublin's midnight.
+- Page paths: `area_path`, `zone_path` and `county_slug`. A place name is slugged by
+  `statusui.slug`, never by a new slugger.
+- `notice_url` for the link to a notice on water.ie; `html.escape` for every value put into a page.
 
-## What checks it
+## CSS
 
-- `uv run ruff format --check` in CI, before `ruff check`. The commit that first formatted the
-  repo is in `.git-blame-ignore-revs`; run `git config blame.ignoreRevsFile .git-blame-ignore-revs`
-  once to skip it in `git blame`.
-- `uv run uisce-check-style` refuses, on lines the branch adds or changes only: a short name as
-  in rule 1, a comment naming a person and a date, and an em dash in a comment. Base: the merge's
-  first parent in a PR's CI run, else the merge-base with the newer of `main` and `origin/main`;
-  `--base <rev>` overrides it. Exit 1 on findings, 2 when it could not look.
-- A Claude Code hook (`.claude/settings.json`) formats each Python file after an edit and runs the
-  same check on it.
+- Colours are `statusui`'s custom properties, in its `base.css`. A new colour is added there.
+- `html-css.md` CSS rule 2 asks for a spacing scale, and uisce has none: `site.css` and `bar.css`
+  use pixel values. Take a size from a neighbouring rule that does the same job.
+
+## Owner's rules
+
+- Rule 1 (names): the two-letter words in `TWO_LETTER_WORDS` in `style.py` read as the word
+  itself, and `xs` and `ys` are the coordinate lists of a zone's bounding box, so all are allowed.
+
+## `uisce-check-style`
+
+It also refuses an em dash in a new comment, and `--base <rev>` overrides its base. It cannot see:
+
+- JS, CSS or the HTML templates;
+- names bound inside a comprehension or lambda, however long the comprehension runs;
+- an em dash in a docstring or a string.
+
+The edit hook that runs it is in `.claude/settings.json`.

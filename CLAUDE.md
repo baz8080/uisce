@@ -1,5 +1,9 @@
 # uisce
 
+<!-- house-style:begin - managed by baz8080/baz8080-house-style; change it there, not here -->
+@.house/CLAUDE.md
+<!-- house-style:end -->
+
 A static status site for Uisce Éireann water disruption notices, built from an ArcGIS feed.
 `notes/` carries measured findings and settled decisions across 13 files, indexed in
 `notes/README.md`, with retired text in `notes/archive/`. Too much to read wholesale, which is why
@@ -107,36 +111,19 @@ with the evidence that closed them.
 - Follow-ups go in [notes/roadmap.md](notes/roadmap.md): work agreed and not started, checks
   that gate it, decisions waiting on the owner, re-measurements with a trigger. Delete the entry
   when it closes and put the outcome where it belongs.
-- **Comment sparingly.** Say **why**, not what - never a paraphrase of the line below, a heading
-  for an obviously-named block, or an explanation of a standard flag, and never restate a settled
-  decision at each site that follows it: state it once, in `notes/` or the PR, and let the code
-  stand. A comment earns its place only when it records something the reader cannot see: the
-  feed's behaviour, a measurement, or a trap that would otherwise be refactored away - a
-  re-stamped `start_date` or a `status` the extraction outranks is what that looks like in code.
-  One line where one will do; a paragraph of reasoning belongs in the commit message or `notes/`.
-  No docstring on a test whose name already says what it asserts.
-- `uv run ruff format --check`, `uv run ruff check`, `uv run uisce-check-style` and `uv run pytest`
-  before anything ships, in that order - it is the order CI runs them in, and a failure early
-  means the suite never runs there at all. Names and layout follow [docs/code-style.md](docs/code-style.md). The payload-shape tests in `tests/test_site.py` are guards:
-  when one fails because a key was added, that is the guard working.
+- Comments follow `.house/style/general.md`. Here, what the reader cannot see is usually the
+  feed's behaviour: a re-stamped `start_date` or a `status` the extraction outranks.
+- The repo's style check is `uv run uisce-check-style` and its tests `uv run pytest`, in the order
+  `.house/style/python.md` gives. Names and layout follow `.house/style/`,
+  with what uisce adds in [docs/code-style.md](docs/code-style.md). The payload-shape tests in
+  `tests/test_site.py` are guards: when one fails because a key was added, that is the guard working.
+- `data/eval/*.csv` is recorded data (`.house/style/writing.md`): never re-punctuated.
 - The `cases` schema is declared once, as `CASE_COLUMNS` in `pipeline.py`. `create_db`,
   `DB_CASE_COLUMNS`, the `V1`/`REQUIRED` migration sets and the test fixtures all derive from it.
   Adding a column is one entry there plus a `MIGRATIONS` step and a `SCHEMA_VERSION` bump;
   `TestSchemaIsDeclaredOnce` fails if a second statement of the schema reappears.
 - Migrations are additive nullable columns only; anything that rewrites data is a rebuild, and a
   rebuild costs the accumulated archive.
-
-## Punctuation
-
-**No em dashes.** Not in the site's prose, the code comments, `notes/`, commit messages, PR
-bodies, issue bodies or the replies in a session. The house dash is a spaced hyphen - like this
-one. Where a sentence reads better without one, write it out: "which is", "because", a colon, or
-two sentences. En dashes go the same way outside a numeric range.
-
-This binds new prose, and only prose. It is not a licence for a bulk rewrite: as of 2026-08-29
-this repo carries 905 em dashes and 335 en dashes across 45 files. Many of them are in
-`data/eval/*.csv`, which is recorded data and is **never** re-punctuated: fixing a character in a
-sample changes what was sampled. Fix the rest on lines you are already editing.
 
 ## Commands
 

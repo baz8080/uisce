@@ -149,9 +149,7 @@ class TestTheFigures:
         rows = [_case(work_category="essential_works", work_type="Planned")]
         _write_zoned(tmp_path, rows)
         text = _text((tmp_path / "z/testzone.html").read_text())
-        assert (
-            "Since 20 April 2026: 1 supply notice , 1 of them planned; no outage notice among them."
-        ) in text
+        assert ("Since 20 April 2026: 1 supply notice , 1 of them planned; no outage notice among them.") in text
         assert "1 supply notice" in _text((tmp_path / "zones.html").read_text())
 
     def test_a_notice_published_before_collection_began_is_not_counted(self):
@@ -221,10 +219,7 @@ class TestThePages:
         text = _text((tmp_path / "z/testzone.html").read_text())
         assert "Water Supply Zone SZT1 · Co. Carlow · 12 km of water main" in text
         assert "4.3 km of water main" in _text((tmp_path / "z/nextzone.html").read_text())
-        assert (
-            "Since 20 April 2026: 1 supply notice , 0 of them planned; "
-            "1 outage notice , typical time to"
-        ) in text
+        assert ("Since 20 April 2026: 1 supply notice , 0 of them planned; 1 outage notice , typical time to") in text
         assert "Every notice published here · 1 notice" in text
         quiet = _text((tmp_path / "z/quiet-zone.html").read_text())
         assert "No supply notice since 20 April 2026." in quiet

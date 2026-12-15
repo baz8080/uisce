@@ -71,8 +71,7 @@ class TestCompletionUpdates:
     def test_completion_in_older_block_still_wins(self):
         result = extract(
             START,
-            "**Update 8am 16/07/2026** Crews remain on site. "
-            "**Update 4:51pm 15/7/2026** Works are now complete.",
+            "**Update 8am 16/07/2026** Crews remain on site. **Update 4:51pm 15/7/2026** Works are now complete.",
         )
         assert result["end_source"] == "completion_update"
         assert (result["local_date"], result["local_time"]) == ("2026-07-15", "16:51")
@@ -209,31 +208,24 @@ class TestScheduledEnds:
         assert (result["local_date"], result["local_time"]) == ("2026-04-28", "14:00")
 
     def test_from_until_same_day(self):
-        result = extract(
-            START, "Works are scheduled to take place from 10am until 7pm on 09 May." + BOILERPLATE
-        )
+        result = extract(START, "Works are scheduled to take place from 10am until 7pm on 09 May." + BOILERPLATE)
         assert (result["local_date"], result["local_time"]) == ("2026-05-09", "19:00")
 
     def test_overnight_continuous_period(self):
         result = extract(
             START,
-            "Works are scheduled to take place from 8pm on 06 July "
-            "until 11pm on 07 July." + BOILERPLATE,
+            "Works are scheduled to take place from 8pm on 06 July until 11pm on 07 July." + BOILERPLATE,
         )
         assert (result["local_date"], result["local_time"]) == ("2026-07-07", "23:00")
 
     def test_estimated_completion_time(self):
-        result = extract(
-            START, "Works now have an estimated completion time of 5pm on 15 July." + BOILERPLATE
-        )
+        result = extract(START, "Works now have an estimated completion time of 5pm on 15 July." + BOILERPLATE)
         assert (result["local_date"], result["local_time"]) == ("2026-07-15", "17:00")
 
     def test_time_words(self):
         result = extract(START, "Works are scheduled to take place until midday on 3 July.")
         assert result["local_time"] == "12:00"
-        result = extract(
-            START, "Works are scheduled to take place from 4pm until midnight on 30 April."
-        )
+        result = extract(START, "Works are scheduled to take place from 4pm until midnight on 30 April.")
         assert (result["local_date"], result["local_time"]) == ("2026-05-01", "00:00")
 
     def test_24_hour_time(self):
@@ -249,9 +241,7 @@ class TestScheduledEnds:
         assert result["local_date"] == "2026-04-28"
 
     def test_year_resolves_forward_across_new_year(self):
-        result = extract(
-            "2026-12-28T10:00:00+00:00", "Works are scheduled to take place until 2pm on 3 January."
-        )
+        result = extract("2026-12-28T10:00:00+00:00", "Works are scheduled to take place until 2pm on 3 January.")
         assert result["local_date"] == "2027-01-03"
 
     def test_newest_update_block_owns_the_schedule(self):
@@ -268,8 +258,7 @@ class TestScheduledEnds:
         # works fourteen hours before they began
         result = extract(
             "2026-09-11T12:58:09+00:00",
-            "Works are scheduled to take place from 2pm until midnight "
-            "on 11 September." + BOILERPLATE,
+            "Works are scheduled to take place from 2pm until midnight on 11 September." + BOILERPLATE,
         )
         assert (result["local_date"], result["local_time"]) == ("2026-09-12", "00:00")
 
@@ -284,8 +273,7 @@ class TestScheduledEnds:
     def test_same_day_midnight_with_the_date_on_both_ends(self):
         result = extract(
             START,
-            "Works are scheduled to take place from 2pm on 11 July "
-            "until midnight on 11 July." + BOILERPLATE,
+            "Works are scheduled to take place from 2pm on 11 July until midnight on 11 July." + BOILERPLATE,
         )
         assert (result["local_date"], result["local_time"]) == ("2026-07-12", "00:00")
 
@@ -293,8 +281,7 @@ class TestScheduledEnds:
         # case 233690
         result = extract(
             "2026-05-21T10:00:00+00:00",
-            "Works are scheduled to take place from 9pm on 21 May until "
-            "12am on 22 May." + BOILERPLATE,
+            "Works are scheduled to take place from 9pm on 21 May until 12am on 22 May." + BOILERPLATE,
         )
         assert (result["local_date"], result["local_time"]) == ("2026-05-22", "00:00")
 
@@ -325,8 +312,7 @@ class TestScheduledEnds:
     def test_a_wastewater_station_is_not_an_alternative_supply(self):
         result = extract(
             START,
-            "Works at the wastewater station may cause disruption "
-            "from 9am until 5pm on 22 July." + BOILERPLATE,
+            "Works at the wastewater station may cause disruption from 9am until 5pm on 22 July." + BOILERPLATE,
         )
         assert (result["local_date"], result["local_time"]) == ("2026-07-22", "17:00")
 
@@ -335,8 +321,7 @@ class TestScheduledEnds:
         assert (
             extract(
                 START,
-                "Works are scheduled to take place from 6pm on 21 July "
-                "until midnight on 22 July." + BOILERPLATE,
+                "Works are scheduled to take place from 6pm on 21 July until midnight on 22 July." + BOILERPLATE,
             )
             is None
         )
@@ -346,8 +331,7 @@ class TestScheduledEnds:
         assert (
             extract(
                 START,
-                "Works are scheduled to take place from 9am on 21 July "
-                "until midnight on 22 July." + BOILERPLATE,
+                "Works are scheduled to take place from 9am on 21 July until midnight on 22 July." + BOILERPLATE,
             )
             is None
         )
@@ -376,10 +360,8 @@ class TestAbstentions:
             # no usable signal
             "We are investigating reports of supply disruptions. More information to follow.",
             # recurring windows are model territory (site.py:recurring_events)
-            "Works are scheduled to take place nightly from 10pm until 7am, "
-            "from 08 July until 17 August.",
-            "Works are scheduled to take place daily from 9am until 6pm "
-            "from 12 June until 15 June.",
+            "Works are scheduled to take place nightly from 10pm until 7am, from 08 July until 17 August.",
+            "Works are scheduled to take place daily from 9am until 6pm from 12 June until 15 June.",
             # enumerated day lists are the recurring form RECURRENCE_TEXT misses
             "Works are scheduled to take place until 5pm on 26 May and 27 May.",
             "Works are scheduled to take place from 9am until 5pm on 17 June, "
@@ -447,8 +429,7 @@ GUARD_INPUTS = [
     "Works are scheduled to take place nightly from 10pm until 7am, from 08 July until 17 August.",
     "The notice has been lifted with immediate effect.",
     "We are investigating reports of supply disruptions.",
-    "Due to elevated turbidity, a Boil Water Notice is issued with immediate "
-    "effect until further notice.",
+    "Due to elevated turbidity, a Boil Water Notice is issued with immediate effect until further notice.",
     "**Update 9am 2/06/2026** Works are now complete.",
     "Works now have an estimated completion time of 3pm on 29 May.",
 ]

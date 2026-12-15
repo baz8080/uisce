@@ -83,13 +83,9 @@ _FLAGS = re.VERBOSE | re.IGNORECASE
 # "update" word, "ppm" for "pm", a "." instead of ":". A header this doesn't
 # parse makes its block abstain rather than guess.
 UPDATE_START = re.compile(r"\*\*\s*(?=update\b|\d)", re.IGNORECASE)
-UPDATE_HEADER = re.compile(
-    rf"\*\*\s*(?:update\b[:.\s]*)?{_TIME}\s*(?:on\s+)?{_DATE}\s*:?\s*(?:\*\*)?", _FLAGS
-)
+UPDATE_HEADER = re.compile(rf"\*\*\s*(?:update\b[:.\s]*)?{_TIME}\s*(?:on\s+)?{_DATE}\s*:?\s*(?:\*\*)?", _FLAGS)
 
-COMPLETION = re.compile(
-    r"\bworks?\s+(?:are|is|were|have\s+been|has\s+been)\s+(?:now\s+)?complete", re.IGNORECASE
-)
+COMPLETION = re.compile(r"\bworks?\s+(?:are|is|were|have\s+been|has\s+been)\s+(?:now\s+)?complete", re.IGNORECASE)
 
 # Bilingual notices state the completion in Irish ("críoch leis an obair") and
 # sometimes only there; the English half below it can still carry a stale
@@ -145,9 +141,7 @@ def _plain_text(html):
 def _match_time(match):
     """The "HH:MM" a _TIME match states, or None if it is not a valid clock time."""
     if match.group("word"):
-        return {"midday": "12:00", "noon": "12:00", "midnight": "00:00"}[
-            match.group("word").lower()
-        ]
+        return {"midday": "12:00", "noon": "12:00", "midnight": "00:00"}[match.group("word").lower()]
     if match.group("h24"):
         hour, minute = int(match.group("h24")), int(match.group("min24"))
         if hour > 23 or minute > 59:
@@ -218,9 +212,7 @@ def _midnight_end_date(before, end_date, start_date, said_midnight):
     from_time = match and _match_time(match)
     if not from_time or from_time == "00:00":
         return None
-    from_date = (
-        _match_date(match, start_date) if match.group("d1") or match.group("d2") else end_date
-    )
+    from_date = _match_date(match, start_date) if match.group("d1") or match.group("d2") else end_date
     if from_date is None:
         return None
     end = date.fromisoformat(end_date)
@@ -364,6 +356,4 @@ def extract(start_date, description):
     if len(candidates) != 1:
         return None
     (local_date, local_time), matched = candidates.popitem()
-    return _result(
-        "scheduled_end_with_time", local_date, local_time, f"rules: scheduled end {matched!r}"
-    )
+    return _result("scheduled_end_with_time", local_date, local_time, f"rules: scheduled end {matched!r}")

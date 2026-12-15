@@ -47,10 +47,7 @@ dev = [
 ]
 
 [tool.ruff]
-line-length = 100
-
-[tool.ruff.lint]
-select = ["E", "F", "I"]
+extend = ".house/ruff.toml"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

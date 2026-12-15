@@ -9,6 +9,7 @@ import csv
 import json
 import math
 from collections import defaultdict
+from itertools import pairwise
 
 from uisce.config import WSZ_MAINS_PATH, WSZ_SHAPES_PATH, make_session
 
@@ -99,9 +100,7 @@ def fetch_features(session, params):
         yield from features
         offset += len(features)
         # GeoJSON responses carry the flag under properties
-        more = data.get("exceededTransferLimit") or (data.get("properties") or {}).get(
-            "exceededTransferLimit"
-        )
+        more = data.get("exceededTransferLimit") or (data.get("properties") or {}).get("exceededTransferLimit")
         if not features or (not more and len(features) < PAGE_SIZE):
             return
 
@@ -206,7 +205,7 @@ def shape_diff(old, new):
 
 def edges(ring):
     # wraps to the first vertex, so an unclosed ring keeps its last edge
-    return zip(ring, ring[1:] + ring[:1])
+    return pairwise(ring + ring[:1])
 
 
 def _signed_area(ring):
