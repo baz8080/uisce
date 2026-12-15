@@ -1,2 +1,4 @@
 # ruff format, first pass over src and tests
 c3dfd461ae5af59504ebeee6c1f72850d2e762a2
+# ruff format at the house line length of 120
+7cb17758debbd165401548de0d6c9363832eb963
