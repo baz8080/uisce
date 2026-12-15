@@ -22,7 +22,7 @@ import sqlite3
 import time
 from datetime import date
 
-from uisce.config import DB_PATH, JSONL_PATH
+from uisce.config import DB_PATH, JSONL_PATH, RECURRING
 from uisce.eval_end_time import EVAL_DIR
 from uisce.eval_replay import normalise_time
 from uisce.inference import MODEL_NAME, hash_description, readable_latest
@@ -35,9 +35,11 @@ SHADOW_FIELDNAMES = [
     "llm_local_date",
     "llm_local_time",
     "llm_recurrence",
+    "llm_window",
     "rules_end_source",
     "rules_local_date",
     "rules_local_time",
+    "rules_window",
     "rules_notes",
     "description",
 ]
@@ -51,17 +53,26 @@ def fields_of(record):
     )
 
 
+def window_of(record):
+    if record.get("recurrence") != RECURRING:
+        return None
+    return (
+        normalise_time(record.get("window_open")),
+        normalise_time(record.get("window_close")),
+        (record.get("window_first_date") or "").strip(),
+    )
+
+
 def compare(llm_record, rules_result):
     """One of "abstain", "agree", "disagree", "recurrence" for a joined case.
 
-    A rules answer on a case the LLM read as a recurring window is its own
-    bucket: the three compared fields can even agree there, but the rules
-    version of the case would drop the window the site expands, so it counts
-    against the rules, not as agreement.
+    A recurring window only one side reports, or reports differently, is its
+    own bucket: the three compared fields can even agree there, but one answer
+    would drop or redraw the window the site expands, so it is not agreement.
     """
     if rules_result is None:
         return "abstain"
-    if (llm_record.get("recurrence") or "none") != "none":
+    if window_of(llm_record) != window_of(rules_result):
         return "recurrence"
     return "agree" if fields_of(llm_record) == fields_of(rules_result) else "disagree"
 
@@ -104,7 +115,7 @@ def run(argv=None):
     print(
         f"Agreement on answered: {agree}/{answered} ({100 * agree / answered:.2f}%) — "
         f"{len(outcomes['disagree'])} disagree, "
-        f"{len(outcomes['recurrence'])} on LLM-recurring cases"
+        f"{len(outcomes['recurrence'])} differing on a recurring window"
     )
 
     per_class = {}
@@ -139,9 +150,11 @@ def run(argv=None):
                         "llm_local_date": record.get("local_date") or "",
                         "llm_local_time": record.get("local_time") or "",
                         "llm_recurrence": record.get("recurrence") or "none",
+                        "llm_window": " ".join(window_of(record) or ()),
                         "rules_end_source": result.get("end_source") or "",
                         "rules_local_date": result.get("local_date") or "",
                         "rules_local_time": result.get("local_time") or "",
+                        "rules_window": " ".join(window_of(result) or ()),
                         "rules_notes": result.get("notes") or "",
                         "description": description,
                     }

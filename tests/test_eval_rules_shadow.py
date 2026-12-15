@@ -9,6 +9,15 @@ def rules(source="scheduled_end_with_time", date="2026-05-09", time="18:00"):
     return {"end_source": source, "local_date": date, "local_time": time}
 
 
+def window(open_time="22:00", close_time="18:00", first_date="2026-05-02"):
+    return {
+        "recurrence": "daily",
+        "window_open": open_time,
+        "window_close": close_time,
+        "window_first_date": first_date,
+    }
+
+
 def test_abstain_when_rules_return_none():
     assert compare(llm(), None) == "abstain"
 
@@ -23,10 +32,15 @@ def test_disagree_on_any_field():
     assert compare(llm(), rules(source="completion_update")) == "disagree"
 
 
-def test_llm_recurrence_is_never_agreement():
-    # Even matching fields count against the rules here: the rules answer
-    # would drop the window the site expands.
-    assert compare(llm(recurrence="daily"), rules()) == "recurrence"
+def test_a_window_only_one_side_reports_is_not_agreement():
+    assert compare(llm() | window(), rules()) == "recurrence"
+    assert compare(llm(), rules() | window()) == "recurrence"
+
+
+def test_the_same_window_agrees_and_a_different_one_does_not():
+    assert compare(llm() | window(), rules() | window()) == "agree"
+    assert compare(llm() | window(), rules() | window(open_time="21:00")) == "recurrence"
+    assert compare(llm() | window(), rules(date="2026-05-10") | window()) == "disagree"
 
 
 def test_times_compare_at_minute_precision():

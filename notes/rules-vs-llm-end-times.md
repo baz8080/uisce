@@ -336,3 +336,121 @@ that record and shows in the run's count. The newest-record reading is one funct
 `uisce-infer`, `uisce-build-inferred` and the shadow eval; a case whose newest record is
 unreadable is redone and warned about until it is, and the stale warning asks inference's
 own selection instead of re-implementing it. It no longer counts "open" by the feed's status.
+
+## rules-v3: headers without asterisks, a stray "am", tanker hours, the standard window (2026-12-15)
+
+**Simply put:** in late September the feed began writing its update header without the
+asterisks around it, and the rules, which looked for the asterisks, stopped reading a tenth of
+October's completions. rules-v3 reads the bare header, and three more shapes that had been
+waiting on the model: a 24-hour time with "am" after it, a works end beside a tanker's hours,
+and the one standard sentence for a nightly window. It answers 465 more notices and changes
+no answer rules-v2 gave.
+
+Measured on the 2026-12-15-0344 release (20,410 cases with a description) and the JSONL on
+`main`. The last run of the model was 23 November: 155 cases were waiting on it, 26 of them
+open, and 42 published a superseded schedule under a text that said the works were complete.
+
+**What drifted.** Share of completion notices the rules could not read, by month of start:
+0.4% or less from April to August, 2.4% in September, 10.8% in October, 6.9% in November,
+4.3% in December. All abstentions: 13.5% of October's notices and 10.0% of November's,
+against 4% to 7% before. The header now arrives three ways: `**Update 4:17pm 25/11/2026**`,
+`Update 4:17pm 25/11/2026` and `9:39am 5/11/2026`.
+
+### The four changes
+
+1. **A header without asterisks.** Read where it opens the text, and after a sentence end
+   or the `LA01` that closes the Irish block only in a text that itself opens with a header:
+   all 320 bare headers in the corpus are one or the other (304 open the text, 16 follow an
+   Irish block that does). It must carry a numeric date, which the notice's own prose never
+   does. A time and date inside a sentence, a sentence opening on one in a notice with no
+   header, and a header behind a single asterisk (246307, `*Update 3:24 8/10/2026*`, one of
+   two), still abstain.
+2. **An hour from 13 to 23 with minutes and "am" is the 24-hour time.** `15:38am` is 15:38.
+   53 headers; rules-v2 abstained on all of them ("`14:13am` still abstains", above). The
+   model read 28 as the 24-hour time and 25 as 01:38: see below. `14am` with no minutes
+   still abstains, there being none in the corpus to measure.
+3. **A works end beside tanker hours, where the notice has no update block.** The tanker's
+   `until` is set aside and the works' own end read, only when exactly one other end is left
+   and its sentence is the works' ("Works are scheduled to take place", "Works now have an
+   estimated completion time"). Any update block, starred or bare, abstains as before: that
+   is the revising-update trap rules-v2's review closed.
+4. **The standard repeating sentence.** "Works are scheduled to take place nightly from 10pm
+   until 8am from 10 July until 17 August" is read with its window: the end is the last date
+   at the closing time, as the prompt defines it, and the window fields are the four values
+   as written. One such sentence in the newest block, no other `until`, no lift wording or
+   day list, no update block over it (none of the 35 has one), a range that runs forward, a
+   window that does not cover the whole day or close at midnight (none of the 35 does). This
+   reverses "Rules handle recurring windows too. Rejected without measurement" above, for
+   this one sentence, on measurement.
+
+### Against the model's own records
+
+| change | newly answered | hash-current gemma record | agree |
+|---|---|---|---|
+| bare header, stray "am" | 352 completions | 295 | 269 |
+| tanker hours | 78 schedules | 78 | 78 |
+| standard window | 35 windows | 35 | 35, on all seven fields |
+
+57 of the 352 completions had no current record at all. No rules-v2 answer changes, of
+18,868; coverage goes from 92.4% to 94.7% (19,333).
+
+**The 26 disagreements are the model's errors.** 25 are the stray "am": it read `15:38am` as
+01:38 and `13:25am` as 01:25. Under its reading 13 of the 25 end before the notice was
+published; under the 24-hour reading every one falls between publication and `closed_at`.
+They are 244644, 244882, 245286, 245387, 245408, 245422, 245460, 245471, 245559, 245611,
+245667, 245678, 245768, 245826, 246077, 246165, 246363, 246409, 246561 and 249893 to 249898
+(six pins of one event). The 26th is 248777, a bilingual notice whose Irish header says `3in`
+and whose English one says `3pm`: the model answered 03:00, against its own prompt.
+
+`uv run uisce-eval-rules-shadow`: rules-v3 answers 10,490 of 11,468 compared gemma records
+(91.5%) and agrees on 10,447 (99.59%). The 43 disagreements are the 17 of rules-v2 and
+these 26; none differs on a window (`data/eval/rules_shadow_2026-12-15.csv`). The eval's
+`compare` now counts a window only one side reports, or reports differently, as its own
+bucket, where before any rules answer on a model-recurring case was, and the CSV carries
+both sides' windows.
+
+Labelled rounds (`uisce-eval-replay --extractor rules`): round 1 77/77 at 67.5% coverage
+(was 73/73); the four new rows are standard windows (232613, 235461, 236700, 238001) and
+their end is labelled correct, the window values not being part of that round's labels.
+Round 2 111/112 at 93.3%: one new row, 239198, a tanker notice, correct; the miss is 231853
+as before. The 2026-08-21 round 113/113, unchanged. No labelled round holds a bare header,
+all three having been drawn before September: for that change the evidence is the shadow
+agreement, the 26 adjudicated above, and 31 newly answered notices read by hand (14
+completions, 12 tanker notices, 5 windows, all right).
+
+`uisce-infer --rules-only` against copies of the release DB and the JSONL: 8,942 cases
+selected, 8,843 answered, 99 left for the model (155 before).
+
+- 8,786 rules-v2 records restamped `rules-v3` with the identical answer;
+- 34 stale schedules replaced by the completion their text now states;
+- 23 never-inferred cases answered, all completions;
+- build's stale warning goes from 53 cases to 20, never-inferred from 102 to 79;
+- the JSONL goes from 47,193 lines to 56,036 (26.5 MB to 31.0 MB).
+
+No historical gemma record changes: the no-backfill rule stands. The 113 tanker and window
+cases keep a gemma record that says the same thing; the 26 misreads above stay published
+until a run redoes them (roadmap, "26 published model records misread a header").
+
+### Measured and left out
+
+- **A rule for lift wording.** 135 of 138 agree, and it would move nothing: 137 of the
+  model's 138 `lifted_immediate` records are in the lift categories the site ignores.
+- **Reading an Irish-only header.** 29 of 35 agree with the model. The misses are mistyped
+  headers (236544 dates a June notice in March, 246378 says `11:11in` for the morning), the
+  finding of the rules-v2 section again. 67 Irish-only completions stay with the model.
+- **Wider window sentences.** "on 26 May until 29 May" and "between 8 July and 10 August"
+  add 2 cases. "nightly from 10pm on 13 July until 6am on 20 July" is the form the model
+  itself reads both ways: a window in 238650, one continuous period in 249491.
+- **A bare header anywhere in the text.** Nothing in the corpus needs it, and "until 5pm
+  12/10/2026" in a sentence would open a block.
+- **A plausibility gate on completions** (not before publication). 576 of rules-v2's 12,723
+  completions precede publication, the re-stamped `start_date` family of data-quality.md, so
+  the gate cannot tell a misread from those.
+
+### What the model still gets
+
+1,077 cases abstain: 668 state no end at all (investigations, standing notices), 157 are
+lift notices the site ignores, and 252 state an end the rules cannot read: 67 Irish-only
+completions, 64 other repeating forms, 38 day lists, 26 unparseable headers, 22 with two
+candidates or an open midnight, 21 with an `until` not read in full, 14 with tanker hours
+under an update. That last group is 1.2% of the corpus, between 0.7% and 1.7% of a month.

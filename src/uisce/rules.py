@@ -16,9 +16,9 @@ Abstention is the only failure mode — the extractor never guesses:
 - Only "completion_update" and "scheduled_end_with_time" are ever emitted.
 - "not_found" is never emitted: failing to match a template is evidence about
   these rules, not about the notice.
-- "lifted_immediate" wording and recurring windows abstain: the window
-  *values* are what needed a language model (site.py:recurring_events), and a
-  lift's semantics are too varied to pattern-match safely.
+- "lifted_immediate" wording abstains: a lift's semantics are too varied to
+  pattern-match safely. A recurring window is read only in its one standard
+  sentence (RECURRING_WINDOW); every other repeating form abstains.
 - "scheduled_end_date_only" is never emitted: a date read without its time
   becomes 23:59:59 in build.py:reported_end_utc, silently shifting the end by
   up to a day, so a match that yields no time of day abstains instead.
@@ -31,9 +31,9 @@ it, so records stay comparable across runs.
 import re
 from datetime import date, datetime, timedelta
 
-from uisce.config import describes_recurrence, plausible_start
+from uisce.config import RECURRING, describes_recurrence, plausible_start
 
-RULES_VERSION = "rules-v2"
+RULES_VERSION = "rules-v3"
 
 MONTH_NUMBERS = {
     name: i + 1
@@ -76,14 +76,33 @@ _DATE = rf"""(?:
   | (?P<d2>\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?(?P<mname>{_MONTH_ALT})\b(?:\s+(?P<y2>\d{{4}})\b)?
 )"""
 
+_UNTIL = r"(?:until|unil|till)"  # "unil" is a known feed typo
+_HEADER_OPENING = rf"(?:update\b[:.\s]*)?{_TIME}\s*(?:on\s+)?"
+
 _FLAGS = re.VERBOSE | re.IGNORECASE
+
+
+def _anonymous(pattern):
+    return re.sub(r"\(\?P<\w+>", "(?:", pattern)
+
+
+# One time or date on its own, for a template that captures several of them.
+TIME_ONLY = re.compile(_TIME, _FLAGS)
+DATE_ONLY = re.compile(_DATE, _FLAGS)
 
 # "**Update 10:15am 18/05/2026**" and its observed variants: missing minutes,
 # a lost closing "**", "on" before the date, Irish "rn"/"in" meridiems with no
 # "update" word, "ppm" for "pm", a "." instead of ":". A header this doesn't
 # parse makes its block abstain rather than guess.
 UPDATE_START = re.compile(r"\*\*\s*(?=update\b|\d)", re.IGNORECASE)
-UPDATE_HEADER = re.compile(rf"\*\*\s*(?:update\b[:.\s]*)?{_TIME}\s*(?:on\s+)?{_DATE}\s*:?\s*(?:\*\*)?", _FLAGS)
+# From September 2026 the feed often drops the asterisks: "Update 4:17pm
+# 25/11/2026 Works ...", opening the text or following the Irish block.
+BARE_UPDATE_START = re.compile(
+    rf"(?:\A|(?<=[.!?]\s)(?<!\bupdate\.\s)|(?<=\bLA\d\d\s))"
+    rf"(?={_HEADER_OPENING}\d{{1,2}}/\d{{1,2}}/\d{{2,4}}\b)",
+    _FLAGS,
+)
+UPDATE_HEADER = re.compile(rf"(?:\*\*\s*)?{_HEADER_OPENING}{_DATE}\s*:?\s*(?:\*\*)?", _FLAGS)
 
 COMPLETION = re.compile(r"\bworks?\s+(?:are|is|were|have\s+been|has\s+been)\s+(?:now\s+)?complete", re.IGNORECASE)
 
@@ -109,11 +128,21 @@ DAY_LIST = re.compile(
 
 # The scheduled-end sentence forms: "until 2pm on 28 April" (also after
 # "from 10am"), and "works now have an estimated completion time of 5pm on
-# 15 July". "unil" is a known feed typo for "until".
-UNTIL_WORD = re.compile(r"\b(?:until|unil|till)\b", re.IGNORECASE)
-SCHEDULED_END = re.compile(rf"\b(?:until|unil|till)\s+{_TIME}\s+on\s+(?:the\s+)?{_DATE}", _FLAGS)
+# 15 July".
+UNTIL_WORD = re.compile(rf"\b{_UNTIL}\b", re.IGNORECASE)
+SCHEDULED_END = re.compile(rf"\b{_UNTIL}\s+{_TIME}\s+on\s+(?:the\s+)?{_DATE}", _FLAGS)
 ESTIMATED_END = re.compile(
     rf"\bestimated\s+(?:completion|restoration)\s+time\s+of\s+{_TIME}\s+on\s+(?:the\s+)?{_DATE}",
+    _FLAGS,
+)
+
+# The one repeating form read here: "scheduled to take place nightly from 10pm
+# until 8am from 10 July until 17 August". Every other repeating form abstains.
+RECURRING_WINDOW = re.compile(
+    rf"""\bscheduled\s+to\s+take\s+place\s+(?:daily|nightly)\s+
+    from\s+(?P<open>{_anonymous(_TIME)})\s+{_UNTIL}\s+(?P<close>{_anonymous(_TIME)})\s*,?\s*
+    from\s+(?:the\s+)?(?P<first>{_anonymous(_DATE)})\s+
+    (?:{_UNTIL}|to)\s+(?:the\s+)?(?P<last>{_anonymous(_DATE)})""",
     _FLAGS,
 )
 
@@ -126,6 +155,11 @@ FROM_BEFORE = re.compile(rf"\bfrom\s+{_TIME}(?:\s+on\s+(?:the\s+)?{_DATE})?\s*$"
 ALTERNATIVE_SUPPLY = re.compile(
     r"\b(?:alternative\s+(?:drinking\s+)?water|tankers?|bowsers?|water\s+stations?"
     r"|bottled\s+water|water\s+bottles|standpipes?)\b",
+    re.IGNORECASE,
+)
+WORKS_END = re.compile(
+    r"\bworks?\s+(?:are\s+)?(?:now\s+)?"
+    r"(?:scheduled\s+to\s+take\s+place|have\s+an\s+estimated\s+(?:completion|restoration)\s+time)\b",
     re.IGNORECASE,
 )
 LEADING_DATE = re.compile(rf"\W*.{{0,40}}?{_DATE}", _FLAGS)
@@ -149,8 +183,9 @@ def _match_time(match):
         return f"{hour:02d}:{minute:02d}"
     hour, minute = int(match.group("h")), int(match.group("min") or 0)
     meridiem = (match.group("mer") or match.group("gmer")).lower()
-    if 13 <= hour <= 23 and meridiem in ("pm", "ppm") and minute <= 59:
-        # "16:59pm" (case 245025): a 24-hour time with a redundant meridiem
+    stray = meridiem in ("pm", "ppm") or (meridiem == "am" and match.group("min"))
+    if 13 <= hour <= 23 and stray and minute <= 59:
+        # "16:59pm", "15:38am" (cases 245025, 244644): a 24-hour time with a stray meridiem
         return f"{hour:02d}:{minute:02d}"
     if not 1 <= hour <= 12 or minute > 59:
         return None
@@ -233,20 +268,43 @@ def _block_date(header, block, start_date):
     return _match_date(match, start_date) if match else None
 
 
+def _sentence_start(before):
+    ends = [m.end() for m in SENTENCE_END.finditer(before)]
+    return ends[-1] if ends else 0
+
+
 def _about_alternative_supply(before):
-    starts = [m.end() for m in SENTENCE_END.finditer(before)]
-    return bool(ALTERNATIVE_SUPPLY.search(before[starts[-1] if starts else 0 :]))
+    return bool(ALTERNATIVE_SUPPLY.search(before[_sentence_start(before) :]))
+
+
+def _states_works_end(block, match):
+    sentence = block[_sentence_start(block[: match.start()]) : match.end()]
+    return bool(WORKS_END.search(sentence))
 
 
 def _body(header, block):
     return block[header.end() :] if header else block
 
 
-def _segments(text):
+def _update_starts(text):
+    starred = {m.start() for m in UPDATE_START.finditer(text)}
+    bare = {m.start() for m in BARE_UPDATE_START.finditer(text)}
+    # Mid-text, a bare header is the English block under an Irish one that opens
+    # the text. In a notice with no header, a time and a date only begin a sentence.
+    if 0 not in starred | bare:
+        return sorted(starred)
+    return sorted(starred | bare)
+
+
+def _reads_every_until(block, matches):
+    read = sum(len(UNTIL_WORD.findall(match.group(0))) for match in matches)
+    return len(UNTIL_WORD.findall(block)) == read
+
+
+def _segments(text, starts):
     """The description as (header_match_or_None, block_text) pairs, newest
     first — update blocks are prepended by the feed. Text before the first
     header (the whole notice, when there are no updates) gets a None header."""
-    starts = [m.start() for m in UPDATE_START.finditer(text)]
     segments = []
     if not starts or starts[0] > 0:
         segments.append((None, text[: starts[0]] if starts else text))
@@ -271,6 +329,48 @@ def _result(end_source, local_date, local_time, notes):
     }
 
 
+def _recurring_window(newest, start_date):
+    """The answer for the one standard repeating sentence, or None to abstain."""
+    matches = list(RECURRING_WINDOW.finditer(newest))
+    if len(matches) != 1 or not _reads_every_until(newest, matches):
+        return None
+    match = matches[0]
+    window_open = _match_time(TIME_ONLY.fullmatch(match.group("open")))
+    window_close = _match_time(TIME_ONLY.fullmatch(match.group("close")))
+    first_date = _match_date(DATE_ONLY.fullmatch(match.group("first")), start_date)
+    last_date = _match_date(DATE_ONLY.fullmatch(match.group("last")), start_date)
+    if not (window_open and window_close and first_date and last_date):
+        return None
+    if window_open == window_close or first_date >= last_date:
+        return None
+    # midnight on the last date is either end of that day, as in _midnight_end_date
+    if window_close == "00:00":
+        return None
+    result = _result(
+        "scheduled_end_with_time",
+        last_date,
+        window_close,
+        f"rules: recurring window {match.group(0).strip()!r}",
+    )
+    return result | {
+        "recurrence": RECURRING,
+        "window_open": window_open,
+        "window_close": window_close,
+        "window_first_date": first_date,
+    }
+
+
+def _works_matches(newest, matches, has_updates):
+    """The matches that state the works' end once tanker hours are set aside, or None."""
+    works = [match for match in matches if not _about_alternative_supply(newest[: match.start()])]
+    if len(works) == len(matches):
+        return matches
+    # Tanker hours are set aside only where no update block exists: a revising
+    # update's tanker hours over the original schedule would leave a stale end.
+    lone = len(works) == 1 and _states_works_end(newest, works[0])
+    return works if lone and not has_updates else None
+
+
 def extract(start_date, description):
     """The prompt-v3 answer for a templated notice, or None to abstain.
 
@@ -280,7 +380,8 @@ def extract(start_date, description):
     if not description:
         return None
     text = _plain_text(description)
-    segments = _segments(text)
+    starts = _update_starts(text)
+    segments = _segments(text, starts)
 
     # Completion beats schedule, always (the prompt's step 1). The date and
     # time come from the header of the block stating the completion; a
@@ -316,16 +417,19 @@ def extract(start_date, description):
             if not (same_day and COMPLETION.search(following)):
                 return None
 
-    # No completion anywhere: consider a scheduled end, unless the notice is
-    # one of the shapes settled as model territory.
-    if describes_recurrence(description) or LIFT.search(text) or DAY_LIST.search(text):
-        return None
-
     # Only the newest segment may state the schedule. The original notice has
     # no header of its own, so with a single update it shares that update's
     # segment — a revising update over stale text then yields two candidate
     # ends and abstains below, while older *headered* updates are excluded.
     newest = next((block for _, block in segments if block.strip()), "")
+
+    # No completion anywhere: consider a scheduled end, unless the notice is
+    # one of the shapes settled as model territory.
+    if LIFT.search(text) or DAY_LIST.search(text):
+        return None
+    if describes_recurrence(description):
+        # an update over the sentence may revise it in words these rules cannot read
+        return None if starts else _recurring_window(newest, start_date)
 
     # Every "until" in the block must be one the pattern read in full. An
     # extra one is a schedule these rules cannot see — "until further notice",
@@ -333,17 +437,17 @@ def extract(start_date, description):
     # site.py:recurring_events), or a date range "until 5pm on 05 August
     # until 07 August" (case 240600) that the model reads as recurring.
     scheduled_matches = list(SCHEDULED_END.finditer(newest))
-    if len(UNTIL_WORD.findall(newest)) != len(scheduled_matches):
+    if not _reads_every_until(newest, scheduled_matches):
+        return None
+
+    end_matches = scheduled_matches + list(ESTIMATED_END.finditer(newest))
+    matches = _works_matches(newest, end_matches, has_updates=bool(starts))
+    if matches is None:
         return None
 
     candidates = {}
-    for match in scheduled_matches + list(ESTIMATED_END.finditer(newest)):
+    for match in matches:
         before = newest[: match.start()]
-        # The tanker's hours are never the works' end, and dropping them could
-        # leave one candidate where two would have abstained (a revising update
-        # over the original schedule), so the model reads these.
-        if _about_alternative_supply(before):
-            return None
         local_time = _match_time(match)
         local_date = _match_date(match, start_date)
         if local_time == "00:00" and local_date:

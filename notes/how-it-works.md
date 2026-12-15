@@ -35,7 +35,7 @@ Two committed lookups sit outside the loop: `data/sa_towns.csv`, the Census geog
 
 ## Flow 2 - end times (`rules.py`, `inference.py` → `build.py`)
 
-`uisce-infer` reads each case description and extracts the end-time signal: CPU rules first (`rules.py`, the templated ~93%, see [rules-vs-llm-end-times.md](rules-vs-llm-end-times.md)), asking a local LLM only for the cases the rules abstain on. It decides its own work by comparing each case's description hash, prompt version and extractor against the JSONL, so it is idempotent and only reprocesses changed text; bumping `RULES_VERSION` re-runs just the rules-produced cases. CI runs it with `--rules-only` on every data build and commits the JSONL; the fallback needs a local model, so the residue is run by hand.
+`uisce-infer` reads each case description and extracts the end-time signal: CPU rules first (`rules.py`, the templated ~95%, see [rules-vs-llm-end-times.md](rules-vs-llm-end-times.md)), asking a local LLM only for the cases the rules abstain on. It decides its own work by comparing each case's description hash, prompt version and extractor against the JSONL, so it is idempotent and only reprocesses changed text; bumping `RULES_VERSION` re-runs just the rules-produced cases. CI runs it with `--rules-only` on every data build and commits the JSONL; the fallback needs a local model, so the residue is run by hand.
 
 `uisce-build-inferred` rebuilds the `inferred_cases` table from the JSONL, computing `notice_to_end_seconds` per case from the start it pinned at first inference. It refuses to run if the JSONL references cases the local DB does not have, and prints the never-inferred backlog on every build.
 

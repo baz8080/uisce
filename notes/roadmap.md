@@ -68,6 +68,14 @@ Started 2026-09-05, from the follow-ups the nine PRs of the missing-features sur
   there; adjudicate that row in end-time-eval.md, never in the CSV. The same bump could say
   that an alternative supply's hours are not the works' end (239696-239698 read the tanker's
   23:59 as the end), measured on its own.
+- **26 published model records misread a header rules-v3 reads.** 25 read a 24-hour time
+  with a stray "am" as 1am (`15:38am` as 01:38), and 248777 reads `3in` as 03:00; ids and
+  evidence in rules-vs-llm-end-times.md, "rules-v3" (2026-12-15). 13 end before their own
+  publication, so their span is nulled; the other 13 report a completion 12 or 14 hours
+  early. Their descriptions have not changed, so no run redoes them under the no-backfill
+  rule. Two ways out: the `PROMPT_VERSION` bump of the entry above, which redoes everything
+  rules first; or letting a rules answer replace a model record it disagrees with, which is a
+  change to the no-backfill rule and would also replace the 17 of rules-v2.
 - **`IGNORE_BOIL_NOTICES`.** Recommendation is to leave it off (boil-notices.md, re-measured
   2026-09-05): the two accruing notices and the one paired one are the live warnings the health
   marker exists for. The cost of leaving it off is 13 of 17 issue events excluded as stale
