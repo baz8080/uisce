@@ -416,7 +416,9 @@ Round 2 111/112 at 93.3%: one new row, 239198, a tanker notice, correct; the mis
 as before. The 2026-08-21 round 113/113, unchanged. No labelled round holds a bare header,
 all three having been drawn before September: for that change the evidence is the shadow
 agreement, the 26 adjudicated above, and 31 newly answered notices read by hand (14
-completions, 12 tanker notices, 5 windows, all right).
+completions, 12 tanker notices, 5 windows, all right). And one check out of sample: the
+model, run fresh over the 155 notices waiting on it, gave the answer rules-v3 gives on 57 of
+the 57 it now reads, all completions.
 
 `uisce-infer --rules-only` against copies of the release DB and the JSONL: 8,942 cases
 selected, 8,843 answered, 99 left for the model (155 before).
@@ -454,3 +456,85 @@ lift notices the site ignores, and 252 state an end the rules cannot read: 67 Ir
 completions, 64 other repeating forms, 38 day lists, 26 unparseable headers, 22 with two
 candidates or an open midnight, 21 with an `until` not read in full, 14 with tanker hours
 under an update. That last group is 1.2% of the corpus, between 0.7% and 1.7% of a month.
+
+## The model's queue is only what needs a reader (2026-12-15)
+
+**Simply put:** after rules-v3 the model was still being sent 1,077 kinds of notice, and
+only 296 of them hold anything to read. 624 are "we are investigating" texts with no time,
+no date and no word an end could be stated with, and 157 are lift notices the site ignores.
+The rules now answer the first group "no end stated" and the second is never queued, so what
+waits on the model is what needs it: 33 notices on the day this was written, not 99.
+
+### A text that states no end is answered `not_found`
+
+`_states_no_end` is true when the plain text holds none of: a time of day (`_TIME`), a date
+(`_DATE`), the repeating wording (`RECURRENCE_TEXT`), or a word in `END_WORD` (until, by,
+estimated, expected, complete, finish, restored, returned, resolved, lifted, hours, days,
+weekdays, "this afternoon", `17.30`, `1700hrs`, "5 o'clock", `go dtí`, `críoch`). Every end
+class the prompt defines needs one of them: a completion and a scheduled end need a time of
+day, a date-only end needs a date, a lift needs lift wording.
+
+- 624 notices pass it: 558 investigations, 58 discolouration notices, 8 others. They are
+  125 to 341 characters long and the only digits in them are reference numbers and Dublin
+  postal districts.
+- The model said `not_found` on 577 of the 577 that carry its record, equal on all seven
+  fields, and on every older record of the same text (316 at prompt v2, 256 at v1). The other
+  47 were waiting: run fresh through the model, it said `not_found` on 47 of 47.
+- 28 of them are human-labelled `not_found`, all 28 correct. The rounds now replay at 93/93
+  (81.6% coverage, was 77/77), 116/117 (97.5%, the miss is 231853 as before) and 120/120
+  (100%).
+- `uisce-eval-rules-shadow`: 11,067 of 11,468 answered (96.5%), 11,024 agree (99.61%), the
+  same 43 disputes as rules-v3 and the same CSV.
+- Rules coverage of the corpus is 19,957 of 20,410 (97.8%).
+
+This reverses "Rules emit `not_found` for the 'we are investigating' template", rejected on
+2026-08-21, and both of its reasons were engaged with. *It turns absence of a match into a
+claim*: what was rejected was a template failing to match; this is a test for the things an
+end is written with, and a text that fails to match any template still abstains. *It buys
+nothing, the cases are cheap for the model*: the cost was never GPU seconds. These were 47
+of the 99 waiting, and a waiting count that is mostly notices with nothing in them hides the
+33 that matter.
+
+`RULES_VERSION` stays `rules-v3`: no answer the rules gave changes, and an abstained case is
+selected again on every run without a bump. A bump would restamp 19,333 records for nothing.
+The 577 keep their model record (no backfill).
+
+### A lift is never selected
+
+`cases_needing_inference` skips the two lift categories (`LIFT_CATEGORIES`, now in
+`config.py` with `LIFT_OF`), `--force` included, and `count_never_inferred` leaves them out
+of the waiting count. The site drops a lift by its category and pairs it by its publication
+time, so nothing reads an end extracted from one: the payload `build_site` returns is
+identical with the 149 lift rows deleted from `inferred_cases`. 157 cases; 137 of the
+model's 138 `lifted_immediate` answers were these. Records already in the JSONL stay.
+
+### What it does to a build
+
+Against copies of the release DB and the JSONL after rules-v3's run: 80 cases selected (99
+before), 47 answered, **33 left for the model**. The build's never-inferred count goes from
+79 to 24 (6 open) and its stale warning from 20 to 9. The site payload is identical before
+and after: a `not_found` and a case never inferred read the same everywhere.
+
+Of what the rules still abstain on, 296 notices need a reader (1.45% of the corpus), 20 to
+50 a month.
+
+### One command for the model's run
+
+`scripts/infer-residue.sh` replaces the five steps in the README: it makes a throwaway
+worktree of `origin/main`, fetches the release DB, starts LM Studio's server and loads the
+model at 8,192 context through `lms` if they are not already up, runs `uisce-infer` and
+`uisce-build-inferred`, commits the JSONL, rebases and pushes to `main`, and unloads only
+what it loaded. `--dry-run` stops before the commit. A failed case still exits non-zero
+after the rest is pushed. A dry run against `origin/main` on 2026-12-15 took 6 min 11 s for
+155 notices, none failed.
+
+### Rejected
+
+- **Skip the no-end texts without writing a record.** They would be answered nowhere: not
+  in the JSONL, not replayable against the labelled rounds, and indistinguishable in the
+  table from a case nobody has looked at.
+- **Match the investigation sentence.** The feed already writes it several ways ("We are
+  currently investigating", "Repairs to a burst water main may cause", "A pump failure may
+  cause"), and a template match is the claim the 2026-08-21 rejection was about.
+- **Running in the caller's checkout.** It is the `git checkout main && git pull` of the
+  old routine, and it fails on a dirty tree or another branch.

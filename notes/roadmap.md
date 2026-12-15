@@ -76,6 +76,19 @@ Started 2026-09-05, from the follow-ups the nine PRs of the missing-features sur
   rule. Two ways out: the `PROMPT_VERSION` bump of the entry above, which redoes everything
   rules first; or letting a rules answer replace a model record it disagrees with, which is a
   change to the no-backfill rule and would also replace the 17 of rules-v2.
+- **The model on CPU in the data build.** Trialled 2026-12-15 on `ubuntu-latest` (4 vCPU
+  EPYC, run 49640112644 on the branch `trial/cpu-model-ci`): the same GGUF through llama.cpp
+  b12110 gave the published answer on 24 of 24 residue notices, all seven fields, across
+  completions, schedules, windows and `not_found`. The first notice takes 159 s (the
+  3,000-token prompt cold), each one after it a median 40 s and at most 72 s; the 7 GB file
+  downloads in 41 s, so it needs no cache (saving one took 66 s). A build with one or two
+  notices to read would run about 5 minutes longer, and today's 33 about 25 minutes once.
+  The file is pinned to revision `9a527af2a40c` of `lmstudio-community/gemma-4-12B-it-QAT-GGUF`
+  and its sha256: `main` there was re-uploaded on 2026-07-20 and is not the file the
+  published records came from. Not built. What building it has to settle: a cap per build
+  inside the job's 20-minute limit, that a failed download or a slow run never fails the
+  build, and what a record made by this runtime is stamped with. A scheduled run of
+  `scripts/infer-residue.sh` on the Mac is the other route, only while the Mac is awake.
 - **`IGNORE_BOIL_NOTICES`.** Recommendation is to leave it off (boil-notices.md, re-measured
   2026-09-05): the two accruing notices and the one paired one are the live warnings the health
   marker exists for. The cost of leaving it off is 13 of 17 issue events excluded as stale

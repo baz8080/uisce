@@ -4,6 +4,7 @@ import sqlite3
 import pytest
 
 from uisce import inference
+from uisce.config import LIFT_CATEGORIES
 from uisce.inference import (
     MODEL_NAME,
     PROMPT_VERSION,
@@ -70,12 +71,18 @@ class TestGetLastHashByCaseId:
         assert get_last_hash_by_case_id(jsonl) == {1: ("h", None, None)}
 
 
+def create_cases(conn, rows):
+    """Rows are (id, start_date, description) with an optional work_category."""
+    conn.execute("CREATE TABLE cases (id INTEGER PRIMARY KEY, start_date TEXT, description TEXT, work_category TEXT)")
+    for case_id, start_date, description, *category in rows:
+        conn.execute("INSERT INTO cases VALUES (?, ?, ?, ?)", (case_id, start_date, description, *(category or [None])))
+
+
 class TestGetCasesNeedingInference:
     def _make_db(self, tmp_path, rows):
         db = tmp_path / "test.db"
         conn = sqlite3.connect(db)
-        conn.execute("CREATE TABLE cases (id INTEGER PRIMARY KEY, start_date TEXT, description TEXT)")
-        conn.executemany("INSERT INTO cases VALUES (?, ?, ?)", rows)
+        create_cases(conn, rows)
         conn.commit()
         conn.close()
         return db
@@ -132,6 +139,16 @@ class TestGetCasesNeedingInference:
 
         assert get_cases_needing_inference(db, current) == []
         assert [c["id"] for c in get_cases_needing_inference(db, current, force=True)] == [1]
+
+    @pytest.mark.parametrize("category", sorted(LIFT_CATEGORIES))
+    def test_a_lift_is_never_selected(self, tmp_path, category):
+        db = self._make_db(
+            tmp_path,
+            [(1, "2026-06-01", "lifted", category), (2, "2026-06-01", "issued", "burst_main")],
+        )
+
+        assert [c["id"] for c in get_cases_needing_inference(db, {})] == [2]
+        assert [c["id"] for c in get_cases_needing_inference(db, {}, force=True)] == [2]
 
 
 def test_build_record_shape():
@@ -197,13 +214,12 @@ class TestHybridRun:
         "**Update 10:15am 18/05/2026** Works are now complete and supply "
         "should have returned to all the affected areas."
     )
-    UNTEMPLATED = "We are investigating reports of supply disruptions."
+    UNTEMPLATED = "Supply is expected to return this afternoon."
 
     def _wire(self, tmp_path, monkeypatch, rows):
         db = tmp_path / "test.db"
         conn = sqlite3.connect(db)
-        conn.execute("CREATE TABLE cases (id INTEGER PRIMARY KEY, start_date TEXT, description TEXT)")
-        conn.executemany("INSERT INTO cases VALUES (?, ?, ?)", rows)
+        create_cases(conn, rows)
         conn.commit()
         conn.close()
         jsonl = tmp_path / "inferred.jsonl"

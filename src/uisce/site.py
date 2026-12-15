@@ -45,6 +45,8 @@ from uisce.config import (
     BASE_URL,
     DB_PATH,
     DUBLIN,
+    LIFT_CATEGORIES,
+    LIFT_OF,
     OBSERVED_END_SOURCES,
     RECURRING,
     SA_TOWNS_PATH,
@@ -129,17 +131,7 @@ SEV_ORDER = ["outage", "quality", "degraded", "maintenance"]
 
 QUALITY_CATS = {"boil_notice_issued", "consumption_notice_issued", "discolouration"}
 DEGRADED_CATS = {"water_conservation", "low_pressure"}
-# The lift category that ends each kind of standing notice. Both kinds are
-# published the same way: the issue cannot state its own end, and the lift
-# arrives as a separate case with a fresh reference_num. Pairing consults only
-# the matching kind, so a boil notice can never be closed by a do-not-consume
-# lift that happens to name the same scheme.
-LIFT_OF = {
-    "boil_notice_issued": "boil_notice_lifted",
-    "consumption_notice_issued": "consumption_notice_lifted",
-}
-
-IGNORE_CATS = set(LIFT_OF.values())  # a lift is good news, not an event
+IGNORE_CATS = LIFT_CATEGORIES  # a lift is good news, not an event
 
 # Boil notices are the weakest class in the dataset: only 1 of 17 events has a
 # real end, and the issue and lift populations are disjoint schemes, so that will

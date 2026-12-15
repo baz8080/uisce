@@ -107,15 +107,16 @@ def test_first_start_date_per_case_pins_earliest_run():
 
 def test_count_never_inferred_reports_backlog_and_open_share():
     conn = sqlite3.connect(":memory:")
-    conn.execute("CREATE TABLE cases (id INTEGER PRIMARY KEY, description TEXT, status TEXT)")
+    conn.execute("CREATE TABLE cases (id INTEGER PRIMARY KEY, description TEXT, status TEXT, work_category TEXT)")
     conn.execute("CREATE TABLE inferred_cases (case_id INTEGER PRIMARY KEY)")
     conn.executemany(
-        "INSERT INTO cases VALUES (?, ?, ?)",
+        "INSERT INTO cases VALUES (?, ?, ?, ?)",
         [
-            (1, "inferred already", "Open"),
-            (2, "backlog, open", "Open"),
-            (3, "backlog, closed", "Closed"),
-            (4, None, "Open"),  # no description: never a candidate for inference
+            (1, "inferred already", "Open", "burst_main"),
+            (2, "backlog, open", "Open", None),
+            (3, "backlog, closed", "Closed", "burst_main"),
+            (4, None, "Open", "burst_main"),  # no description: never a candidate for inference
+            (5, "a lift, which inference never selects", "Open", "boil_notice_lifted"),
         ],
     )
     conn.execute("INSERT INTO inferred_cases VALUES (1)")

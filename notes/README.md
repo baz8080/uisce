@@ -10,7 +10,7 @@ The measurements and decisions behind the site, so nobody has to work one out tw
 | [frontend-notes.md](frontend-notes.md) | the pages: design, copy, area pages, search, payload and loading |
 | [boil-notices.md](boil-notices.md) | the one class of notice that cannot end itself |
 | [end-time-eval.md](end-time-eval.md) | how the extracted end times are checked by hand |
-| [rules-vs-llm-end-times.md](rules-vs-llm-end-times.md) | why text rules read 95% of notices and a model the rest |
+| [rules-vs-llm-end-times.md](rules-vs-llm-end-times.md) | why text rules read 98% of notices and a model the rest |
 | [model-and-runtime-benchmarks.md](model-and-runtime-benchmarks.md) | the model choice, and every faster option that lost |
 | [pipeline-dependencies.md](pipeline-dependencies.md) | how the DB, the JSONL and the site get out of step |
 | [population-data-sources.md](population-data-sources.md) | the Census geography a pin is placed by |

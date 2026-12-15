@@ -8,6 +8,7 @@ from uisce.config import (
     DUBLIN,
     EARLIEST_START_YEAR,
     JSONL_PATH,
+    LIFT_CATEGORIES,
     RECURRING,
     plausible_start,
 )
@@ -213,14 +214,18 @@ def implausible_starts(conn):
 
 
 def count_never_inferred(conn):
-    """Cases with a description but no inferred_cases row — downloaded since the
-    last uisce-infer run. Almost all are open (they are the newest cases), and
-    open cases with no end signal accrue to "now" on the site, so the backlog
-    lands exactly where it distorts most. See notes/pipeline-dependencies.md."""
+    """Cases uisce-infer selects that have no inferred_cases row: the rules
+    abstained and the model has not run since. Almost all are open (they are the
+    newest cases), and open cases with no end signal accrue to "now" on the site,
+    so the backlog lands exactly where it distorts most. See
+    notes/pipeline-dependencies.md."""
+    lifts = sorted(LIFT_CATEGORIES)
     return conn.execute(
         "SELECT COUNT(*), COALESCE(SUM(status = 'Open'), 0) FROM cases "
         "WHERE description IS NOT NULL "
-        "AND id NOT IN (SELECT case_id FROM inferred_cases)"
+        f"AND COALESCE(work_category, '') NOT IN ({', '.join('?' * len(lifts))}) "
+        "AND id NOT IN (SELECT case_id FROM inferred_cases)",
+        lifts,
     ).fetchone()
 
 

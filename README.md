@@ -92,15 +92,15 @@ The placement uses each Census 2022 Small Area's centroid, population and the ar
 
 ## Running inference locally
 
-Duration inference reads each notice and extracts the end-time signal: CPU rules first (`src/uisce/rules.py`, which answer the templated ~93% of notices), falling back to a local model (currently `gemma-4-12b-qat`) behind an OpenAI-compatible API, e.g. [LM Studio](https://lmstudio.ai/), for everything the rules abstain on. See [notes/rules-vs-llm-end-times.md](notes/rules-vs-llm-end-times.md) for the measurements behind the split.
+Duration inference reads each notice and extracts the end-time signal: CPU rules first (`src/uisce/rules.py`, which answer about 98% of notices), falling back to a local model (currently `gemma-4-12b-qat`) behind an OpenAI-compatible API, e.g. [LM Studio](https://lmstudio.ai/), for everything the rules abstain on. See [notes/rules-vs-llm-end-times.md](notes/rules-vs-llm-end-times.md) for the measurements behind the split.
 
-CI runs the rules half on every data build (`uisce-infer --rules-only`) and commits the results, so the local run only ever has the abstained residue — recurring windows, lifts, Irish, the ambiguous rest — to send to the model.
+CI runs the rules half on every data build (`uisce-infer --rules-only`) and commits the results, so the local run only ever has the abstained residue to send to the model: recurring windows, Irish, the ambiguous rest. That is 20 to 50 notices a month.
 
-1. `git pull` — CI appends to `data/inferred_end_times.jsonl`; `.gitattributes` merges a concurrent local append rather than conflicting
-2. Start the LLM server on :1234
-3. `scripts/fetch-db.sh`
-4. `uv run uisce-infer` — appends results to `data/inferred_end_times.jsonl` (committed to the repo; only new/changed descriptions are processed); commit and push
-5. (Local check only — CI rebuilds the table itself) `uv run uisce-build-inferred`
+```bash
+scripts/infer-residue.sh
+```
+
+It runs from any checkout, in a throwaway worktree of `origin/main`: it fetches the latest release DB, starts LM Studio's server and loads the model through `lms` if they are not already up, runs `uisce-infer` and `uisce-build-inferred`, then commits `data/inferred_end_times.jsonl` and pushes it to `main`. `--dry-run` stops before the commit; anything else is passed to `uisce-infer`.
 
 ## Layout
 
