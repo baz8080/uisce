@@ -1,34 +1,46 @@
 # Code style
 
-The rules for Python in `src/` and `tests/`. Comments, punctuation and where decisions go are in
-`CLAUDE.md` ("Conventions", "Punctuation") and are not repeated here.
+Adds to `.house/style/`. Everything there applies.
 
-## The rules
+## Shared helpers
 
-1. **Names say what a thing is.** No one-letter names outside a comprehension or a lambda;
-   counters and scan positions (`i`, `j`, `k`) and plane coordinates (`x`, `y`, `xs`, `ys`) are
-   fine. Two-letter codes are out too: `ym` is `month_key`, `ns` is `namespaces`, `iv` is
-   `intervals`. Short words that are the word itself (`db`, `id`, `lo`, `hi`, `km`, `tz`, `on`)
-   and coordinate pairs (`x0`, `y1`) are fine. Functions are named for what they return or do.
-2. **One name, one job.** Two functions with one name must do the same thing. Look for a helper
-   before writing one: `plausible_start` in `config.py`, `local_midnight` and `local_date` in
-   `site.py`, and the UI helpers in `statusui`.
-3. **A function fits a screen**, about 50 lines. Pull steps out under names that read as an
-   outline of the function they came from.
-4. **ruff format owns layout.** One thing per line; don't pack logic into one long expression.
-5. **No dead code**, stale comments or commented-out code.
+Look here before writing one:
 
-Tidy the lines a change touches, not the whole file. When a fix touches a line that breaks rule 1,
-rename the name everywhere it is used, in the same change.
+- `plausible_start` in `config.py`: the one test of whether a `start_date` can be read at all.
+- `local_midnight` and `local_date` in `site.py`: Dublin's day boundaries held as UTC instants.
+- `county_slug` in `site.py` for page paths. `statusui.slug()` and `ui.js`'s `slug()` differ, so a
+  page's slug ships in the payload rather than being worked out again in the browser.
+- `html.escape` for every value put into a page.
+- The tokens, base CSS, row/bar/card components and the JS helpers come from `statusui` (see
+  CLAUDE.md, "The UI is shared").
 
-## What checks it
+## CSS
 
-- `uv run ruff format --check` in CI, before `ruff check`. The commit that first formatted the
-  repo is in `.git-blame-ignore-revs`; run `git config blame.ignoreRevsFile .git-blame-ignore-revs`
-  once to skip it in `git blame`.
-- `uv run uisce-check-style` refuses, on lines the branch adds or changes only: a short name as
-  in rule 1, a comment naming a person and a date, and an em dash in a comment. Base: the merge's
-  first parent in a PR's CI run, else the merge-base with the newer of `main` and `origin/main`;
-  `--base <rev>` overrides it. Exit 1 on findings, 2 when it could not look.
-- A Claude Code hook (`.claude/settings.json`) formats each Python file after an edit and runs the
-  same check on it.
+- Colours are `statusui`'s custom properties: `--page`, `--surface`, `--ink`, `--ink-2`, `--muted`,
+  `--border`, `--grid`, `--cell-empty`, and the severity set `--good`, `--fair`, `--maint`,
+  `--warning`, `--serious`, `--serious-deep`, `--severe`, `--critical` with their `-text` forms.
+  A new colour is added there, not here.
+- There is no spacing scale: `site.css` and `bar.css` use pixel values. Take a size from a
+  neighbouring rule that does the same job rather than inventing one.
+
+## Owner's rules
+
+- Rule 1 (names): `xs` and `ys` are lists of plane coordinates and are fine, as are the words
+  `ok`, `io`, `ui`, `to`, `at` and `on`. A year-month key is `month_key`, never `ym`.
+
+## What `uisce-check-style` cannot see
+
+It reads only the Python lines a branch adds or changes, and it also refuses an em dash in a new
+comment. It does not look at:
+
+- JS, CSS or the HTML templates;
+- names bound inside a comprehension or lambda, which it skips on purpose, however long the
+  comprehension runs;
+- two-letter codes in strings and test fixtures, or names it lists as words;
+- an em dash in a docstring or a string, since it reads comments only;
+- function length, or a helper written again beside the one above.
+
+Those are left to `/simplify` in review.
+
+A Claude Code hook (`.claude/settings.json`) formats each Python file after an edit and runs the
+check on it.
