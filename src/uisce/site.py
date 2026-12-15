@@ -1759,7 +1759,7 @@ def _notice_text_html(description):
     )
 
 
-def _county_open_html(cdata, today, text=None, built=""):
+def _county_open_html(cdata, today, built, text=None):
     """Notices open right now — the one thing on the page a reader may have come
     for today rather than for the record. `text` is ref -> the notice's own
     words, carried here and nowhere in the app payload: the open notices are
@@ -2129,8 +2129,8 @@ def county_page_html(
     months,
     all_counties,
     today,
+    built,
     text=None,
-    built="",
     elsewhere=None,
 ):
     """The whole body of c/<slug>.html.
@@ -2152,7 +2152,7 @@ def county_page_html(
         f"Co. {html.escape(county)}</a> - daily bars, month switching and the "
         f"area drill-down.</p></header>"
         f"<nav>{nav}</nav>"
-        f"{_county_open_html(cdata, today, text, built)}"
+        f"{_county_open_html(cdata, today, built, text)}"
         f"{_county_months_html(cdata, months, _counted_elsewhere_html(county, elsewhere))}"
         f"{_events_html(events, today)}"
         f'<section id="areas"><h2>Areas with a notice '
@@ -3214,8 +3214,8 @@ def _write_county_pages(site_dir, site, index, history, county_data, notice_text
             site["months"],
             all_counties,
             built[:10],
-            notice_text.get(county),
             built,
+            notice_text.get(county),
             counted_elsewhere.get(county),
         )
         page = page_html(

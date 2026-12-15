@@ -71,14 +71,14 @@ NEXT = {"full_lat": 52.836, "full_lon": -6.910}
 OUTSIDE = {"full_lat": 52.836, "full_lon": -6.880}
 
 
-def _build(rows=None):
-    site = build_site(rows or [_case()], NOW, TOWNS, zones=ZONES, zone_rows=ZONE_ROWS)
+def _build(rows=None, now=NOW):
+    site = build_site(rows or [_case()], now, TOWNS, zones=ZONES, zone_rows=ZONE_ROWS)
     site.pop("recurrence_report")
     return site
 
 
-def _write_zoned(tmp_path, rows=None):
-    return write_site(_build(rows), tmp_path, TOWNS)
+def _write_zoned(tmp_path, rows=None, now=NOW):
+    return write_site(_build(rows, now), tmp_path, TOWNS)
 
 
 def _text(page):
@@ -450,9 +450,7 @@ class TestTheBuildsClock:
                 end_local_time="18:00",
             ),
         ]
-        site = build_site(rows, NOW.replace(year=build_year), TOWNS, zones=ZONES, zone_rows=ZONE_ROWS)
-        site.pop("recurrence_report")
-        write_site(site, tmp_path, TOWNS)
+        _write_zoned(tmp_path, rows, NOW.replace(year=build_year))
         for path, marker in (
             ("c/carlow.html", "expected back by"),
             ("a/carlow/testtown.html", "closed"),
