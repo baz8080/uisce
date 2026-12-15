@@ -42,6 +42,20 @@ def describes_recurrence(description):
 # See notes/statuspage-methodology.md.
 OBSERVED_END_SOURCES = {"completion_update"}
 
+# The lift category that ends each kind of standing notice. Both kinds are
+# published the same way: the issue cannot state its own end, and the lift
+# arrives as a separate case with a fresh reference_num. Pairing consults only
+# the matching kind, so a boil notice can never be closed by a do-not-consume
+# lift that happens to name the same scheme.
+LIFT_OF = {
+    "boil_notice_issued": "boil_notice_lifted",
+    "consumption_notice_issued": "consumption_notice_lifted",
+}
+
+# The site ignores a lift by its category and pairs it by its publication, so
+# nothing reads an end extracted from one and inference.py never selects it.
+LIFT_CATEGORIES = frozenset(LIFT_OF.values())
+
 # The feed's start is hand-editable and one arrived as year 0206 (case 241224).
 # Every reader of a start refuses one before this; notes/data-quality.md.
 EARLIEST_START_YEAR = 2000

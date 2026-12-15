@@ -13,9 +13,10 @@ The contract mirrors parse_response() in inference.py: extract() returns the
 same seven-field dict the prompt asks the model for, or None to abstain.
 Abstention is the only failure mode — the extractor never guesses:
 
-- Only "completion_update" and "scheduled_end_with_time" are ever emitted.
-- "not_found" is never emitted: failing to match a template is evidence about
-  these rules, not about the notice.
+- An end is only ever "completion_update" or "scheduled_end_with_time".
+- "not_found" is emitted for one thing: a text holding nothing an end could be
+  stated with (_states_no_end). Failing to match a template is still evidence
+  about these rules, not about the notice, and abstains.
 - "lifted_immediate" wording abstains: a lift's semantics are too varied to
   pattern-match safely. A recurring window is read only in its one standard
   sentence (RECURRING_WINDOW); every other repeating form abstains.
@@ -31,7 +32,7 @@ it, so records stay comparable across runs.
 import re
 from datetime import date, datetime, timedelta
 
-from uisce.config import RECURRING, describes_recurrence, plausible_start
+from uisce.config import RECURRENCE_TEXT, RECURRING, describes_recurrence, plausible_start
 
 RULES_VERSION = "rules-v3"
 
@@ -143,6 +144,16 @@ RECURRING_WINDOW = re.compile(
     from\s+(?P<open>{_anonymous(_TIME)})\s+{_UNTIL}\s+(?P<close>{_anonymous(_TIME)})\s*,?\s*
     from\s+(?:the\s+)?(?P<first>{_anonymous(_DATE)})\s+
     (?:{_UNTIL}|to)\s+(?:the\s+)?(?P<last>{_anonymous(_DATE)})""",
+    _FLAGS,
+)
+
+# What an end is stated with, besides a time of day, a date or a repeating
+# window. A text with none of the four states no end, whatever its template.
+END_WORD = re.compile(
+    r"""\b(?:until|unil|till|by|estimated|expect\w*|complet\w*|finish\w*|restored|returned
+        |resolved|lift\w*|hours?|days?|weeks?|tonight|tomorrow|morning|afternoon|evening
+        |(?:mon|tues|wednes|thurs|fri|satur|sun)day|go\s+dtí|cr[ií]och\w*)\b
+      | \d[.:]\d\d | \d\s*(?:hrs?|o'?clock)\b""",
     _FLAGS,
 )
 
@@ -329,6 +340,11 @@ def _result(end_source, local_date, local_time, notes):
     }
 
 
+def _states_no_end(text):
+    signals = (TIME_ONLY, DATE_ONLY, END_WORD, RECURRENCE_TEXT)
+    return not any(pattern.search(text) for pattern in signals)
+
+
 def _recurring_window(newest, start_date):
     """The answer for the one standard repeating sentence, or None to abstain."""
     matches = list(RECURRING_WINDOW.finditer(newest))
@@ -380,6 +396,8 @@ def extract(start_date, description):
     if not description:
         return None
     text = _plain_text(description)
+    if _states_no_end(text):
+        return _result("not_found", None, None, "rules: no time, date or end word in the text")
     starts = _update_starts(text)
     segments = _segments(text, starts)
 

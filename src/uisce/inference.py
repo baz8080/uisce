@@ -6,7 +6,7 @@ import sqlite3
 from contextlib import closing
 from datetime import UTC, date, datetime, timedelta
 
-from uisce.config import DB_PATH, JSONL_PATH, make_session
+from uisce.config import DB_PATH, JSONL_PATH, LIFT_CATEGORIES, make_session
 from uisce.rules import RULES_VERSION
 from uisce.rules import extract as rules_extract
 
@@ -215,11 +215,12 @@ def is_current(state, description):
 
 
 def cases_needing_inference(conn, last_state_by_case_id, force=False):
-    cur = conn.execute("SELECT id, start_date, description FROM cases WHERE description IS NOT NULL")
+    cur = conn.execute("SELECT id, start_date, description, work_category FROM cases WHERE description IS NOT NULL")
     return [
         {"id": case_id, "start_date": start_date, "description": description}
-        for case_id, start_date, description in cur
-        if force or not is_current(last_state_by_case_id.get(case_id), description)
+        for case_id, start_date, description, category in cur
+        if category not in LIFT_CATEGORIES
+        and (force or not is_current(last_state_by_case_id.get(case_id), description))
     ]
 
 

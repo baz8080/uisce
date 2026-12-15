@@ -526,8 +526,6 @@ class TestAbstentions:
         [
             None,
             "",
-            # no usable signal
-            "We are investigating reports of supply disruptions. More information to follow.",
             # enumerated day lists are the recurring form RECURRENCE_TEXT misses
             "Works are scheduled to take place until 5pm on 26 May and 27 May.",
             "Works are scheduled to take place from 9am until 5pm on 17 June, "
@@ -601,11 +599,66 @@ GUARD_INPUTS = [
 ]
 
 
+NO_END = {
+    "notes": None,
+    "end_source": "not_found",
+    "local_date": None,
+    "local_time": None,
+    "recurrence": "none",
+    "window_open": None,
+    "window_close": None,
+    "window_first_date": None,
+}
+
+
+class TestNoEndStated:
+    @pytest.mark.parametrize(
+        "description",
+        [
+            "We are investigating reports of supply disruptions affecting Rathnew and "
+            "surrounding areas in Co. Wicklow. More information to follow.",
+            "A pump failure may cause supply disruptions to Myrtleville and surrounding areas "
+            "in Co. Cork. Crews are working to restore supply as soon as possible. Please take "
+            "note of the following reference number and enter it into the search bar should "
+            "you wish to return for an update: COR00122900. LA01",
+            "We are investigating reports of discolouration affecting Mask Crescent, Artane "
+            "and surrounding areas in Dublin 5 and are working on resolution.",
+        ],
+    )
+    def test_a_text_with_nothing_to_state_an_end(self, description):
+        result = extract(START, description)
+        assert result["notes"].startswith("rules:")
+        assert result | {"notes": None} == NO_END
+
+    @pytest.mark.parametrize(
+        "ending",
+        [
+            "Supply is expected to return this afternoon.",
+            "Supply will be restored by 5 o'clock.",
+            "Repairs will take about four hours.",
+            "Works will finish on Friday.",
+            "Works continue to 28 April.",
+            "Supply returned at 1700hrs.",
+            "Supply returned at 17.30.",
+            "Supply has been restored.",
+            "The notice has been lifted.",
+            "Pressure will be reduced nightly.",
+            "Críochnóidh an obair go luath.",
+        ],
+    )
+    def test_any_way_of_stating_an_end_abstains(self, ending):
+        assert extract(START, "We are investigating reports of supply disruptions. " + ending) is None
+
+
 class TestEmissionGuard:
     @pytest.mark.parametrize("description", GUARD_INPUTS)
-    def test_only_two_classes_ever_emitted(self, description):
+    def test_an_end_is_one_of_two_classes(self, description):
         result = extract(START, description)
         if result is None:
+            return
+        assert result["notes"].startswith("rules:")
+        if result["end_source"] == "not_found":
+            assert result | {"notes": None} == NO_END
             return
         assert result["end_source"] in {"completion_update", "scheduled_end_with_time"}
         assert result["local_date"] and result["local_time"]
@@ -616,4 +669,3 @@ class TestEmissionGuard:
         if windowed:
             assert result["end_source"] == "scheduled_end_with_time"
             assert result["window_close"] == result["local_time"]
-        assert result["notes"].startswith("rules:")
