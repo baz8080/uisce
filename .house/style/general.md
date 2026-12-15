@@ -1,20 +1,23 @@
 # How code reads: rules for every language
 
 The aim is code that reads as though a careful person wrote it, reached in small PRs that each
-provably change only what they say. These rules hold in every repo and every language. The
-language pages (`python.md`, `kotlin.md`, `javascript.md`, `html-css.md`) add what is particular
-to each, and the repo's own `docs/code-style.md` adds what is particular to that repo.
+provably change only what they say. These rules hold in every repo and every language. A page
+for each of the repo's languages (listed in `.house/CLAUDE.md`) adds what is particular to that
+language, and the repo's own `docs/code-style.md` adds what is particular to that repo.
 
-A repo page may add rules. It may change a rule here only by naming its number and giving the
-reason, as an owner's rule ("Owner's rule: coordinates may be `x`, `y` and `z`"). A change that
-would suit every repo goes to the house-style repo instead.
+A repo page may add rules. It may change a rule here only by naming its page and number and giving
+the reason, as an owner's rule ("Owner's rule, general 1: coordinates may be `x`, `y` and `z`").
+Several pages number their rules, so "rule 1" alone is ambiguous. A change that would suit
+every repo goes to the house-style repo instead.
 
 ## The rules
 
 1. **Names say what a thing is.** No one-letter names, except:
    - inside a comprehension, lambda or callback short enough to read at a glance
      (`[outage.id for outage in outages]` is best; `.map((x) => x.id)` is fine);
-   - an `i`, `j` or `k` loop counter, and `_` for a value nobody reads.
+   - an `i`, `j` or `k` loop counter, and `_` for a value nobody reads;
+   - a framework's own short name where the framework uses it everywhere (`c` for Hono's request
+     context), listed in the repo's `docs/code-style.md`.
 
    An error is `error` (or `err` in JS), never `e`. Two-letter codes break the same rule, in
    variables, strings and test fixtures alike: `fixtures`, not `fx`; `"test-open-graph"`, not
@@ -54,14 +57,15 @@ reason the obvious approach was rejected, or a trap that would otherwise be refa
 ## Changing existing code
 
 - Tidy the code a change touches, not the whole file, unless a sweep was agreed. When a fix
-  touches lines that break rule 1, fix those lines in the same PR and offer the rest of the file
+  touches lines that break general 1, fix those lines in the same PR and offer the rest of the file
   as its own PR.
 - A changed line is a new line to the style check, so renaming a name there means renaming every
   use of it.
 - One kind of change per PR: format only, move only, rename only, or behaviour. Never mix a move
   with an edit.
 - A move or rename PR says how it was proved safe: an AST comparison before and after (with
-  names blanked for a rename, per statement for a move), then the affected test suites.
+  names blanked for a rename, per statement for a move), then the affected test suites, with any
+  data checkout the repo's CLAUDE.md says they need.
 - Formatting-only commits go in `.git-blame-ignore-revs`. Run
   `git config blame.ignoreRevsFile .git-blame-ignore-revs` once per clone so `git blame` skips them.
 
@@ -72,6 +76,7 @@ reason the obvious approach was rejected, or a trap that would otherwise be refa
 - The repo's style check, which reads only the lines a branch adds or changes and refuses
   one-letter names and comments naming a person and a date. It exits 1 on findings and 2 when it
   could not look. Base: the merge's first parent in a PR's CI run, else the merge-base with the
-  newer of `main` and `origin/main`.
+  newer of `main` and `origin/main`. Each repo still has its own check, and one may refuse a name
+  general 1 allows (`k`, `x`, `y`). Then widen the check's allowlist, with a test, in that PR.
 - Review: `/simplify` against these pages in every review round (see `workflow/pull-requests.md`).
   It catches what the check cannot: two-letter codes, function length, a missed shared helper.

@@ -7,11 +7,18 @@ messages, PR and issue bodies, and replies in a session.
 
 **No em dashes.** The house dash is a spaced hyphen - like this one. Where a sentence reads better
 without one, write it out: "which is", "because", a colon, or two sentences. En dashes go the same
-way outside a numeric range (`2019–2024` is fine).
+way outside a numeric range, where an en dash between two numbers is fine.
 
 This binds new prose. It is not a licence for a bulk rewrite: fix old dashes on lines you are
 already editing. Recorded data (samples, fixtures captured from a real source, evaluation sets) is
 **never** re-punctuated: changing a character there changes what was recorded.
+
+## Line breaks
+
+Commit messages, PR and issue bodies, and replies in a session are never hard-wrapped: each
+paragraph is one line, and the reader's screen does the wrapping. Break lines only between
+paragraphs and list items, and inside code blocks. A commit's first line is still a short summary.
+Files in a repo (docs, comments, these pages) follow the repo's line length instead.
 
 ## Tone
 

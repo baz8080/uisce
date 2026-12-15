@@ -8,6 +8,7 @@ one, it names the rule and gives the reason.
 This repo is written in: python, html-css. Its changed-lines style check is `uv run uisce-check-style`.
 
 @style/general.md
+@style/practice.md
 @style/writing.md
 @style/python.md
 @style/html-css.md
