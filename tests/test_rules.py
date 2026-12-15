@@ -9,6 +9,7 @@ a wrong answer lands in the site's numbers.
 
 import pytest
 
+from uisce.config import RECURRING
 from uisce.rules import RULES_VERSION, extract
 
 START = "2026-07-01T10:00:00+00:00"
@@ -143,6 +144,16 @@ class TestHeadersWithoutAsterisks:
     def test_a_header_with_a_broken_time_abstains(self):
         assert extract(START, "Update 9:2am 14/8/2026 Works are now complete.") is None
 
+    def test_a_sentence_opening_on_a_time_and_date_does_not_split_a_notice_with_no_header(self):
+        assert (
+            extract(
+                START,
+                "Works are scheduled to take place until 5pm on 12/10/2026. "
+                "9am 13/10/2026 until 5pm 13/10/2026 a second phase follows.",
+            )
+            is None
+        )
+
 
 IRISH_COMPLETION_BLOCK = (
     "Tá críoch leis an obair se o anois, agus beidh an soláthar uisce ar ais chomh "
@@ -167,6 +178,16 @@ class TestBilingualCompletions:
             "supply should have returned to all affected areas. " + ENGLISH_ORIGINAL,
         )
         assert result["end_source"] == "completion_update"
+        assert (result["local_date"], result["local_time"]) == ("2026-09-23", "11:31")
+
+    def test_a_full_stop_after_update_does_not_split_the_english_header(self):
+        result = extract(
+            "2026-09-22T13:18:00+00:00",
+            "**11:31rn 23/09/2026 - "
+            + IRISH_COMPLETION_BLOCK
+            + "**Update. 11:31am 23/09/2026** Works are now complete. "
+            + ENGLISH_ORIGINAL,
+        )
         assert (result["local_date"], result["local_time"]) == ("2026-09-23", "11:31")
 
     def test_the_english_header_wins_over_an_unparseable_irish_one(self):
@@ -356,38 +377,25 @@ class TestScheduledEnds:
         )
         assert (result["local_date"], result["local_time"]) == ("2026-07-20", "17:00")
 
-    def test_tanker_hours_beside_an_end_the_works_do_not_state_abstain(self):
-        assert (
-            extract(
-                START,
-                "Disruption may last until 6pm on 22 July. Water tankers are "
-                "available at the school until 9pm on 22 July." + BOILERPLATE,
-            )
-            is None
-        )
-
-    def test_tanker_hours_beside_two_works_ends_abstain(self):
-        assert (
-            extract(
-                START,
-                "Works are scheduled to take place until 6pm on 22 July. Works are now "
-                "scheduled to take place until 8pm on 22 July. Water tankers are "
-                "available at the school until 9pm on 22 July." + BOILERPLATE,
-            )
-            is None
-        )
-
-    def test_tanker_hours_under_a_header_without_asterisks_abstain(self):
-        assert (
-            extract(
-                START,
-                "Update 3:15pm 22/07/2026 Works are taking longer than expected. "
-                "An alternative water supply is available at the GAA grounds until "
-                "9pm on 22 July. Works are scheduled to take place from 9am until "
-                "5pm on 22 July.",
-            )
-            is None
-        )
+    @pytest.mark.parametrize(
+        "description",
+        [
+            # an end the works do not state
+            "Disruption may last until 6pm on 22 July. Water tankers are "
+            "available at the school until 9pm on 22 July." + BOILERPLATE,
+            # two works ends
+            "Works are scheduled to take place until 6pm on 22 July. Works are now "
+            "scheduled to take place until 8pm on 22 July. Water tankers are "
+            "available at the school until 9pm on 22 July." + BOILERPLATE,
+            # under a header without asterisks
+            "Update 3:15pm 22/07/2026 Works are taking longer than expected. "
+            "An alternative water supply is available at the GAA grounds until "
+            "9pm on 22 July. Works are scheduled to take place from 9am until "
+            "5pm on 22 July.",
+        ],
+    )
+    def test_tanker_hours_the_rules_cannot_set_aside_abstain(self, description):
+        assert extract(START, description) is None
 
     def test_tanker_hours_in_a_revising_update_do_not_leave_the_stale_schedule(self):
         assert (
@@ -497,6 +505,11 @@ class TestRecurringWindows:
             "Works are scheduled to take place daily from 9am until 5pm from 15 June until 15 June.",
             # a window open all day is one continuous period
             "Works are scheduled to take place daily from 9am until 9am from 12 June until 15 June.",
+            # midnight on the last date is either end of that day
+            "Works are scheduled to take place nightly from 8pm until midnight from 10 July until 17 August.",
+            # an update over the sentence may revise it
+            "**Update 3pm 12/07/2026** These works have been postponed. Works are scheduled "
+            "to take place nightly from 10pm until 8am from 10 July until 17 August.",
             # a second schedule beside the window
             "Works are scheduled to take place nightly from 10pm until 8am from 10 July "
             "until 17 August. An alternative water supply is available until 9pm on 12 July.",
@@ -595,9 +608,9 @@ class TestEmissionGuard:
             return
         assert result["end_source"] in {"completion_update", "scheduled_end_with_time"}
         assert result["local_date"] and result["local_time"]
-        assert result["recurrence"] in {"none", "daily"}
-        windowed = result["recurrence"] == "daily"
-        for field in ("window_open", "window_close", "window_first_date"):
+        assert result["recurrence"] in {"none", RECURRING}
+        windowed = result["recurrence"] == RECURRING
+        for field in WINDOW_FIELDS[1:]:
             assert (result[field] is not None) == windowed
         if windowed:
             assert result["end_source"] == "scheduled_end_with_time"

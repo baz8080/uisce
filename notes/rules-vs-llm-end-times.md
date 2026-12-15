@@ -358,11 +358,13 @@ against 4% to 7% before. The header now arrives three ways: `**Update 4:17pm 25/
 
 ### The four changes
 
-1. **A header without asterisks.** Read where it opens the text, follows a sentence end, or
-   follows the `LA01` that closes the Irish block: all 320 bare headers in the corpus sit in
-   one of those places (304 open the text, 16 follow the Irish block). It must carry a numeric
-   date, which the notice's own prose never does. A time and date inside a sentence, and a
-   header behind a single asterisk (246307, `*Update 3:24 8/10/2026*`, one of two), still abstain.
+1. **A header without asterisks.** Read where it opens the text, and after a sentence end
+   or the `LA01` that closes the Irish block only in a text that itself opens with a header:
+   all 320 bare headers in the corpus are one or the other (304 open the text, 16 follow an
+   Irish block that does). It must carry a numeric date, which the notice's own prose never
+   does. A time and date inside a sentence, a sentence opening on one in a notice with no
+   header, and a header behind a single asterisk (246307, `*Update 3:24 8/10/2026*`, one of
+   two), still abstain.
 2. **An hour from 13 to 23 with minutes and "am" is the 24-hour time.** `15:38am` is 15:38.
    53 headers; rules-v2 abstained on all of them ("`14:13am` still abstains", above). The
    model read 28 as the 24-hour time and 25 as 01:38: see below. `14am` with no minutes
@@ -376,7 +378,8 @@ against 4% to 7% before. The header now arrives three ways: `**Update 4:17pm 25/
    until 8am from 10 July until 17 August" is read with its window: the end is the last date
    at the closing time, as the prompt defines it, and the window fields are the four values
    as written. One such sentence in the newest block, no other `until`, no lift wording or
-   day list, a range that runs forward, a window that does not cover the whole day. This
+   day list, no update block over it (none of the 35 has one), a range that runs forward, a
+   window that does not cover the whole day or close at midnight (none of the 35 does). This
    reverses "Rules handle recurring windows too. Rejected without measurement" above, for
    this one sentence, on measurement.
 
@@ -403,7 +406,8 @@ and whose English one says `3pm`: the model answered 03:00, against its own prom
 (91.5%) and agrees on 10,447 (99.59%). The 43 disagreements are the 17 of rules-v2 and
 these 26; none differs on a window (`data/eval/rules_shadow_2026-12-15.csv`). The eval's
 `compare` now counts a window only one side reports, or reports differently, as its own
-bucket, where before any rules answer on a model-recurring case was.
+bucket, where before any rules answer on a model-recurring case was, and the CSV carries
+both sides' windows.
 
 Labelled rounds (`uisce-eval-replay --extractor rules`): round 1 77/77 at 67.5% coverage
 (was 73/73); the four new rows are standard windows (232613, 235461, 236700, 238001) and
