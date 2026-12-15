@@ -15,6 +15,8 @@ MODEL_REPO="lmstudio-community/gemma-4-12B-it-QAT-GGUF"
 MODEL_REVISION="9a527af2a40c603d40f1de09f2578b599ccdf5ed"
 MODEL_FILE="gemma-4-12B-it-QAT-Q4_0.gguf"
 MODEL_SHA256="929fde4e951e520b74806268e8e8ffaa20a20fab955f3606d5ce7b2c35798501"
+# as scripts/infer-residue.sh loads it: prompt v3 is ~3,000 tokens
+CONTEXT=8192
 
 waiting="$(uv run uisce-infer --count)"
 if [ "$waiting" -eq 0 ]; then
@@ -43,7 +45,7 @@ curl -fL --retry 3 -sS --max-time "$((deadline - SECONDS))" -o "$scratch/$MODEL_
 echo "$MODEL_SHA256  $scratch/$MODEL_FILE" | sha256sum -c -
 
 # one slot, so every notice reuses the prompt the first one left in the cache
-"$server" -m "$scratch/$MODEL_FILE" -ngl 0 -t "$(nproc)" -c 8192 -np 1 \
+"$server" -m "$scratch/$MODEL_FILE" -ngl 0 -t "$(nproc)" -c "$CONTEXT" -np 1 \
   --port 1234 --reasoning off --no-webui >"$scratch/llama.log" 2>&1 &
 server_pid=$!
 if ! timeout 180 bash -c 'until curl -fs -o /dev/null http://localhost:1234/health; do sleep 2; done'; then
@@ -51,9 +53,9 @@ if ! timeout 180 bash -c 'until curl -fs -o /dev/null http://localhost:1234/heal
   exit 1
 fi
 
+lscpu | grep "Model name"
 # Runners differ several times over in speed, so the run is cut by the clock, not
 # by a count. Each answer is on disk as it is made; the cut loses the one in flight.
-lscpu | grep "Model name"
 remaining=$((deadline - SECONDS))
 if [ "$remaining" -le 0 ]; then
   echo "out of time before the first notice"
