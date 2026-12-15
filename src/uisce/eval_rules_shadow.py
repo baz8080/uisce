@@ -51,17 +51,26 @@ def fields_of(record):
     )
 
 
+def window_of(record):
+    if (record.get("recurrence") or "none") == "none":
+        return None
+    return (
+        normalise_time(record.get("window_open")),
+        normalise_time(record.get("window_close")),
+        (record.get("window_first_date") or "").strip(),
+    )
+
+
 def compare(llm_record, rules_result):
     """One of "abstain", "agree", "disagree", "recurrence" for a joined case.
 
-    A rules answer on a case the LLM read as a recurring window is its own
-    bucket: the three compared fields can even agree there, but the rules
-    version of the case would drop the window the site expands, so it counts
-    against the rules, not as agreement.
+    A recurring window only one side reports, or reports differently, is its
+    own bucket: the three compared fields can even agree there, but one answer
+    would drop or redraw the window the site expands, so it is not agreement.
     """
     if rules_result is None:
         return "abstain"
-    if (llm_record.get("recurrence") or "none") != "none":
+    if window_of(llm_record) != window_of(rules_result):
         return "recurrence"
     return "agree" if fields_of(llm_record) == fields_of(rules_result) else "disagree"
 
@@ -104,7 +113,7 @@ def run(argv=None):
     print(
         f"Agreement on answered: {agree}/{answered} ({100 * agree / answered:.2f}%) — "
         f"{len(outcomes['disagree'])} disagree, "
-        f"{len(outcomes['recurrence'])} on LLM-recurring cases"
+        f"{len(outcomes['recurrence'])} differing on a recurring window"
     )
 
     per_class = {}

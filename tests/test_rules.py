@@ -21,7 +21,7 @@ BOILERPLATE = (
 
 
 def test_rules_version_is_stamped():
-    assert RULES_VERSION == "rules-v2"
+    assert RULES_VERSION == "rules-v3"
 
 
 class TestCompletionUpdates:
@@ -87,8 +87,61 @@ class TestCompletionUpdates:
         result = extract(START, "**Update 16:59pm 23/09/2026** Works are now complete.")
         assert (result["local_date"], result["local_time"]) == ("2026-09-23", "16:59")
 
-    def test_a_stray_am_on_a_twenty_four_hour_time_abstains(self):
-        assert extract(START, "**Update 14:13am 06/06/2026** Works are now complete.") is None
+    def test_twenty_four_hour_header_with_a_stray_am(self):
+        # case 244644
+        result = extract(START, "**Update 15:38am 2/10/2026** Works are now complete.")
+        assert (result["local_date"], result["local_time"]) == ("2026-10-02", "15:38")
+
+    def test_a_stray_am_on_a_bare_hour_past_twelve_abstains(self):
+        assert extract(START, "**Update 14am 06/06/2026** Works are now complete.") is None
+
+    def test_an_hour_past_twenty_three_abstains(self):
+        # case 245741
+        assert extract(START, "**Update 45:13pm 1/10/2026** Works are now complete.") is None
+
+
+STALE_SCHEDULE = " Works are scheduled to take place until 2pm on 25 November." + BOILERPLATE
+
+
+class TestHeadersWithoutAsterisks:
+    def test_update_header_opening_the_text(self):
+        # case 250427
+        result = extract(START, "Update 4:17pm 25/11/2026 Works are now complete." + STALE_SCHEDULE)
+        assert result["end_source"] == "completion_update"
+        assert (result["local_date"], result["local_time"]) == ("2026-11-25", "16:17")
+
+    def test_time_and_date_alone_opening_the_text(self):
+        # case 248566
+        result = extract(START, "9:39am 5/11/2026 Works are now complete." + STALE_SCHEDULE)
+        assert (result["local_date"], result["local_time"]) == ("2026-11-05", "09:39")
+
+    def test_english_header_after_a_bare_irish_one(self):
+        # case 248777
+        result = extract(
+            START,
+            "3in 6/11/2026 - Tá críoch leis an obair seo anois. Is féidir an uimhir "
+            "uathúil seo a thabhairt: KER00124228. 3pm 6/11/2026 Works are now complete.",
+        )
+        assert (result["local_date"], result["local_time"]) == ("2026-11-06", "15:00")
+
+    def test_english_header_after_the_irish_block_closes_on_its_area_code(self):
+        # case 247289
+        result = extract(
+            START,
+            "**4:07in 20/10/2026 - Tá críoch leis an obair seo anois.** Uimhir "
+            "uathúil: KER00123017. LA01 4:07pm 20/10/2026 Works are now complete.",
+        )
+        assert (result["local_date"], result["local_time"]) == ("2026-10-20", "16:07")
+
+    def test_a_single_asterisk_is_not_a_header(self):
+        # case 246307
+        assert extract(START, "*Update 3:24 8/10/2026* Works are now complete.") is None
+
+    def test_a_time_and_date_inside_a_sentence_is_not_a_header(self):
+        assert extract(START, "Crews finished at 4:13pm 28/04/2026 and works are now complete.") is None
+
+    def test_a_header_with_a_broken_time_abstains(self):
+        assert extract(START, "Update 9:2am 14/8/2026 Works are now complete.") is None
 
 
 IRISH_COMPLETION_BLOCK = (
@@ -285,14 +338,53 @@ class TestScheduledEnds:
         )
         assert (result["local_date"], result["local_time"]) == ("2026-05-22", "00:00")
 
-    def test_tanker_hours_beside_the_works_end_abstain(self):
-        # never the end themselves, and never simply dropped either: see below
+    def test_tanker_hours_beside_the_works_end_are_set_aside(self):
+        result = extract(
+            START,
+            "Works are scheduled to take place until 6pm on 22 July. "
+            "An alternative water supply will be available at the "
+            "school car park from 4:30pm until 11:59pm on 22 July." + BOILERPLATE,
+        )
+        assert (result["local_date"], result["local_time"]) == ("2026-07-22", "18:00")
+
+    def test_tanker_hours_before_an_estimated_completion_are_set_aside(self):
+        # case 238113
+        result = extract(
+            START,
+            "Water bottles are available at Lobinstown until 5pm on 13 July. "
+            "Works now have an estimated completion time of 5pm on 20 July." + BOILERPLATE,
+        )
+        assert (result["local_date"], result["local_time"]) == ("2026-07-20", "17:00")
+
+    def test_tanker_hours_beside_an_end_the_works_do_not_state_abstain(self):
         assert (
             extract(
                 START,
-                "Works are scheduled to take place until 6pm on 22 July. "
-                "An alternative water supply will be available at the "
-                "school car park from 4:30pm until 11:59pm on 22 July." + BOILERPLATE,
+                "Disruption may last until 6pm on 22 July. Water tankers are "
+                "available at the school until 9pm on 22 July." + BOILERPLATE,
+            )
+            is None
+        )
+
+    def test_tanker_hours_beside_two_works_ends_abstain(self):
+        assert (
+            extract(
+                START,
+                "Works are scheduled to take place until 6pm on 22 July. Works are now "
+                "scheduled to take place until 8pm on 22 July. Water tankers are "
+                "available at the school until 9pm on 22 July." + BOILERPLATE,
+            )
+            is None
+        )
+
+    def test_tanker_hours_under_a_header_without_asterisks_abstain(self):
+        assert (
+            extract(
+                START,
+                "Update 3:15pm 22/07/2026 Works are taking longer than expected. "
+                "An alternative water supply is available at the GAA grounds until "
+                "9pm on 22 July. Works are scheduled to take place from 9am until "
+                "5pm on 22 July.",
             )
             is None
         )
@@ -351,6 +443,69 @@ class TestScheduledEnds:
         )
 
 
+WINDOW_FIELDS = ("recurrence", "window_open", "window_close", "window_first_date")
+
+
+class TestRecurringWindows:
+    def test_nightly_window_over_a_date_range(self):
+        result = extract(
+            START,
+            "Works are now scheduled to take place nightly from 10pm until 7am, "
+            "from 08 July until 17 August." + BOILERPLATE,
+        )
+        assert result["end_source"] == "scheduled_end_with_time"
+        assert (result["local_date"], result["local_time"]) == ("2026-08-17", "07:00")
+        assert tuple(result[field] for field in WINDOW_FIELDS) == (
+            "daily",
+            "22:00",
+            "07:00",
+            "2026-07-08",
+        )
+
+    def test_daily_window_over_a_date_range(self):
+        result = extract(
+            START,
+            "Works are scheduled to take place daily from 9am until 6pm from 12 June to 15 June." + BOILERPLATE,
+        )
+        assert (result["local_date"], result["local_time"]) == ("2026-06-15", "18:00")
+        assert tuple(result[field] for field in WINDOW_FIELDS) == (
+            "daily",
+            "09:00",
+            "18:00",
+            "2026-06-12",
+        )
+
+    def test_a_completion_over_a_recurring_notice_carries_no_window(self):
+        result = extract(
+            START,
+            "**Update 9am 18/07/2026** Works are now complete. Works are scheduled to "
+            "take place nightly from 10pm until 7am, from 08 July until 17 August.",
+        )
+        assert result["end_source"] == "completion_update"
+        assert result["recurrence"] == "none"
+
+    @pytest.mark.parametrize(
+        "sentence",
+        [
+            # the model reads these both ways (cases 238650, 249491)
+            "Works are scheduled to take place nightly from 10pm on 13 July until 6am on 20 July.",
+            "Works are scheduled to take place daily from 10:30pm until 3am on 26 May until 29 May.",
+            "Works are scheduled to take place daily from 9am until 5pm on 06 August and 07 August.",
+            "Restrictions are now scheduled to take place nightly from 8pm until 10am until 25 September.",
+            "Works are scheduled to take place nightly from 11pm until 7am between 8 July and 10 August.",
+            # a range that does not run forward
+            "Works are scheduled to take place daily from 9am until 5pm from 15 June until 15 June.",
+            # a window open all day is one continuous period
+            "Works are scheduled to take place daily from 9am until 9am from 12 June until 15 June.",
+            # a second schedule beside the window
+            "Works are scheduled to take place nightly from 10pm until 8am from 10 July "
+            "until 17 August. An alternative water supply is available until 9pm on 12 July.",
+        ],
+    )
+    def test_other_repeating_forms_abstain(self, sentence):
+        assert extract(START, sentence + BOILERPLATE) is None
+
+
 class TestAbstentions:
     @pytest.mark.parametrize(
         "description",
@@ -359,9 +514,6 @@ class TestAbstentions:
             "",
             # no usable signal
             "We are investigating reports of supply disruptions. More information to follow.",
-            # recurring windows are model territory (site.py:recurring_events)
-            "Works are scheduled to take place nightly from 10pm until 7am, from 08 July until 17 August.",
-            "Works are scheduled to take place daily from 9am until 6pm from 12 June until 15 June.",
             # enumerated day lists are the recurring form RECURRENCE_TEXT misses
             "Works are scheduled to take place until 5pm on 26 May and 27 May.",
             "Works are scheduled to take place from 9am until 5pm on 17 June, "
@@ -419,9 +571,9 @@ class TestAbstentions:
 
 # Shapes drawn from every template family above plus the known-hostile ones.
 # Whatever these rules come to match in future versions, the only classes
-# they may ever emit are the two below, with no window fields — emitting
-# scheduled_end_date_only would silently shift ends to 23:59:59
-# (build.py:reported_end_utc), and window values are the model's job.
+# they may ever emit are the two below, with window fields only beside a
+# recurrence: emitting scheduled_end_date_only would silently shift ends to
+# 23:59:59 (build.py:reported_end_utc).
 GUARD_INPUTS = [
     "**Update 10:15am 18/05/2026** Works are now complete." + BOILERPLATE,
     "Works are scheduled to take place until 2pm on 28 April." + BOILERPLATE,
@@ -443,8 +595,11 @@ class TestEmissionGuard:
             return
         assert result["end_source"] in {"completion_update", "scheduled_end_with_time"}
         assert result["local_date"] and result["local_time"]
-        assert result["recurrence"] == "none"
-        assert result["window_open"] is None
-        assert result["window_close"] is None
-        assert result["window_first_date"] is None
+        assert result["recurrence"] in {"none", "daily"}
+        windowed = result["recurrence"] == "daily"
+        for field in ("window_open", "window_close", "window_first_date"):
+            assert (result[field] is not None) == windowed
+        if windowed:
+            assert result["end_source"] == "scheduled_end_with_time"
+            assert result["window_close"] == result["local_time"]
         assert result["notes"].startswith("rules:")
