@@ -2753,7 +2753,7 @@ class TestAreaHistory:
         event = _history(rows)[0]
         assert event["open"] == 1 and event["scheduled"] == 1
         assert "hours" not in event and "span_h" not in event and event["ahead"] == 1
-        row = _events_html([event])
+        row = _events_html([event], "2026-05-10")
         assert "so far" not in row and "still open" not in row
         assert "not started yet" in row
 

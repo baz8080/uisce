@@ -8,7 +8,7 @@ import re
 
 import pytest
 from conftest import site_case as _case
-from test_site import AFTER_MAY, NOW, TOWNS
+from test_site import AFTER_MAY, NOW, TOWNS, _open
 
 from uisce.config import BASE_URL
 from uisce.site import (
@@ -71,14 +71,14 @@ NEXT = {"full_lat": 52.836, "full_lon": -6.910}
 OUTSIDE = {"full_lat": 52.836, "full_lon": -6.880}
 
 
-def _build(rows=None):
-    site = build_site(rows or [_case()], NOW, TOWNS, zones=ZONES, zone_rows=ZONE_ROWS)
+def _build(rows=None, now=NOW):
+    site = build_site(rows or [_case()], now, TOWNS, zones=ZONES, zone_rows=ZONE_ROWS)
     site.pop("recurrence_report")
     return site
 
 
-def _write_zoned(tmp_path, rows=None):
-    return write_site(_build(rows), tmp_path, TOWNS)
+def _write_zoned(tmp_path, rows=None, now=NOW):
+    return write_site(_build(rows, now), tmp_path, TOWNS)
 
 
 def _text(page):
@@ -432,3 +432,32 @@ class TestTheLetterCountsByZone:
             "Meath", {"out": {"Louth": 80, "Dublin": 4}, "in": {"Westmeath": 1, "Dublin": 1}}
         )
         assert "grade, 80 of them Co. Louth's; 2 listed under other counties count" in line
+
+
+class TestTheBuildsClock:
+    # two years, so a render that read the wall clock fails one of them in any year
+    @pytest.mark.parametrize(("build_year", "printed_year"), [(2026, ""), (2027, " 2026")])
+    def test_a_date_prints_its_year_only_when_the_build_is_in_another(self, tmp_path, build_year, printed_year):
+        rows = [
+            _case(),
+            _case(id=2, reference_num="CAR2"),
+            _open(
+                id=3,
+                reference_num="CAR3",
+                end_source="scheduled_end_with_time",
+                notice_to_end_seconds=1011600.0,
+                end_local_date="2026-05-12",
+                end_local_time="18:00",
+            ),
+        ]
+        _write_zoned(tmp_path, rows, NOW.replace(year=build_year))
+        for path, marker in (
+            ("c/carlow.html", "expected back by"),
+            ("a/carlow/testtown.html", "closed"),
+            ("z/testzone.html", "outage notices,"),
+        ):
+            page = (tmp_path / path).read_text()
+            when = " ".join(re.findall(r'<span class="when">(.*?)</span>', page))
+            assert marker in when
+            years = re.findall(r"[A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}( \d{4})?", when)
+            assert set(years) == {printed_year}, path
