@@ -109,7 +109,7 @@ def month_of(event):
 
 
 def monthly_counts(events, months, skip=frozenset()):
-    """{(county, ym): supply notices} over `months`, less the events in `skip`."""
+    """{(county, month_key): supply notices} over `months`, less the events in `skip`."""
     counts = Counter()
     for key, event in events.items():
         if key not in skip and month_of(event) in months:
@@ -150,8 +150,8 @@ def near_another(events, candidates, others, km, days):
 
 
 def outside_band(national, band=NATIONAL_BAND):
-    """[(ym, rate)] of the months whose national rate is outside `band`."""
-    return [(ym, rate) for ym, rate in sorted(national.items()) if not band[0] <= rate <= band[1]]
+    """[(month_key, rate)] of the months whose national rate is outside `band`."""
+    return [(month_key, rate) for month_key, rate in sorted(national.items()) if not band[0] <= rate <= band[1]]
 
 
 def red_half(site, months, letters):
@@ -181,13 +181,17 @@ def run(argv=None):
     site = build_site(rows, horizon, TownLookup.from_csv(SA_TOWNS_PATH), horizon, zones=zones, zone_rows=zone_rows)
     counties = site["counties"]
     months = [
-        ym for ym in site["months"] if args.lo <= ym <= args.hi and site["national"][ym]["supply_per_100km"] is not None
+        month_key
+        for month_key in site["months"]
+        if args.lo <= month_key <= args.hi and site["national"][month_key]["supply_per_100km"] is not None
     ]
     if not months:
         raise SystemExit("no month in that range was seen whole")
     events = supply_events(rows, horizon, zones, zone_rows)
     counts = monthly_counts(events, months)
-    published = {(c, ym): counties[c]["months"][ym]["supply_notices"] for c in counties for ym in months}
+    published = {
+        (c, month_key): counties[c]["months"][month_key]["supply_notices"] for c in counties for month_key in months
+    }
     if any(counts[k] != n for k, n in published.items()):
         raise SystemExit(
             "this count of supply notices differs from the payload's: supply_events has drifted from build_site"
@@ -197,7 +201,7 @@ def run(argv=None):
     rates = {k: counties[k[0]]["months"][k[1]]["supply_per_100km"] for k in published}
     letters = {k: letter(rate, cuts) for k, rate in rates.items()}
     total = sum(published.values())
-    planned = sum(counties[c]["months"][ym]["planned"] for c, ym in published)
+    planned = sum(counties[c]["months"][month_key]["planned"] for c, month_key in published)
 
     print(
         f"Release read to {local_date(horizon)}; months {months[0]} to {months[-1]}, "
@@ -223,22 +227,22 @@ def run(argv=None):
     )
     mix = Counter(letters.values())
     print("Letters: " + ", ".join(f"{g} {mix[g]}" for g in "ABCDEF"))
-    empty = [g for g in "ABCDEF" if not any(letters[c, ym] == g for c in counties for ym in months[-12:])]
+    empty = [g for g in "ABCDEF" if not any(letters[c, month_key] == g for c in counties for month_key in months[-12:])]
     print(f"Bands holding nothing over the last {len(months[-12:])} months: {', '.join(empty) or 'none'}")
 
-    national = {ym: site["national"][ym]["supply_per_100km"] for ym in months}
-    print("Nationally: " + ", ".join(f"{ym} {rate:.2f}" for ym, rate in national.items()))
+    national = {month_key: site["national"][month_key]["supply_per_100km"] for month_key in months}
+    print("Nationally: " + ", ".join(f"{month_key} {rate:.2f}" for month_key, rate in national.items()))
     out = outside_band(national)
     print(
         f"Months outside {NATIONAL_BAND[0]:g} to {NATIONAL_BAND[1]:g}: "
-        + (", ".join(f"{ym} {rate:.2f}" for ym, rate in out) or "none")
+        + (", ".join(f"{month_key} {rate:.2f}" for month_key, rate in out) or "none")
         + ("  <- check how notices are being published before reading it as service" if out else "")
     )
 
-    print(f"\n{'county':<11}{'rank':>5}  " + "  ".join(f"{ym:>8}" for ym in months))
-    pooled = {c: sum(published[c, ym] for ym in months) / km[c] for c in counties}
+    print(f"\n{'county':<11}{'rank':>5}  " + "  ".join(f"{month_key:>8}" for month_key in months))
+    pooled = {c: sum(published[c, month_key] for month_key in months) / km[c] for c in counties}
     for rank, county in enumerate(sorted(counties, key=pooled.get), 1):
-        cells = "  ".join(f"{rates[county, ym]:6.2f} {letters[county, ym]}" for ym in months)
+        cells = "  ".join(f"{rates[county, month_key]:6.2f} {letters[county, month_key]}" for month_key in months)
         print(f"{county:<11}{rank:>5}  {cells}")
 
     in_window = {k for k, e in events.items() if month_of(e) in months}
