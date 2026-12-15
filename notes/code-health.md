@@ -1,7 +1,21 @@
 # Code health
 
 How the code is kept readable, what was measured before the first cleanup, and which cleanups
-were declined. The rules themselves are in [../docs/code-style.md](../docs/code-style.md).
+were declined. The rules themselves are the house pages in [../.house/style/](../.house/style/),
+with what uisce adds in [../docs/code-style.md](../docs/code-style.md).
+
+## The house style (2026-12-15)
+
+**Simply put:** the style rules, ruff settings and review skills are now one copy shared with
+Barry's other repos, synced into `.house/` from baz8080/baz8080-house-style and checked by
+`.house/verify.py`. Lines went from 100 to 120 columns, and ruff gained the B, C4 and UP rules.
+
+- The second format pass rewrote 34 files and is in `.git-blame-ignore-revs`.
+- The new rules found 34: 18 UP017, 8 B905, 7 C408, 1 C420. Every `zip()` pairs sequences of
+  equal length by construction and now carries `strict=True`; the legend guard in
+  `test_settled_guards.py` had relied on the truncation to skip F and zips `items[:-1]`.
+- `docs/code-style.md` holds only uisce's additions; CLAUDE.md lost the comment and punctuation
+  rules the house pages carry.
 
 ## The first cleanup (2026-12-11)
 

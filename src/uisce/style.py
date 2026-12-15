@@ -191,7 +191,7 @@ def run(argv=None):
     for finding in report:
         print(finding, file=sys.stderr)
     if report:
-        print("See docs/code-style.md.", file=sys.stderr)
+        print("See .house/style/general.md and docs/code-style.md.", file=sys.stderr)
         # A hook's exit 2 puts the message in front of the editing session.
         return 2 if "--hook" in argv else 1
     return 0
