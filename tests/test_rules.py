@@ -451,7 +451,8 @@ class TestScheduledEnds:
         )
 
 
-WINDOW_FIELDS = ("recurrence", "window_open", "window_close", "window_first_date")
+WINDOW_VALUES = ("window_open", "window_close", "window_first_date")
+WINDOW_FIELDS = ("recurrence", *WINDOW_VALUES)
 
 
 class TestRecurringWindows:
@@ -610,7 +611,7 @@ class TestEmissionGuard:
         assert result["local_date"] and result["local_time"]
         assert result["recurrence"] in {"none", RECURRING}
         windowed = result["recurrence"] == RECURRING
-        for field in WINDOW_FIELDS[1:]:
+        for field in WINDOW_VALUES:
             assert (result[field] is not None) == windowed
         if windowed:
             assert result["end_source"] == "scheduled_end_with_time"

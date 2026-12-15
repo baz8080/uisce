@@ -292,7 +292,7 @@ def _update_starts(text):
     # Mid-text, a bare header is the English block under an Irish one that opens
     # the text. In a notice with no header, a time and a date only begin a sentence.
     if 0 not in starred | bare:
-        bare = set()
+        return sorted(starred)
     return sorted(starred | bare)
 
 
@@ -440,7 +440,8 @@ def extract(start_date, description):
     if not _reads_every_until(newest, scheduled_matches):
         return None
 
-    matches = _works_matches(newest, scheduled_matches + list(ESTIMATED_END.finditer(newest)), bool(starts))
+    end_matches = scheduled_matches + list(ESTIMATED_END.finditer(newest))
+    matches = _works_matches(newest, end_matches, has_updates=bool(starts))
     if matches is None:
         return None
 
