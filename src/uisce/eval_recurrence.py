@@ -20,7 +20,7 @@ import csv
 import re
 import sqlite3
 from collections import defaultdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from uisce.config import DB_PATH, RECURRING
@@ -64,7 +64,7 @@ def plain(html):
 
 def consequential(db_path=DB_PATH, now=None):
     """Every event whose recurrence call changes a published figure, worst first."""
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     with sqlite3.connect(db_path) as conn:
         rows = select_cases(conn)
         descriptions = dict(conn.execute("SELECT id, description FROM cases"))
@@ -161,7 +161,7 @@ def review(argv=None):
     args = parser.parse_args(argv)
 
     records = consequential()
-    day = datetime.now(timezone.utc).date().isoformat()
+    day = datetime.now(UTC).date().isoformat()
     path = args.out or unique_review_path(day)
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", newline="") as csv_file:

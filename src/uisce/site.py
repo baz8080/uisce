@@ -32,7 +32,7 @@ import re
 import sqlite3
 import statistics
 from collections import Counter, defaultdict
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
 from typing import NamedTuple
 from urllib.parse import quote
@@ -76,7 +76,7 @@ def page_html(template, markers):
 
 # The feed was first snapshotted on 2026-04-20; earlier days are unobserved
 # (the ArcGIS source only retains recent notices).
-COLLECTION_START = datetime(2026, 4, 20, tzinfo=DUBLIN).astimezone(timezone.utc)
+COLLECTION_START = datetime(2026, 4, 20, tzinfo=DUBLIN).astimezone(UTC)
 
 # Notice-to-end spans above this are capped; the genuinely long events
 # (conservation restrictions) are classed degraded and never accrue anyway.
@@ -427,7 +427,7 @@ def paired_lift(lifts, key, location, start):
 
 
 def parse_dt(value):
-    return datetime.fromisoformat(value).astimezone(timezone.utc)
+    return datetime.fromisoformat(value).astimezone(UTC)
 
 
 def publication(row):
@@ -454,7 +454,7 @@ def local_date(instant):
 
 def local_midnight(day):
     # held in UTC: two datetimes zoned Dublin subtract by wall clock and lose the clock-change hour
-    return datetime.combine(day, time(), DUBLIN).astimezone(timezone.utc)
+    return datetime.combine(day, time(), DUBLIN).astimezone(UTC)
 
 
 def month_bounds(month_key):
@@ -495,7 +495,7 @@ SUPPLY_CUTS = (2.0, 3.0, 4.0, 6.0, 8.0)
 
 
 def count_grade(per_100km):
-    for letter, cut in zip("ABCDE", SUPPLY_CUTS):
+    for letter, cut in zip("ABCDE", SUPPLY_CUTS, strict=True):
         if per_100km < cut:
             return letter
     return "F"
@@ -646,10 +646,10 @@ def daily_windows(first_date, open_t, close_t, lo, hi):
 
     windows = []
     while True:
-        opens = datetime.combine(day, open_t, DUBLIN).astimezone(timezone.utc)
+        opens = datetime.combine(day, open_t, DUBLIN).astimezone(UTC)
         if opens >= hi:
             return windows
-        closes = datetime.combine(day + overnight, close_t, DUBLIN).astimezone(timezone.utc)
+        closes = datetime.combine(day + overnight, close_t, DUBLIN).astimezone(UTC)
         opens, closes = max(opens, lo), min(closes, hi)
         if closes > opens:
             windows.append((opens, closes))
@@ -3401,7 +3401,7 @@ def run():
     towns = TownLookup.from_csv(SA_TOWNS_PATH)
     zones = ZoneLookup.from_geojson()
     rows, data_as_of = read_cases()
-    site = build_site(rows, datetime.now(timezone.utc), towns, data_as_of, zones=zones)
+    site = build_site(rows, datetime.now(UTC), towns, data_as_of, zones=zones)
 
     # a diagnostic for the build log, not for the page
     for line in site.pop("recurrence_report"):

@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from conftest import site_case as _case
 
@@ -12,9 +12,9 @@ from uisce.eval_grading import (
 )
 from uisce.site import SUPPLY_CUTS, TownLookup, build_site
 
-NOW = datetime(2026, 10, 6, tzinfo=timezone.utc)
+NOW = datetime(2026, 10, 6, tzinfo=UTC)
 TOWNS = TownLookup([("SA1", "T1", "Testtown", "Carlow", 52.836, -6.926, 1000)])
-DAY = datetime(2026, 5, 4, 9, tzinfo=timezone.utc)
+DAY = datetime(2026, 5, 4, 9, tzinfo=UTC)
 
 
 def _event(lat=52.836, lon=-6.926, day=0, sev="outage", investigation=False):

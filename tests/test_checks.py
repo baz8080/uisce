@@ -43,7 +43,10 @@ class TestVanished:
 def _site(rates):
     """A payload of one county whose months carry `rates`; None is a month not seen whole."""
     months = [f"2026-{m:02d}" for m in range(5, 5 + len(rates))]
-    figures = {ym: {"supply_notices": 100, "planned": 40, "supply_per_100km": rate} for ym, rate in zip(months, rates)}
+    figures = {
+        month_key: {"supply_notices": 100, "planned": 40, "supply_per_100km": rate}
+        for month_key, rate in zip(months, rates, strict=True)
+    }
     return {"months": months, "national": figures, "counties": {"Carlow": {"months": figures}}}
 
 

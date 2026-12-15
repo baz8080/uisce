@@ -1,7 +1,7 @@
 import json
 import re
 import sqlite3
-from datetime import date, datetime, time, timezone
+from datetime import UTC, date, datetime, time
 
 from uisce.config import (
     DB_PATH,
@@ -68,7 +68,7 @@ def reported_end_utc(local_date, local_time):
     else:
         hour, minute, second = 23, 59, 59
 
-    return datetime(year, month, day, hour, minute, second, tzinfo=DUBLIN).astimezone(timezone.utc)
+    return datetime(year, month, day, hour, minute, second, tzinfo=DUBLIN).astimezone(UTC)
 
 
 def compute_notice_to_end_seconds(start_date, end_source, local_date, local_time):

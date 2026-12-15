@@ -730,7 +730,7 @@ def test_create_db_builds_a_fresh_db_from_scratch(tmp_path):
     defect in the declaration itself goes unnoticed — a duplicate column name
     once shipped that way, breaking only the from-scratch path in the README."""
     db_path = tmp_path / "fresh.db"
-    case = {col: None for col in pipeline.DB_CASE_COLUMNS} | {
+    case = dict.fromkeys(pipeline.DB_CASE_COLUMNS) | {
         "id": 1,
         "title": "Burst Water Main – Cork",
         "full_lat": 51.9,

@@ -2,7 +2,7 @@ import json
 import re
 import sqlite3
 import xml.etree.ElementTree as ET
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 
 import pytest
 from conftest import site_case as _case
@@ -56,7 +56,6 @@ from uisce.site import (
 )
 from uisce.wsz import county_mains_km, read_zones
 
-UTC = timezone.utc
 APP = SITE_HTML.read_text()
 
 
@@ -75,13 +74,13 @@ def _open(**overrides):
     reported no end. The default fixture carries a completion, and since
     2026-09-05 a passed completion closes a case whatever `status` says, so
     `_case(status="Open")` is a *contradiction*, not shorthand for open."""
-    base = dict(
-        status="Open",
-        notice_to_end_seconds=None,
-        end_source="not_found",
-        end_local_date=None,
-        end_local_time=None,
-    )
+    base = {
+        "status": "Open",
+        "notice_to_end_seconds": None,
+        "end_source": "not_found",
+        "end_local_date": None,
+        "end_local_time": None,
+    }
     return _case(**(base | overrides))
 
 
@@ -302,13 +301,13 @@ class TestRestampedStart:
     @staticmethod
     def _restamped(**overrides):
         # completion at 12:00 Irish time on 5 May is 11:00 UTC, 98h after the pinned start
-        base = dict(
-            start_date="2026-05-05T09:00:00+00:00",
-            end_input_start_date="2026-05-01T09:00:00+00:00",
-            notice_to_end_seconds=98 * 3600.0,
-            end_local_date="2026-05-05",
-            end_local_time="12:00",
-        )
+        base = {
+            "start_date": "2026-05-05T09:00:00+00:00",
+            "end_input_start_date": "2026-05-01T09:00:00+00:00",
+            "notice_to_end_seconds": 98 * 3600.0,
+            "end_local_date": "2026-05-05",
+            "end_local_time": "12:00",
+        }
         return _case(**(base | overrides))
 
     def test_the_span_runs_from_the_start_it_was_measured_from(self):
@@ -360,14 +359,14 @@ class TestImplausibleStart:
     @staticmethod
     def _typo(**overrides):
         # build.py measures no span from such a start; the completion is 11:00 UTC
-        base = dict(
-            id=2,
-            start_date="0206-05-05T09:00:00+00:00",
-            first_seen="2026-05-05T12:00:00+00:00",
-            notice_to_end_seconds=None,
-            end_local_date="2026-05-05",
-            end_local_time="12:00",
-        )
+        base = {
+            "id": 2,
+            "start_date": "0206-05-05T09:00:00+00:00",
+            "first_seen": "2026-05-05T12:00:00+00:00",
+            "notice_to_end_seconds": None,
+            "end_local_date": "2026-05-05",
+            "end_local_time": "12:00",
+        }
         return _case(**(base | overrides))
 
     def test_the_notice_is_dated_from_its_first_sighting(self):
@@ -821,14 +820,14 @@ class TestBuildSite:
         saying the water may not be safe on the 25th. health_now is the live
         count. It is inclusive of the interval end because an ongoing notice
         accrues to exactly `now`, and a half-open test calls those lifted."""
-        base = dict(
-            work_category="consumption_notice_issued",
-            status="Open",
-            notice_to_end_seconds=None,
-            end_source="not_found",
-            end_local_date=None,
-            reference_num="COR1",
-        )
+        base = {
+            "work_category": "consumption_notice_issued",
+            "status": "Open",
+            "notice_to_end_seconds": None,
+            "end_source": "not_found",
+            "end_local_date": None,
+            "reference_num": "COR1",
+        }
         standing = _case(**base, start_date="2026-05-05T00:00:00+00:00")
         month = build_site([standing], NOW)["counties"]["Carlow"]["months"]["2026-05"]
         assert (month["health_n"], month["health_now"]) == (1, 1)
@@ -977,13 +976,13 @@ class TestVanished:
     close it otherwise, and the open list would carry it for good."""
 
     def _row(self, **overrides):
-        base = dict(
-            status="Open",
-            notice_to_end_seconds=None,
-            end_source="not_found",
-            end_local_date=None,
-            vanished_at="2026-05-05T12:00:00+00:00",
-        )
+        base = {
+            "status": "Open",
+            "notice_to_end_seconds": None,
+            "end_source": "not_found",
+            "end_local_date": None,
+            "vanished_at": "2026-05-05T12:00:00+00:00",
+        }
         return _case(**(base | overrides))
 
     def test_it_is_neither_open_nor_resolved(self):
@@ -1018,14 +1017,14 @@ class TestOpenReading:
     # CAR00119809's shape: published 08:40, complete at 14:36 the same day,
     # still 'Open' in the feed two days later
     def _complete(self, **overrides):
-        base = dict(
-            status="Open",
-            start_date="2026-05-08T08:40:00+00:00",
-            notice_to_end_seconds=17747.0,
-            end_source="completion_update",
-            end_local_date="2026-05-08",
-            end_local_time="14:36",
-        )
+        base = {
+            "status": "Open",
+            "start_date": "2026-05-08T08:40:00+00:00",
+            "notice_to_end_seconds": 17747.0,
+            "end_source": "completion_update",
+            "end_local_date": "2026-05-08",
+            "end_local_time": "14:36",
+        }
         return _case(**(base | overrides))
 
     def test_a_reported_completion_closes_it_everywhere(self, tmp_path):
@@ -1085,16 +1084,16 @@ class TestOpenReading:
         assert not is_open(row, NOW)
 
     def _standing(self, cat="consumption_notice_issued", **overrides):
-        base = dict(
-            work_category=cat,
-            status="Open",
-            notice_to_end_seconds=None,
-            end_source="not_found",
-            end_local_date=None,
-            end_local_time=None,
-            location="Downings",
-            reference_num="ISS1",
-        )
+        base = {
+            "work_category": cat,
+            "status": "Open",
+            "notice_to_end_seconds": None,
+            "end_source": "not_found",
+            "end_local_date": None,
+            "end_local_time": None,
+            "location": "Downings",
+            "reference_num": "ISS1",
+        }
         return _case(**(base | overrides))
 
     def _lift(self, cat, start_date):
@@ -1330,7 +1329,7 @@ OCTOBER = datetime(2026, 10, 6, tzinfo=UTC)
 def _notices(county, prefix, per_month, **overrides):
     """One closed burst main per notice, `per_month` of them in May to September."""
     rows = []
-    for month, count in zip(range(5, 10), per_month):
+    for month, count in zip(range(5, 10), per_month, strict=True):
         for i in range(count):
             ref = f"{prefix}{len(rows) + 1:08d}"
             rows.append(
@@ -1368,7 +1367,7 @@ class TestSupplyNotices:
             ("Kerry", "KER", self.KERRY, self.KERRY_PLANNED),
             ("Carlow", "CAR", self.CARLOW, self.CARLOW_PLANNED),
         ):
-            rows += _notices(county, prefix, [t - p for t, p in zip(total, planned)])
+            rows += _notices(county, prefix, [t - p for t, p in zip(total, planned, strict=True)])
             rows += _notices(county, prefix + "P", planned, work_category="essential_works", work_type="Planned")
         rows += list(extra)
         return build_site([dict(r, id=i + 1) for i, r in enumerate(rows)], OCTOBER, TOWNS)
@@ -1430,7 +1429,7 @@ class TestSupplyNotices:
 
     def test_the_cuts_are_two_three_four_six_and_eight(self):
         assert SUPPLY_CUTS == (2.0, 3.0, 4.0, 6.0, 8.0)
-        for above, below, cut in zip("ABCDE", "BCDEF", SUPPLY_CUTS):
+        for above, below, cut in zip("ABCDE", "BCDEF", SUPPLY_CUTS, strict=True):
             assert count_grade(cut - 0.01) == above
             assert count_grade(cut) == below
 
@@ -1584,7 +1583,7 @@ class TestNoticesPer100km:
         assert "supply_grade" not in site["last_30"]
 
     def test_one_notice_on_the_first_of_the_month_does_not_set_the_letter(self):
-        first = datetime(2026, 11, 1, 6, tzinfo=timezone.utc)
+        first = datetime(2026, 11, 1, 6, tzinfo=UTC)
         fresh = _case(
             county="Carlow",
             reference_num="CAR00000904",
@@ -1618,14 +1617,14 @@ class TestNoticesPer100km:
 
     def test_a_month_is_lettered_from_the_instant_it_ends(self):
         rows = _notices("Carlow", "CAR", self.CARLOW)
-        end = datetime(2026, 9, 30, 23, tzinfo=timezone.utc)  # Dublin midnight
+        end = datetime(2026, 9, 30, 23, tzinfo=UTC)  # Dublin midnight
         for now, lettered in ((end - timedelta(seconds=1), False), (end, True)):
             sep = build_site(rows, now, TOWNS)["counties"]["Carlow"]["months"]["2026-09"]
             assert (sep["supply_grade"] is not None) is lettered
 
     def test_a_stale_release_counts_only_to_its_last_read(self):
         rows = _notices("Carlow", "CAR", self.CARLOW)
-        last_read = datetime(2026, 9, 29, 7, tzinfo=timezone.utc)
+        last_read = datetime(2026, 9, 29, 7, tzinfo=UTC)
         stale = build_site(rows, OCTOBER, TOWNS, data_as_of=last_read)
         fresh = build_site(rows, last_read, TOWNS)
         assert stale["counties"]["Carlow"]["months"]["2026-09"]["supply_grade"] is None

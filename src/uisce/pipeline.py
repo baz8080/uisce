@@ -8,7 +8,7 @@ import time
 from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from itertools import pairwise
 from pathlib import Path
 
@@ -352,7 +352,7 @@ def restore_pins(cases, db_path=DB_PATH):
                 f"SELECT id, {', '.join(COORD_COLUMNS)} FROM cases WHERE id IN ({marks})",
                 missing,
             )
-            stored = {row[0]: dict(zip(COORD_COLUMNS, row[1:])) for row in rows}
+            stored = {row[0]: dict(zip(COORD_COLUMNS, row[1:], strict=True)) for row in rows}
     kept, unplaced = [], []
     for case in cases:
         if case["full_lat"] is not None:
@@ -367,7 +367,7 @@ def restore_pins(cases, db_path=DB_PATH):
 def _epoch_ms_to_iso(epoch_ms):
     if epoch_ms is None:
         return None
-    return datetime.fromtimestamp(epoch_ms / 1000, tz=timezone.utc).isoformat()
+    return datetime.fromtimestamp(epoch_ms / 1000, tz=UTC).isoformat()
 
 
 # this many failures in a row means the service is down, not that a handful
@@ -553,7 +553,7 @@ def check_schema_version(conn, db_path=DB_PATH):
 
 def store_cases(conn, cases, now=None):
     cur = conn.cursor()
-    now = now or datetime.now(timezone.utc).isoformat(timespec="seconds")
+    now = now or datetime.now(UTC).isoformat(timespec="seconds")
 
     placeholders = ", ".join("?" * len(DB_CASE_COLUMNS))
     columns = ", ".join(DB_CASE_COLUMNS)

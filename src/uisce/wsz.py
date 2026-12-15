@@ -204,7 +204,7 @@ def shape_diff(old, new):
 
 def edges(ring):
     # wraps to the first vertex, so an unclosed ring keeps its last edge
-    return zip(ring, ring[1:] + ring[:1])
+    return zip(ring, ring[1:] + ring[:1], strict=True)
 
 
 def _signed_area(ring):

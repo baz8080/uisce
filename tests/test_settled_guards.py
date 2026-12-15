@@ -124,7 +124,7 @@ def test_the_printed_grade_legend_matches_count_grade():
         legend.group(1),
     )
     assert [letter for letter, *_ in items] == list("ABCDEF")
-    for (letter, fewer, cut, more), bound in zip(items, SUPPLY_CUTS):
+    for (letter, fewer, cut, more), bound in zip(items[:-1], SUPPLY_CUTS, strict=True):
         assert (fewer, more) == ("fewer than", "")
         assert float(cut) == bound
         assert count_grade(bound - 0.01) == letter

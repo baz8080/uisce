@@ -4,7 +4,7 @@ import json
 import re
 import sqlite3
 from contextlib import closing
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 
 from uisce.config import DB_PATH, JSONL_PATH, make_session
 from uisce.rules import RULES_VERSION
@@ -312,7 +312,7 @@ def build_record(case_id, description, start_date, result, model=MODEL_NAME, inf
         "window_open": result.get("window_open"),
         "window_close": result.get("window_close"),
         "window_first_date": result.get("window_first_date"),
-        "inferred_at": inferred_at or datetime.now(timezone.utc).isoformat(),
+        "inferred_at": inferred_at or datetime.now(UTC).isoformat(),
     }
 
 
