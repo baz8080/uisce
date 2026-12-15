@@ -14,7 +14,7 @@ MODEL_URL = "http://localhost:1234/v1/chat/completions"
 MODEL_NAME = "gemma-4-12b-qat"  # recorded identity; predates the publisher prefix below
 MODEL_API_ID = "google/gemma-4-12b-qat"  # LM Studio now refuses the bare name
 PROMPT_VERSION = 3
-LLM_TIMEOUT = 120  # local model; long descriptions can take well over 15s
+LLM_TIMEOUT = 600  # a CPU runner's first call reads the whole prompt cold, for minutes
 
 PROMPT = """
 You are a data extraction assistant. You read a single water outage / works notice and extract the raw end-time signal. You do NOT do any date maths or timezone conversion. Python does that afterwards. Your job is to read the text, decide which end-time signal is present, and report the date and a 24-hour local time.
@@ -328,13 +328,16 @@ def run(argv=None):
     parser.add_argument(
         "--rules-only",
         action="store_true",
-        help="answer what the rules cover and leave the rest for a run with "
-        "a local LLM (what CI does, having no model)",
+        help="answer what the rules cover and leave the rest for a run with the model",
     )
+    parser.add_argument("--count", action="store_true", help="print how many cases wait, and stop")
     args = parser.parse_args(argv)
 
     last_state_by_case_id = get_last_hash_by_case_id(JSONL_PATH)
     cases = get_cases_needing_inference(DB_PATH, last_state_by_case_id, force=args.force)
+    if args.count:
+        print(len(cases))
+        return 0
     if args.limit is not None:
         cases = cases[: args.limit]
     print(

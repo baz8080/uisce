@@ -276,6 +276,20 @@ class TestHybridRun:
         assert record["model"] == MODEL_NAME
         assert record["end_source"] == "not_found"
 
+    def test_count_prints_what_waits_and_writes_nothing(self, tmp_path, monkeypatch, capsys):
+        jsonl = self._wire(
+            tmp_path,
+            monkeypatch,
+            [
+                (1, "2026-05-18T08:00:00+00:00", self.TEMPLATED),
+                (2, "2026-05-18T08:00:00+00:00", self.UNTEMPLATED),
+            ],
+        )
+
+        assert inference.run(["--count"]) == 0
+        assert capsys.readouterr().out.strip() == "2"
+        assert not jsonl.exists()
+
     def test_a_failed_case_is_counted_and_the_run_exits_non_zero(self, tmp_path, monkeypatch, capsys):
         jsonl = self._wire(tmp_path, monkeypatch, [(1, "2026-05-18T08:00:00+00:00", self.UNTEMPLATED)])
         monkeypatch.setattr(inference, "make_session", lambda: object())
