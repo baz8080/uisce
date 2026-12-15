@@ -148,7 +148,7 @@ class TestThePage:
             "start": "2026-05-01",
             "areas": area_count,
         }
-        assert expected in _events_html([event], listed_in="area")
+        assert expected in _events_html([event], "2026-05-10", listed_in="area")
 
     def test_a_row_prints_no_estimate_of_the_people_affected(self):
         row = _events_html(
@@ -162,6 +162,7 @@ class TestThePage:
                     "people": 3775,
                 }
             ],
+            "2026-05-10",
             listed_in="area",
         )
         assert "3,775" not in row and "people" not in row
@@ -171,7 +172,7 @@ class TestThePage:
         "also published in 3 other areas" would be answering a question the
         page has not raised."""
         event = {"ref": "R", "title": "Burst", "sev": "outage", "start": "2026-05-01", "areas": 4}
-        assert "other area" not in _events_html([event])
+        assert "other area" not in _events_html([event], "2026-05-10")
 
     def test_the_description_is_true_of_an_uncapped_list(self, tmp_path):
         """It claims every notice, which only holds while the list is uncapped —

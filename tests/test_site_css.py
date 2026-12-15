@@ -209,7 +209,7 @@ class TestTheSharedSubLineRule:
         """A rule with nothing to match is a rule that does not apply. The
         lookahead keeps the closing tag the `.chead`'s own, so a nested div
         could not fake the adjacency."""
-        body = area_page_html("Kerry", "Abbeydorney", 528, [])
+        body = area_page_html("Kerry", "Abbeydorney", 528, [], "2026-05-10")
         assert re.search(
             r'<div class="chead">(?:(?!</?div).)*</div>\s*<div class="sub"',
             body,
