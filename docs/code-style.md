@@ -22,10 +22,8 @@ Look here before writing one. All are in `site.py` unless named otherwise.
 
 ## Owner's rules
 
-- Rule 1 (names): the two-letter words in `TWO_LETTER_WORDS` in `style.py` (`on`, `ok`, `io`,
-  `ui`, `to`, `at`, `os`, `re` beyond the house list) read as the word itself, and `xs` and `ys`
-  are the coordinate lists of a zone's bounding box, so all are allowed. A year-month key is
-  `month_key`.
+- Rule 1 (names): the two-letter words in `TWO_LETTER_WORDS` in `style.py` read as the word
+  itself, and `xs` and `ys` are the coordinate lists of a zone's bounding box, so all are allowed.
 
 ## `uisce-check-style`
 
@@ -34,8 +32,5 @@ It also refuses an em dash in a new comment, and `--base <rev>` overrides its ba
 - JS, CSS or the HTML templates;
 - names bound inside a comprehension or lambda, however long the comprehension runs;
 - an em dash in a docstring or a string.
-
-What no check sees (codes in strings, function length, a helper written again) is left to
-`/simplify`, as `.house/style/general.md` says.
 
 The edit hook that runs it is in `.claude/settings.json`.
