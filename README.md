@@ -94,7 +94,7 @@ The placement uses each Census 2022 Small Area's centroid, population and the ar
 
 Duration inference reads each notice and extracts the end-time signal: CPU rules first (`src/uisce/rules.py`, which answer about 98% of notices), falling back to a local model (currently `gemma-4-12b-qat`) behind an OpenAI-compatible API, e.g. [LM Studio](https://lmstudio.ai/), for everything the rules abstain on. See [notes/rules-vs-llm-end-times.md](notes/rules-vs-llm-end-times.md) for the measurements behind the split.
 
-CI runs the rules half on every data build (`uisce-infer --rules-only`) and commits the results, so the local run only ever has the abstained residue to send to the model: recurring windows, Irish, the ambiguous rest. That is 20 to 50 notices a month.
+The data build runs both halves: the rules (`uisce-infer --rules-only`), then the model on the runner's CPU for what they abstain on (`scripts/infer-on-runner.sh`): recurring windows, Irish, the ambiguous rest, 20 to 50 notices a month. A local run is for a backlog too large to wait out (a build read 2 and 6 in its two trial runs):
 
 ```bash
 scripts/infer-residue.sh

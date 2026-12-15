@@ -30,7 +30,7 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     # Guards against a manual dispatch landing on top of a scheduled run - two
     # overlapping runs would silently discard one's closed_at observations. Queue
     # rather than cancel: a cancelled run has already read the feed and would lose
@@ -61,10 +61,16 @@ jobs:
           LOCATIONIQ_API_KEY: ${{ secrets.LOCATIONIQ_API_KEY }}
         run: uv run uisce-pipeline
 
-      # The rules answer the templated ~93% here; the abstentions wait for a
-      # local run with the LLM. See notes/rules-vs-llm-end-times.md.
+      # The rules answer about 98% here. See notes/rules-vs-llm-end-times.md.
       - name: Infer end times by rules
         run: uv run uisce-infer --rules-only
+
+      # The rest go to the model on this runner's CPU. It never fails the build:
+      # a notice it does not reach, or a download that fails, waits for the next.
+      - name: Infer the rest by the model
+        continue-on-error: true
+        timeout-minutes: 17
+        run: scripts/infer-on-runner.sh 15
 
       - name: Build inferred cases table
         run: uv run uisce-build-inferred
@@ -86,7 +92,7 @@ jobs:
             exit 0
           fi
           git -c user.name="uisce-ci" -c user.email="uisce-ci@users.noreply.github.com" \
-            commit -q -m "Infer end times by rules, $(date -u +%Y-%m-%d) build"
+            commit -q -m "Infer end times, $(date -u +%Y-%m-%d) build"
           git pull -q --rebase origin main
           git push -q origin HEAD:main
 

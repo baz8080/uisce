@@ -538,3 +538,73 @@ after the rest is pushed. A dry run against `origin/main` on 2026-12-15 took 6 m
   cause"), and a template match is the claim the 2026-08-21 rejection was about.
 - **Running in the caller's checkout.** It is the `git checkout main && git pull` of the
   old routine, and it fails on a dirty tree or another branch.
+
+## The model runs in the data build (2026-12-15)
+
+**Simply put:** the notices the rules cannot read used to wait until someone ran the model
+on the Mac, and the last wait was 22 days. The data build now reads them itself, on the
+runner's CPU, with the same model file, for up to 15 minutes a build. In its two trial runs that was 2 notices and 6, depending on the runner it was given,
+against one or two arriving a day.
+On a trial of 24 notices it gave the published answer on 24 of 24.
+
+### What runs
+
+After the rules step, `scripts/infer-on-runner.sh 15`. It asks `uisce-infer --count` what
+waits and stops there when nothing does, downloading nothing. Otherwise it downloads
+llama.cpp b12110 and the model file, checks each against a pinned sha256, serves the model
+on the port `uisce-infer` already uses, and runs `uisce-infer` until 15 minutes have passed
+since the script began. The build then goes on as it did, and its one commit carries both
+halves.
+
+### Three runs on `ubuntu-latest`
+
+| run | runner | download | first notice | each after | answered |
+|---|---|---|---|---|---|
+| 49640112644, 24 sampled notices, no limit | EPYC 9V45, 4 vCPU | 41 s | 159 s | median 40 s, at most 72 s | 24 of 24, all identical to their published record on all seven fields |
+| 49648118238, the step with a 9-minute limit | not recorded | 2 min 39 s | over 300 s, timed out | about 2.5 min | 2 of 33 |
+| 49651094687, the step as built, 15 minutes in all | EPYC 9V74, 4 vCPU | 3 min 34 s | not timed | about 1.5 min | 6 of 33, cut at 15 min 0.7 s |
+
+The first notice is the 3,000-token prompt read cold; every later one reuses it. The runs
+differ three to four times over in speed, on the same runner label, and the download five
+times over: a hosted runner is whatever machine is free. At the first run's pace the step
+would read about 14.
+
+### What it settles
+
+- **The cut is the clock, not a count.** Fifteen minutes for the script, downloads
+  included, in a step limited to 17 and a job limited to 25 (it was 20) whose other steps
+  take one to two. A count would be ten notices on one runner and an hour on another.
+- **It cannot fail the build.** The step is `continue-on-error`: a failed download, a
+  checksum that does not match, a server that does not come up or a failed notice all
+  leave the build to publish what it has. Each answer is written as it is made, so the cut
+  loses only the notice in flight.
+- **The record is stamped `gemma-4-12b-qat`, as LM Studio's are.** It is the same file by
+  sha256, pinned to revision `9a527af2a40c` of `lmstudio-community/gemma-4-12B-it-QAT-GGUF`
+  (`main` there was re-uploaded on 2026-07-20 and is another file), under the same prompt,
+  and it gave the same answers. A name per runtime would make every record of the other
+  one stale.
+- **The request timeout went from 120 s to 600 s.** The first call took 159 s on one
+  runner and over 300 s on another; at 300 s the second run threw its first five minutes
+  away.
+- **`scripts/infer-residue.sh` stays**, for a backlog too large to wait out: the 33
+  waiting today, or the one a new prompt version makes.
+
+### What it costs
+
+A build with a notice waiting runs up to 15 minutes longer and downloads 7 GB from Hugging
+Face; a build with none is unchanged. The repo is public, so the minutes are not metered.
+
+### Rejected
+
+- **Caching the model in Actions.** Saving it took 66 s, and one 6.6 GB entry is most of
+  the repo's 10 GB. The download has since taken 41 s, 2 min 39 s and 3 min 34 s; a restore
+  was never timed, and is the thing to measure if the download stays slow.
+- **A limit inside `uisce-infer`** (`--model-minutes`, built and run in the second trial).
+  It stops sending new notices but cannot stop the one in flight, so the step ran 13 of its
+  14 minutes; `timeout` around the command is a wall.
+- **A cap by `--limit`.** It cuts the list before the rules see it, and a count is not a
+  time.
+- **A workflow of its own.** A second writer of the JSONL on `main`, and a second fetch of
+  the DB, for a step that needs both from the build it follows.
+- **A scheduled run of the Mac script.** It runs only while the Mac is awake, which is the
+  dependency this removes.
