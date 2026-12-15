@@ -28,11 +28,17 @@ scratch="$(mktemp -d)"
 work="$scratch/uisce"
 started_server=false
 loaded_model=false
+unpushed=false
 
 cleanup() {
   # only what this run started: a model or server already up is someone's session
   if $loaded_model; then lms unload "$MODEL" >/dev/null 2>&1 || true; fi
   if $started_server; then lms server stop >/dev/null 2>&1 || true; fi
+  if $unpushed; then
+    # the answers took the model minutes: leave them where a push can be retried
+    echo "not pushed. The commit is in $work: git -C $work push origin HEAD:main" >&2
+    return
+  fi
   git -C "$repo" worktree remove --force "$work" 2>/dev/null || true
   rm -rf "$scratch"
 }
@@ -48,7 +54,9 @@ if ! curl -fs -o /dev/null "$SERVER"; then
   lms server start
   started_server=true
 fi
-if ! lms ps --json | grep -q "\"$MODEL\""; then
+# A model someone already loaded is used as it is, at the context they gave it.
+running_models="$(lms ps --json)"
+if ! grep -q "\"$MODEL\"" <<<"$running_models"; then
   lms load "$MODEL" --context-length "$CONTEXT" --yes
   loaded_model=true
 fi
@@ -67,10 +75,12 @@ elif $dry_run; then
   echo "dry run: nothing committed"
 else
   git commit -q -m "Infer end times by the model, $(date -u +%Y-%m-%d) run"
+  unpushed=true
   # CI may have appended since the fetch; .gitattributes merges the two appends
   git fetch -q origin main
   git rebase -q FETCH_HEAD
   git push -q origin HEAD:main
+  unpushed=false
   echo "pushed $(git rev-parse --short HEAD) to main"
 fi
 exit "$failed"

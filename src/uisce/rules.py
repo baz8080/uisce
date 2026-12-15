@@ -150,7 +150,7 @@ RECURRING_WINDOW = re.compile(
 # What an end is stated with, besides a time of day, a date or a repeating
 # window. A text with none of the four states no end, whatever its template.
 END_WORD = re.compile(
-    r"""\b(?:until|unil|till|by|estimated|expect\w*|complet\w*|finish\w*|restored|returned
+    rf"""\b(?:{_UNTIL}|by|estimated|expect\w*|complet\w*|finish\w*|restored|returned
         |resolved|lift\w*|hours?|days?|weeks?|tonight|tomorrow|morning|afternoon|evening
         |(?:mon|tues|wednes|thurs|fri|satur|sun)day|go\s+dtí|cr[ií]och\w*)\b
       | \d[.:]\d\d | \d\s*(?:hrs?|o'?clock)\b""",
