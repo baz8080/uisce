@@ -11,9 +11,11 @@ Barry's other repos, synced into `.house/` from baz8080/baz8080-house-style and 
 `.house/verify.py`. Lines went from 100 to 120 columns, and ruff gained the B, C4 and UP rules.
 
 - The second format pass rewrote 34 files and is in `.git-blame-ignore-revs`.
-- The new rules found 34: 18 UP017, 8 B905, 7 C408, 1 C420. Every `zip()` pairs sequences of
-  equal length by construction and now carries `strict=True`; the legend guard in
-  `test_settled_guards.py` had relied on the truncation to skip F and zips `items[:-1]`.
+- The new rules found 34: 18 UP017, 8 B905, 7 C408, 1 C420. Each `zip()` pairs sequences of
+  equal length by construction: seven now carry `strict=True`, and `wsz.edges` became
+  `pairwise(ring + ring[:1])`. The legend guard in `test_settled_guards.py` had relied on the
+  truncation to skip F and zips `items[:-1]`.
+- `uisce-check-style` now allows `ts` and `z`, as house rule 1 does.
 - `docs/code-style.md` holds only uisce's additions; CLAUDE.md lost the comment and punctuation
   rules the house pages carry.
 

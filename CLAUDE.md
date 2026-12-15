@@ -113,8 +113,9 @@ with the evidence that closed them.
   when it closes and put the outcome where it belongs.
 - Comments follow `.house/style/general.md`. Here, what the reader cannot see is usually the
   feed's behaviour: a re-stamped `start_date` or a `status` the extraction outranks.
-- The style check is `uv run uisce-check-style` and the tests `uv run pytest`, run in the house
-  order. Names and layout follow [docs/code-style.md](docs/code-style.md). The payload-shape tests in
+- The style check is `uv run uisce-check-style` and the tests `uv run pytest`, run after the two
+  ruff checks in the order `.house/style/python.md` gives. Names and layout follow `.house/style/`,
+  with what uisce adds in [docs/code-style.md](docs/code-style.md). The payload-shape tests in
   `tests/test_site.py` are guards: when one fails because a key was added, that is the guard working.
 - `data/eval/*.csv` is recorded data (`.house/style/writing.md`): never re-punctuated.
 - The `cases` schema is declared once, as `CASE_COLUMNS` in `pipeline.py`. `create_db`,
