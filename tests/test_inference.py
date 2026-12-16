@@ -510,7 +510,7 @@ def test_a_malformed_record_already_written_is_inferred_again(tmp_path):
     assert get_last_hash_by_case_id(path)[1][0] == good["description_hash"]
 
 
-class TestReadLog:
+class TestParseLog:
     def test_a_torn_line_is_skipped_wherever_it_falls(self, tmp_path):
         log = tmp_path / "inferred.jsonl"
         log.write_text('{"case_id": 1}\n{"case_id": 2, "no\n\n{"case_id": 3}\n{"case_id": 4, "n')

@@ -64,7 +64,8 @@ fi
 # A failed case writes no record: keep the answers that did land, and say so last.
 failed=0
 uv run uisce-infer "$@" || failed=$?
-# refuses a JSONL the site build could not read, before it reaches main
+# refuses a JSONL naming a case the DB lacks, before it reaches main; a torn line
+# is skipped and raised by uisce-check, not refused
 uv run uisce-build-inferred
 
 git add "$JSONL"

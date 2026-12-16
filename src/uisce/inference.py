@@ -171,8 +171,7 @@ def record_state(record):
 
 
 def parse_log(path):
-    """(records, [(line number, text)] of the lines that do not parse). A line that
-    does not parse was torn by a run that stopped part way."""
+    """(records, [(line number, text)] of the lines that do not parse)."""
     records, torn = [], []
     with open(path) as log:
         for number, line in enumerate(log, 1):
