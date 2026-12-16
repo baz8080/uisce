@@ -3501,7 +3501,7 @@ class TestIndexablePages:
         root = ET.fromstring((tmp_path / "sitemap.xml").read_text())
         namespace = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
         locs = [el.text for el in root.iter(f"{namespace}loc")]
-        assert locs == [f"{BASE_URL}/", f"{BASE_URL}/areas.html"] + [
+        assert locs == [f"{BASE_URL}/", f"{BASE_URL}/areas.html", f"{BASE_URL}/privacy.html"] + [
             f"{BASE_URL}/c/{county_slug(c)}.html" for c in counties
         ] + [f"{BASE_URL}/a/carlow/testtown.html"]
         # the payload is fetched by the app, never landed on
