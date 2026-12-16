@@ -1,12 +1,12 @@
 # uisce
 
-**Simply put:** this project collects every water-supply notice Uisce Éireann publishes, keeps the ones the feed later drops, reads each notice for when the works ended, and builds a website that grades each county, month by month, on how many supply notices it had per 100 km of water main and how long an outage typically took to fix.
+**In short:** this project collects every water-supply notice Uisce Éireann publishes, keeps the ones later taken down, reads each notice for when the works ended, and builds a website that grades each county, month by month, on how many supply notices it had per 100 km of water main and how long an outage typically took to fix.
 
 Download, transform, and geocode [Uisce Éireann](https://www.water.ie/) (Irish Water) supply and works notices, and read each notice's end time from its text with rules and a local LLM. The result is a single SQLite database, rebuilt by CI twice a day and published as a GitHub release, plus a statuspage-style static site with an A-F letter per county per month.
 
 The [website that this repo generates](https://baz8080.github.io/uisce/) is rebuilt from the latest published DB after every data build and on every push to `main`, so a UI change is live in about a minute without waiting for the next data build.
 
-**What the figures mean.** This project does not measure outage duration and cannot: the feed never records when supply was actually lost. What it measures is the span from **when a notice was published** to **the end that notice reports** (`notice_to_end_seconds`), and the site publishes the subset where that end is an observed "works are now complete" update rather than a schedule. That published median is a floor on true length. The letters count supply notices per 100 km of water main, planned works included; a notice that never reports an end (about one outage notice in ten) still counts as a notice and has no length. See [notes/data-quality.md](notes/data-quality.md) and [notes/statuspage-methodology.md](notes/statuspage-methodology.md).
+**What the figures mean.** This project does not measure outage duration and cannot: the feed never records when supply was actually lost. What it measures is the span from **when a notice was published** to **the end that notice reports** (`notice_to_end_seconds`), and the site publishes the subset where that end is an observed "works are now complete" update rather than a schedule. That published median is a floor on true length. The letters count supply notices per 100 km of water main, planned works included; a notice that never reports an end (about one outage notice in ten) still counts as a notice and has no length. The site's method, for a reader, is [docs/methodology.md](docs/methodology.md); the measurements behind it are in [notes/data-quality.md](notes/data-quality.md) and [notes/statuspage-methodology.md](notes/statuspage-methodology.md).
 
 ## Just want the data?
 

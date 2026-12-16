@@ -182,19 +182,11 @@
     .incident .m { margin-left: 0; white-space: normal; flex-basis: 100%; }
   }
 
-  /* The methodology was one 2,600-character paragraph carrying nine separate
-     topics. Every sentence is worth keeping and none of it was findable. */
-  /* the county card's disclosure sits outside footer's chrome and needs its own */
-  .card > .method { margin-top: 12px; }
-  .card > .method summary { padding: 8px 0; }
   .method summary:hover { color: var(--ink); }
-  .method h4 { font-size: 12.5px; color: var(--ink-2); margin-top: 12px; }
   .method > p:last-child { margin-top: 12px; }
   .method .grades { list-style: none; margin: 6px 0 0; padding: 0;
                     display: flex; gap: 14px; flex-wrap: wrap; }
   .method .grades li { display: inline-flex; align-items: center; gap: 6px; }
-  .simply { margin-top: 12px; }
-  .card > .simply { margin: 12px 0 0; font-size: 12.5px; color: var(--ink-2); }
 </style>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "38aafde3cd5b407fbeda43cd3fc4a66c"}'></script><!-- End Cloudflare Web Analytics -->
 </head>
@@ -241,38 +233,9 @@
   <div id="waitview" hidden></div>
 
   <footer data-wait>
-    <p><a href="areas.html" style="color:inherit">Every area with a notice</a> - a full directory of the 1,800-odd Census areas on this site, each linking to its incident history.</p>
-    <p><a href="zones.html" style="color:inherit">Every supply zone</a> - a page for each of Uisce Éireann&rsquo;s water supply zones. About one person in five is on a group or private scheme instead, which no zone covers. A notice pinned outside every zone is listed under its area.</p>
-    <p>New notices as an <a href="feed.xml" style="color:inherit">Atom feed</a>, nationally; each county page carries its own.</p>
-    <p class="simply"><b>Simply put:</b> each county gets a letter for how many supply notices Uisce Éireann published per 100&nbsp;km of its water main in the month - outages, restrictions and works, planned ones included - with the typical time to fix an outage beside it.</p>
-    <details class="method">
-      <summary>What this measures</summary>
-      <p>This site tracks what Uisce Éireann <em>announces</em>, not what happens at your tap. A notice counts once, however many pins it is published as, for the county its supply zone is run from; one pinned outside every zone counts for the county it names. The count ignores size and length: a burst on a village main and one on a city trunk main each count one, and so do a three-hour planned window and a burst that runs three days. How works are announced moves it too: a week of works published as a notice a day is seven notices, and the same week announced as one repeating window is one.</p>
-      <p>The typical time to &ldquo;works complete&rdquo; is the only measure of how long. It is taken over outage notices alone, and it is a <b>minimum</b>: it runs from when a notice was published, not when the service was lost, and counts only the notices that reported completion.</p>
-      <p>Water main lengths are Uisce Éireann&rsquo;s own, from its Water Supply Zones, added up by the council each zone belongs to. A few zones reach over a county line - Drogheda&rsquo;s, run from Louth, serves part of Meath - so a county&rsquo;s letter covers the zones run from it, not exactly the ground inside its border: its length is their mains and its count their notices, and a notice in east Meath on Drogheda&rsquo;s zone counts for Louth. Each county page says how many of the notices it lists count elsewhere.</p>
-    </details>
-
-    <p class="simply"><b>Simply put:</b> a supply notice is any notice that warns the water may go off or run low: an outage, a restriction, or works, planned ones included. An outage notice is the narrower kind: a burst, a supply interruption, an unplanned repair, or a reported loss of supply still under investigation. Quality notices are shown but not counted.</p>
+    <p><a href="areas.html" style="color:inherit">Every area with a notice</a> · <a href="zones.html" style="color:inherit">Every supply zone</a> · new notices as an <a href="feed.xml" style="color:inherit">Atom feed</a></p>
     <details class="method" id="method">
-      <summary>How these numbers are worked out</summary>
-
-      <h4>How long a disruption lasted</h4>
-      <p>The time from a notice going up to its stated &ldquo;works are now complete&rdquo; update. Incidents whose only end signal was a <em>scheduled</em> finish are counted separately - a published plan is not evidence the works ended then. End times are read from the notice text (see the <a href="https://github.com/baz8080/uisce/blob/main/notes/end-time-eval.md">accuracy evaluation</a>); no time on this page is a measurement taken in the field.</p>
-
-      <p>About one incident in ten never reports an end at all - the count is shown beside the county&rsquo;s outage count each month. Those stay out of the figure above: checked both ways, they run <em>shorter</em> than average, so leaving them out moves the typical duration <em>up</em>, not down.</p>
-
-      <h4>When a notice closed</h4>
-      <p>A notice counts as closed on the day its own update reports the works complete. One that never says so counts as closed the first time a twice-daily check finds it gone, so those dates run late and the closed-in-month lists are minimums.</p>
-
-      <h4>What counts</h4>
-      <p>Every supply notice counts towards the letter: outages, restrictions, low pressure and planned works. Each of them says supply may be disrupted, and a planned shut-off is still a shut-off; the Irish and British water regulators count planned and unplanned interruptions together too. Discolouration and drinking-water notices are shown but never counted.</p>
-      <p>An outage notice is a burst, a reservoir / treatment-plant / pump-station interruption, a pump failure, a power outage, an unplanned repair, or a notice that Uisce Éireann is investigating reports of lost supply. The typical time and the ten longest are taken over those alone, because a planned finish is a plan, not a report.</p>
-      <p>A notice belongs to the month it starts in: the day it was published or, for planned works, the day they are due.</p>
-
-      <h4>Repeating works</h4>
-      <p>Works announced as a repeating window - &ldquo;daily from 10pm until 7am, from 9 to 27 July&rdquo; - are treated as a restriction whatever the title says: one supply notice, not an outage, and kept out of the typical time.</p>
-
-      <h4>What the letters mean</h4>
+      <summary>What the letters mean</summary>
       <p>Supply notices published per 100&nbsp;km of water main in the month:</p>
       <ul class="grades">
         <li><span class="gradechip g-A">A</span> fewer than 2</li>
@@ -282,28 +245,9 @@
         <li><span class="gradechip g-E">E</span> fewer than 8</li>
         <li><span class="gradechip g-F">F</span> 8 or more</li>
       </ul>
-      <p>The month under way is graded on the last 30 days, so a letter does not open every month at A; it can change between updates with nothing new published, as older notices leave the window. The cut-offs are whole numbers, chosen to be read, and reviewed once a year. April 2026, which this site saw only from the 20th, has no letter.</p>
-
-      <h4>Why the <span class="healthmark sm">!</span> sits beside the grade, not inside it</h4>
-      <p>Whether the water is safe to drink is a different question from how often supply is cut, and a letter cannot answer both - so an active boil-water / do-not-drink / do-not-consume notice is a marker beside the grade, never folded into it.</p>
-
-      <h4>The ten longest</h4>
-      <p>The <a href="#top" onclick="navigate('#top'); return false;">ten longest disruptions</a> of each finished month are the outage notices first published that month whose own update reported the works complete, ranked by the time from notice to &ldquo;works complete&rdquo; - the same notices and the same hours the typical time is taken over. One notice is counted at most 14 days, and an event with a notice cut there carries a +.</p>
-
-      <p>Full methodology: <a href="https://github.com/baz8080/uisce/blob/main/notes/statuspage-methodology.md">the full methodology, on GitHub</a>.</p>
+      <p>A supply notice warns that the water may go off or run low: an outage, a restriction or planned works. The month under way is graded on the last 30 days.</p>
+      <p><a href="https://github.com/baz8080/uisce/blob/main/docs/methodology.md" style="color:inherit">How the numbers are worked out</a>, and what has changed.</p>
     </details>
-
-    <p class="simply"><b>Simply put:</b> since 23 November 2026 the letters count every supply notice, planned works included; the entries before it describe figures this site no longer publishes.</p>
-    <details class="method">
-      <summary>Changes to how this site measures</summary>
-      <p><b>16 December 2026.</b> When a boil-water or do-not-consume notice is lifted, Uisce Éireann usually rewrites the notice itself as the lift and leaves its date alone. This site read the rewritten notice as a lift with nothing to lift, so 40 notices had dropped out of its history and 5 more were shown ending the day they began, or with no end. They are back, each from its issue to the first check that found it lifted. No letter or typical time moved.</p>
-      <p><b>23 November 2026.</b> Notices titled &ldquo;Under Investigation&rdquo; used to be shown as works. Each says Uisce Éireann is investigating reports of supply disruptions, which is a loss of supply whose cause is not yet known, so they are now outage notices: red on the bars, in the outage count and in the typical time. That added 847 notices to the 6,976 outage notices from May to October and raised the typical time in every one of those months, by 0.2 to 2.7 hours. About 200 of them are probably the same incident as an outage notice published beside them, and those are counted twice. The letters did not move: they already counted these notices.</p>
-      <p><b>23 November 2026.</b> The letters used to count outage notices alone: bursts, interruptions and unplanned repairs. That left out about half of the notices that warn of a supply disruption, every planned shut-off among them. The letters now count every supply notice per 100&nbsp;km of water main, and the cut-offs moved with the count, from 1 to 5 up to 2 to 8. Every month was re-lettered: of the 156 county-months from May to October, 59 dropped a letter, 8 rose and 89 kept theirs.</p>
-      <p><b>6 October 2026.</b> Counties used to be graded on an estimate: each notice was charged to everyone living within a fixed distance of its pin, for as long as it stood, and the letter was the share of people&rsquo;s time no notice covered. The feed never says how many people a notice reaches, and the fixed distance charged a city notice about ten times the people of a rural one. From then the letters counted outage notices per 100&nbsp;km of water main, which the feed and Uisce Éireann&rsquo;s own records do say. The population-weighted figures are gone. Disruptions that never report an end are no longer given an estimated length: they count as notices and stay out of every time. The ten largest disruptions, ranked on the estimate, are now the ten longest, ranked on the time from notice to &ldquo;works complete&rdquo;; the day bars, once shaded by the share of a county&rsquo;s people in range, take one shade; and a notice is placed in the area of the nearest Census Small Area to its pin.</p>
-      <p><b>15 August 2026.</b> Disruptions that never report an end used to count as one second long, which recorded a real outage as having disrupted nobody. They were then charged the typical length of completed works of the same kind. The national figure moved by hundredths of a point; four county-months dropped one grade.</p>
-      <p><b>2 August 2026.</b> An active boil-water or do-not-drink notice used to knock the grade down one step. It no longer does - a notice affecting 200 people read the same as a county that lost supply county-wide. It is now a marker beside the grade instead.</p>
-    </details>
-
     <p id="gen"><a href="https://github.com/baz8080/uisce" style="color:inherit">Source code</a> · <a href="privacy.html" style="color:inherit">Privacy</a> · not affiliated with Uisce Éireann.</p>
   </footer>
 </div>
@@ -627,7 +571,7 @@ function townRows(countyData) {
       ${header("outages", "Outages", "Outage notices - sort by count")}
       <th title="Boil-water, do-not-drink and discolouration notices">Quality</th>
       <th title="Restrictions, low pressure and planned works">Works</th>
-      ${isLatest() ? '<th title="Notices Uisce Éireann still shows as open, less any whose own text already reports the works complete and any boil-water or do-not-drink notice closed by its lift or after 14 days with no lift">Open</th>' : ""}
+      ${isLatest() ? '<th title="Notices Uisce Éireann still lists as open, less any whose own update already says the works are complete. A boil-water or do-not-drink notice closes when lifted, or after 14 days with no lift.">Open</th>' : ""}
     </tr></thead>
     <tbody>${body}</tbody>
   </table></div>`;
@@ -667,7 +611,7 @@ function backText(back, now) {
 // complete is not listed, however long the feed goes on saying Open (a median
 // of three days, notes/statuspage-methodology.md, 2026-09-05), and nor is a
 // standing notice a lift or the 14-day cap has closed.
-const OPEN_NOTE = "Notices Uisce Éireann still shows as open right now, less any whose own text already reports the works complete and any boil-water or do-not-drink notice closed by its lift or after 14 days with no lift. Some are advance warning of planned works; a few were never taken down.";
+const OPEN_NOTE = "Notices Uisce Éireann still lists as open right now, less any whose own update already says the works are complete. A boil-water or do-not-drink notice closes when lifted, or after 14 days with no lift. Some are advance warning of planned works; a few were never taken down.";
 
 function openSection(countyData) {
   if (!isLatest()) return "";
@@ -733,12 +677,7 @@ function renderCounty() {
 
     <div class="card">
       <h3>Areas with notices in ${monthLabelLong(curMonth)}</h3>
-      <div class="note"><b>Select an area</b> to see every notice ever published there, or <a href="areas.html" style="color:inherit">browse every area with a notice</a>.</div>
-      <p class="simply"><b>Simply put:</b> each notice is listed under the town, or the countryside, around its pin.</p>
-      <details class="method">
-        <summary>How areas are drawn</summary>
-        <p>Each notice is placed in the Census 2022 area of the Small Area nearest its pin: the settlement it is in, or - for the roughly 40% of the network that runs between towns - the countryside of the surrounding Electoral Division, shown as <em>Around&nbsp;…</em> to keep it distinct from the town of the same name. The Census counts a city and its suburbs as one settlement, so any settlement above 50,000 is broken into its Local Electoral Areas instead. There are no letter grades at this level: a letter needs a length of water main, and Uisce Éireann publishes that by supply zone, not by town.</p>
-      </details>
+      <div class="note">Each notice is listed under the town its pin is in, or the countryside around it, shown as <em>Around&nbsp;…</em>. <b>Select an area</b> to see every notice ever published there, or <a href="areas.html" style="color:inherit">browse every area with a notice</a>.</div>
       ${countyShardBody(county) || townRows(countyData)}
     </div>
 
@@ -815,12 +754,9 @@ function renderTop() {
       <p class="lede">The longest of the <b>${(nat.completed_n || 0).toLocaleString()}</b> outage notices
         first published in ${monthLabelLong(monthKey)} that reported the works complete. The typical one took
         <b>${nat.median_completion_h == null ? "-" : nat.median_completion_h + "h"}</b>.${startedNote}</p>
-      <p class="simply"><b>Simply put:</b> how long the longest outages of the month took to fix, by Uisce Éireann&rsquo;s own updates.</p>
-      <div class="note">Only outage notices are ranked - bursts, reservoir, treatment-plant and
-        pump-station interruptions, unplanned repairs and reported losses under investigation - and only those whose own update said the
-        works were complete. Every span is measured from when the notice was <em>published</em>, so
-        these are minimums, and one notice is counted at most 14 days. More in
-        <a href="#" onclick="openMethod(); return false;" style="color:inherit">how these numbers are worked out</a>.</div>
+      <div class="note">Only outage notices whose own update said the works were complete. Each is timed from when
+        the notice was published, so these are minimums, and one notice counts at most 14 days. More in
+        <a href="https://github.com/baz8080/uisce/blob/main/docs/methodology.md#how-long-an-outage-took" style="color:inherit">how the site measures</a>.</div>
       ${rows.map((record, i) => `<div class="toprow">
         <div class="rank">${i + 1}</div>
         <div>
@@ -1157,12 +1093,6 @@ function route() {
 }
 // The footer's methodology is collapsed by default; anything that points a
 // reader at it has to open it too, or the link looks broken.
-function openMethod() {
-  const method = document.getElementById("method");
-  method.open = true;
-  method.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
 // A hit is an entry point rather than a drill-down, so it is a real link: an
 // area goes straight to its page, and a county keeps its click in the app while
 // still yielding c/<county>.html to a middle-click. `slug` is ui.js's, which is
