@@ -1,4 +1,3 @@
-import json
 import re
 import sqlite3
 from datetime import UTC, date, datetime, time
@@ -12,7 +11,7 @@ from uisce.config import (
     RECURRING,
     plausible_start,
 )
-from uisce.inference import cases_needing_inference, current_states, readable_latest
+from uisce.inference import cases_needing_inference, current_states, read_log, readable_latest
 
 NO_END_SIGNAL_SOURCES = {"not_found", "lifted_immediate"}
 
@@ -256,8 +255,7 @@ def check_cases_cover(conn, case_ids):
 
 
 def run():
-    with open(JSONL_PATH) as jsonl:
-        records = [json.loads(line) for line in jsonl if line.strip()]
+    records = read_log(JSONL_PATH)
 
     first_start_dates = first_start_date_per_case(records)
     latest_by_case, unreadable = readable_latest(records)

@@ -17,7 +17,6 @@ inference run, and comparing extractors over different texts measures nothing.
 """
 
 import csv
-import json
 import sqlite3
 import time
 from datetime import date
@@ -25,7 +24,7 @@ from datetime import date
 from uisce.config import DB_PATH, JSONL_PATH, RECURRING
 from uisce.eval_end_time import EVAL_DIR
 from uisce.eval_replay import normalise_time
-from uisce.inference import MODEL_NAME, hash_description, readable_latest
+from uisce.inference import MODEL_NAME, hash_description, read_log, readable_latest
 from uisce.rules import RULES_VERSION, extract
 
 SHADOW_FIELDNAMES = [
@@ -80,10 +79,7 @@ def compare(llm_record, rules_result):
 def run(argv=None):
     # the model's own records only: a rules-v1 record on the other side would
     # compare the rules with themselves
-    with open(JSONL_PATH) as jsonl:
-        by_case, _ = readable_latest(
-            r for r in (json.loads(line) for line in jsonl if line.strip()) if r.get("model") == MODEL_NAME
-        )
+    by_case, _ = readable_latest(r for r in read_log(JSONL_PATH) if r.get("model") == MODEL_NAME)
 
     conn = sqlite3.connect(DB_PATH)
     rows = conn.execute("SELECT id, start_date, description FROM cases WHERE description IS NOT NULL").fetchall()

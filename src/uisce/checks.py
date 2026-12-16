@@ -14,6 +14,9 @@ was declined for these: a line in a log is missed (owner, 2026-11-23).
 - The newest finished month's national rate outside NATIONAL_BAND: a prompt to
   check how notices are being published, not to re-fit the cuts
   (notes/statuspage-methodology.md, "Every supply notice per 100 km of main").
+- A line of the extraction log torn by a run that stopped part way. Readers skip
+  it, and the log is never rewritten, so it stays: raised once per fragment, named
+  by its text's hash because a union merge can move its line number.
 """
 
 import shutil
@@ -23,8 +26,9 @@ from typing import NamedTuple
 
 import statusui
 
-from uisce.config import DB_PATH
+from uisce.config import DB_PATH, JSONL_PATH
 from uisce.eval_grading import NATIONAL_BAND
+from uisce.inference import hash_description, parse_log
 from uisce.pipeline import FEED_COUNT_TOLERANCE
 from uisce.site import build_site, local_date, parse_dt, read_cases
 
@@ -134,12 +138,34 @@ def band_finding(site, band=NATIONAL_BAND):
     )
 
 
+def torn_finding(number, text, log_path):
+    return Finding(
+        f"Data check: torn line {hash_description(text)[:8]} in the extraction log",
+        f"Line {number:,} of `{log_path}` does not parse: a write torn by a run that "
+        f"stopped part way.\n\n"
+        f"Every reader skips it, so nothing is published from it, and the case it was "
+        f"for has no new record, so the next `uisce-infer` run does it again. The line "
+        f"stays: the log is appended to and never rewritten.\n\n"
+        f"**What to check**\n\n"
+        f"- The build or run that added the line: `git log -L {number},{number}:{log_path}`.\n"
+        f"- That a later record for the same case landed, if the line shows its `case_id`.\n"
+        f'- [data-quality.md]({NOTES}/data-quality.md), "A torn line in the extraction log".\n\n'
+        f"The line reads:\n\n```\n{text[:300]}\n```\n\n"
+        f"Close this when it has been read. It is raised once for this fragment and not again.",
+    )
+
+
+def torn_findings(log_path=JSONL_PATH):
+    _, torn = parse_log(log_path)
+    return [torn_finding(number, text, log_path) for number, text in torn]
+
+
 def findings(db_path=DB_PATH):
     with sqlite3.connect(db_path) as conn:
         vanished = vanished_finding(conn)
     rows, horizon = read_cases(db_path)
     band = band_finding(build_site(rows, horizon, data_as_of=horizon))
-    return [finding for finding in (vanished, band) if finding is not None]
+    return [finding for finding in (vanished, band) if finding is not None] + torn_findings()
 
 
 def run():
