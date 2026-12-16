@@ -8,7 +8,7 @@ The measurements and decisions behind the site, so nobody has to work one out tw
 | [statuspage-methodology.md](statuspage-methodology.md) | how notices become letters, medians, day bars and areas, and why |
 | [data-quality.md](data-quality.md) | what each feed field turned out to mean, and the guard for it |
 | [frontend-notes.md](frontend-notes.md) | the pages: design, copy, area pages, search, payload and loading |
-| [boil-notices.md](boil-notices.md) | the one class of notice that cannot end itself |
+| [boil-notices.md](boil-notices.md) | the one class of notice that cannot end itself, and how the feed edits it into its own lift |
 | [end-time-eval.md](end-time-eval.md) | how the extracted end times are checked by hand |
 | [rules-vs-llm-end-times.md](rules-vs-llm-end-times.md) | why text rules read 98% of notices and a model the rest |
 | [model-and-runtime-benchmarks.md](model-and-runtime-benchmarks.md) | the model choice, and every faster option that lost |

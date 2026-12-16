@@ -18,6 +18,8 @@ from uisce.site import (
     SUPPLY_CUTS,
     UNPLACED,
     UNPLACED_LABEL,
+    UNSEEN_LIFT_SLACK,
+    Lift,
     TownLookup,
     _area_index_html,
     _area_items,
@@ -189,7 +191,7 @@ class TestBoilNoticeFate:
         return _case(**(defaults | overrides))
 
     def test_paired_lift_gives_the_real_end(self):
-        lifts = {("Carlow", "boil_notice_lifted"): [("somewhere", _utc("2026-05-04T09:00:00+00:00"))]}
+        lifts = {("Carlow", "boil_notice_lifted"): [Lift("somewhere", _utc("2026-05-04T09:00:00+00:00"))]}
         outcome, (_, end) = boil_notice_fate(self._notice(), lifts, NOW)
         assert outcome == "paired"
         assert end == _utc("2026-05-04T09:00:00+00:00")
@@ -212,7 +214,7 @@ class TestBoilNoticeFate:
     def test_stale_notice_with_a_lift_is_still_paired(self):
         """Exclusion must not beat a real end signal."""
         old = self._notice(start_date="2026-01-01T00:00:00+00:00")
-        lifts = {("Carlow", "boil_notice_lifted"): [("somewhere", _utc("2026-01-05T00:00:00+00:00"))]}
+        lifts = {("Carlow", "boil_notice_lifted"): [Lift("somewhere", _utc("2026-01-05T00:00:00+00:00"))]}
         outcome, (_, end) = boil_notice_fate(old, lifts, NOW)
         assert outcome == "paired"
         assert end == _utc("2026-01-05T00:00:00+00:00")
@@ -224,7 +226,9 @@ class TestBoilNoticeFate:
     def test_lift_before_the_pin_start_clamps_to_the_token_second(self):
         """Multi-pin lifts publish untidily; a negative duration must not result,
         and nor may a zero-length one, which drops the notice from its month."""
-        lifts = {("Carlow", "boil_notice_lifted"): [("somewhere", _utc("2026-04-30T00:00:00+00:00"))]}
+        lifts = {
+            ("Carlow", "boil_notice_lifted"): [Lift("somewhere", _utc("2026-04-30T00:00:00+00:00"), UNSEEN_LIFT_SLACK)]
+        }
         outcome, (_, end) = boil_notice_fate(self._notice(), lifts, NOW)
         assert outcome == "paired"
         assert end == _utc("2026-05-01T00:00:01+00:00")
@@ -234,7 +238,7 @@ class TestBoilNoticeFate:
         question from what it may charge. The cap is the caller's (`charged_end`),
         so this reports the lift itself — which is what lets the health marker
         stand on the evidence while the arithmetic stays bounded."""
-        lifts = {("Carlow", "boil_notice_lifted"): [("somewhere", _utc("2026-05-21T00:00:00+00:00"))]}
+        lifts = {("Carlow", "boil_notice_lifted"): [Lift("somewhere", _utc("2026-05-21T00:00:00+00:00"))]}
         outcome, (in_force, end) = boil_notice_fate(self._notice(), lifts, NOW)
         assert outcome == "paired"
         # the marker stands to the lift itself, 20 days out...
@@ -245,7 +249,7 @@ class TestBoilNoticeFate:
     def test_a_lift_of_the_other_kind_never_pairs(self):
         """A do-not-consume lift for the same scheme is a different notice's end;
         pairing across kinds would close a boil notice a lift never mentioned."""
-        lifts = {("Carlow", "consumption_notice_lifted"): [("somewhere", _utc("2026-05-04T09:00:00+00:00"))]}
+        lifts = {("Carlow", "consumption_notice_lifted"): [Lift("somewhere", _utc("2026-05-04T09:00:00+00:00"))]}
         outcome, _ = boil_notice_fate(self._notice(), lifts, NOW)
         assert outcome == "accrue"
 
@@ -424,7 +428,7 @@ class TestImplausibleStart:
     def test_a_lift_is_dated_the_same_way(self):
         lift = self._typo(work_category="boil_notice_lifted", location="Ardfinnan PWS")
         assert collect_lifts([lift]) == {
-            ("Carlow", "boil_notice_lifted"): [("ardfinnan", _utc("2026-05-05T12:00:00+00:00"))]
+            ("Carlow", "boil_notice_lifted"): [Lift("ardfinnan", _utc("2026-05-05T12:00:00+00:00"))]
         }
         assert collect_lifts([lift | {"first_seen": None}]) == {}
 
@@ -510,14 +514,14 @@ class TestSchemePairing:
 
     def test_paired_lift_matches_scheme_within_tolerance(self):
         key = ("Tipperary", "boil_notice_lifted")
-        lifts = {key: [("ardfinnan", _utc("2026-06-23T10:00"))]}
+        lifts = {key: [Lift("ardfinnan", _utc("2026-06-23T10:00"))]}
         start = _utc("2026-06-07T00:00")
         assert paired_lift(lifts, key, "Ardfinnan PWS", start) is not None
         # a lift long before the issue is a different, older notice
-        early = {key: [("ardfinnan", _utc("2026-05-01T00:00"))]}
+        early = {key: [Lift("ardfinnan", _utc("2026-05-01T00:00"))]}
         assert paired_lift(early, key, "Ardfinnan PWS", start) is None
         # a do-not-consume lift naming the same scheme is a different notice's end
-        other = {("Tipperary", "consumption_notice_lifted"): [("ardfinnan", _utc("2026-06-23T10:00"))]}
+        other = {("Tipperary", "consumption_notice_lifted"): [Lift("ardfinnan", _utc("2026-06-23T10:00"))]}
         assert paired_lift(other, key, "Ardfinnan PWS", start) is None
 
 
@@ -813,7 +817,9 @@ class TestBuildSite:
             reference_num="COR2",
             start_date="2026-05-09T00:00:00+00:00",
         )
-        lifts = {("Carlow", "consumption_notice_lifted"): [(norm_scheme(lift["location"]), _utc(lift["start_date"]))]}
+        lifts = {
+            ("Carlow", "consumption_notice_lifted"): [Lift(norm_scheme(lift["location"]), _utc(lift["start_date"]))]
+        }
         case = resolve_case(issue, lifts, NOW)
         # the token footprint survives the available lift: pairing was refused
         assert case.intervals[0][1] - case.intervals[0][0] == timedelta(seconds=1)
@@ -3859,6 +3865,10 @@ class TestDisplayCopy:
     def test_an_unlifted_health_notice_is_not_said_to_be_withdrawn(self):
         badge = _app_fn("endBadge")
         assert badge.index("if (record.health)") < badge.index("withdrawn without")
+
+    def test_a_lifted_health_notice_says_lifted_not_completed(self):
+        badge = _app_fn("endBadge")
+        assert badge.index("partly lifted") < badge.index("notice lifted") < badge.index("completion confirmed")
 
     def test_a_notice_with_no_end_is_still_counted(self):
         badge = _app_fn("endBadge")

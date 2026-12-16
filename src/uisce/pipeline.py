@@ -1,4 +1,5 @@
 import argparse
+import csv
 import json
 import math
 import os
@@ -21,6 +22,9 @@ from uisce.config import (
     CASES_RAW_PATH,
     DB_PATH,
     DEFAULT_TIMEOUT,
+    LIFT_CATEGORIES,
+    LIFT_OF,
+    LIFTED_AT_PATH,
     make_session,
 )
 
@@ -45,7 +49,7 @@ USABLE_CASE_THRESHOLD_FIELDS = ["TITLE", "DESCRIPTION"]
 # Stamped into PRAGMA user_version. The `cases` schema is declared once, in
 # create_db; bump this only when that declaration changes, and add the matching
 # step to MIGRATIONS so DBs already in the wild can be carried forward.
-SCHEMA_VERSION = 4
+SCHEMA_VERSION = 5
 
 # The `cases` schema, declared once: every column in table order, with its SQL
 # type. create_db renders this into the CREATE TABLE, the migration guard derives
@@ -79,6 +83,7 @@ CASE_COLUMNS = {
     "closed_at": "TEXT",
     "first_start_date": "TEXT",
     "vanished_at": "TEXT",
+    "lifted_at": "TEXT",
     "full_lat": "REAL NOT NULL",
     "full_lon": "REAL NOT NULL",
     "rounded_lat": "REAL NOT NULL",
@@ -88,9 +93,9 @@ CASE_COLUMNS = {
 # Derived or stamped by this pipeline rather than fed by the ArcGIS response, so
 # they carry no value in a mapped case and are never part of the INSERT's value
 # tuple. store_cases sets first_seen / last_seen / closed_at / first_start_date
-# explicitly; backfill_work_category fills work_category.
+# explicitly; backfill fills work_category and lifted_at.
 STAMPED_CASE_COLUMNS = frozenset(
-    {"work_category", "first_seen", "last_seen", "closed_at", "first_start_date", "vanished_at"}
+    {"work_category", "first_seen", "last_seen", "closed_at", "first_start_date", "vanished_at", "lifted_at"}
 )
 
 # The columns fed straight from the feed, in table order. This is the INSERT's
@@ -106,6 +111,7 @@ MIGRATIONS = {
     2: {"closed_at": "TEXT"},
     3: {"first_start_date": "TEXT"},
     4: {"vanished_at": "TEXT"},
+    5: {"lifted_at": "TEXT"},
 }
 
 # V1 is the floor: a DB carrying these is structurally sound and can be migrated
@@ -185,7 +191,7 @@ def feed_count(session):
 
 
 @contextmanager
-def _cases_table(db_path):
+def cases_table(db_path):
     """(read-only connection, cases columns), or (None, set()) while db_path holds
     no cases table (geocode_all can create the file before create_db has run)."""
     if not db_path.exists():
@@ -201,7 +207,7 @@ def _cases_table(db_path):
 
 def unvanished_cases(db_path=DB_PATH):
     """Rows store_cases would stamp vanished if the download held none of them."""
-    with _cases_table(db_path) as (conn, columns):
+    with cases_table(db_path) as (conn, columns):
         if conn is None:
             return 0
         live = " WHERE vanished_at IS NULL" if "vanished_at" in columns else ""
@@ -345,7 +351,7 @@ def restore_pins(cases, db_path=DB_PATH):
     if not missing:
         return cases, []
     stored = {}
-    with _cases_table(db_path) as (conn, _):
+    with cases_table(db_path) as (conn, _):
         if conn is not None:
             marks = ", ".join("?" * len(missing))
             rows = conn.execute(
@@ -889,6 +895,39 @@ def unmatched_categories(conn):
 UNMATCHED_SHOWN = 15
 
 
+def stamp_lifted_at(conn):
+    """Stamp the build that first saw a standing notice retitled as its own lift.
+
+    The feed edits the notice in place and leaves start_date at the issue, so
+    this is the only record of when it was lifted. Runs before
+    backfill_work_category, while work_category still holds the last build's.
+    """
+    rows = conn.execute("SELECT id, title, work_category, last_seen, lifted_at FROM cases").fetchall()
+    updates = []
+    for case_id, title, previous, last_seen, lifted_at in rows:
+        rule = classify_category(title)
+        if rule is None:
+            continue
+        is_lift = rule.slug in LIFT_CATEGORIES
+        if is_lift and previous in LIFT_OF:
+            updates.append((last_seen, case_id))
+        elif lifted_at and not is_lift:
+            updates.append((None, case_id))
+    conn.executemany("UPDATE cases SET lifted_at = ? WHERE id = ?", updates)
+    return sum(1 for lifted_at, _ in updates if lifted_at)
+
+
+def backfill_lifted_at(conn, path=LIFTED_AT_PATH):
+    """Fill lifted_at for the lifts made before the column existed, replayed
+    from the published releases by uisce-replay-lifted-at."""
+    with open(path, newline="") as file:
+        replayed = [(row["lifted_at"], int(row["id"]), *LIFT_CATEGORIES) for row in csv.DictReader(file)]
+    cursor = conn.executemany(
+        "UPDATE cases SET lifted_at = ? WHERE id = ? AND lifted_at IS NULL AND work_category IN (?, ?)", replayed
+    )
+    return cursor.rowcount
+
+
 def backfill_work_category(conn):
     """Derive work_category from the title for every case matching a known
     CategoryRule. Pure normalisation of an existing column, so it lives in
@@ -990,11 +1029,15 @@ def backfill(db_path=DB_PATH):
         check_schema_version(conn, db_path)
         normalise_legacy_empty_strings(conn)
         trim_titles(conn)
+        lifted = stamp_lifted_at(conn)
         categorised = backfill_work_category(conn)
+        replayed = backfill_lifted_at(conn)
         overridden = backfill_work_type(conn)
         pressure = backfill_reduced_pressure(conn)
     print(f"Set work_category for {categorised} cases from title categories")
     print(f"Overrode work_type for {overridden} cases from title categories")
+    if lifted or replayed:
+        print(f"Stamped lifted_at for {lifted} notice(s) lifted since the last build, {replayed} from the replay")
     if pressure:
         print(f"Set reduced_pressure for {pressure} case(s) whose text describes pressure, not supply loss")
 

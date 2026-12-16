@@ -42,18 +42,15 @@ def describes_recurrence(description):
 # See notes/statuspage-methodology.md.
 OBSERVED_END_SOURCES = {"completion_update"}
 
-# The lift category that ends each kind of standing notice. Both kinds are
-# published the same way: the issue cannot state its own end, and the lift
-# arrives as a separate case with a fresh reference_num. Pairing consults only
-# the matching kind, so a boil notice can never be closed by a do-not-consume
-# lift that happens to name the same scheme.
+# The lift category that ends each kind of standing notice: the feed retitles the
+# notice itself (cases.lifted_at) or, less often, publishes a separate lift case.
 LIFT_OF = {
     "boil_notice_issued": "boil_notice_lifted",
     "consumption_notice_issued": "consumption_notice_lifted",
 }
 
-# The site ignores a lift by its category and pairs it by its publication, so
-# nothing reads an end extracted from one and inference.py never selects it.
+# Nothing reads an end extracted from a lift's text, so inference.py never
+# selects one.
 LIFT_CATEGORIES = frozenset(LIFT_OF.values())
 
 # The feed's start is hand-editable and one arrived as year 0206 (case 241224).
@@ -69,6 +66,7 @@ DB_PATH = Path("out/uisce.db")
 CASES_RAW_PATH = Path("out/cases.json")
 CASES_MAPPED_PATH = Path("out/cases_mapped.json")
 JSONL_PATH = Path("data/inferred_end_times.jsonl")
+LIFTED_AT_PATH = Path("data/lifted_at.csv")
 SA_TOWNS_PATH = Path("data/sa_towns.csv")
 WSZ_MAINS_PATH = Path("data/wsz_mains.csv")
 WSZ_SHAPES_PATH = Path("data/wsz.geojson")

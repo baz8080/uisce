@@ -1,6 +1,8 @@
 # Boil notices
 
-**Simply put:** a boil-water notice never says when it ended; the lift is a separate notice, and the feed rarely publishes both for the same scheme. So the site can almost never measure how long one lasted, and keeps them mainly as live warnings.
+**Simply put:** a boil-water notice never says when it ended. When it is lifted, the feed usually rewrites the notice itself as "Lifting of Boil Water Notice" and leaves its date alone, so the only record of when that happened is the build that first saw it. The site stamps that build and shows the notice from its issue to its lift.
+
+The sections down to "The feed retitles the notice as its own lift" are the July and September readings, which took lifts for separate cases. That section corrects them.
 
 Boil-water notices are the weakest class in the dataset. This note records why, what was measured, and the policy that follows — so the question doesn't get re-litigated from scratch. Measurements are from the 2026-07-18 snapshot (7,553 cases).
 
@@ -66,6 +68,31 @@ withdrawn; re-measure only if the feed starts publishing issues and lifts for th
 schemes. Do-not-consume: no case in the release carries either `consumption_notice_*`
 category any more (the 2026-08-10 purge, see data-quality.md, took them), so the pairing
 code for that class is currently exercised by tests alone.
+
+## The feed retitles the notice as its own lift (2026-12-16)
+
+**Simply put:** nearly every lift is the original notice, edited. Walking all 242 published releases found 128 pins, 43 notices, that one release shows as issued and a later one as lifted, under the same case id and with the same `start_date`. The site had lost 40 of them and misdated 5 notices.
+
+The section above concluded that the lifts with no issue on file were notices the feed never published. It published them, then edited them, and a single release cannot show that. The half of lifts whose stated issue date equals their `start_date` (the "lag 0" group below) are these.
+
+What it did to the site, on the 2026-12-16-1816 release:
+
+- A notice whose every pin was retitled fell to the lift exclusion and left the history: **40 notices**, some in force for months (Courtbrack, 28 January to 13 November).
+- Where the feed left one pin as issued, or added a separate lift case carrying the issue's date, that pin paired to the lift's `start_date` and closed the day it opened, at 0.0 hours: Galtee, Glenary, Inishturk and Dunmore Glenamaddy. Emly's left-over pin showed no end.
+
+A standing notice was not touched by this, because the rewrite comes with the lift. But the replay shows how long they stand: **21 of the 37 boil notices ran past the 14 days** after which an unlifted one is dropped (median 15.5 days, longest 290), and 4 of the 6 do-not-consume notices. That is evidence against the staleness rule below, left for its own decision.
+
+**Decision (Barry asked for the fix, 2026-12-16).** `cases.lifted_at` (schema v5) is stamped by `stamp_lifted_at` on the first build that finds a notice retitled as its lift, and cleared if it is issued again. `select_cases` reads a stamped case as the notice it was (`as_issued`), ending at the stamp. A lift case with no stamp is still no event, only a pairing signal, and `read_lift` dates it from `first_seen` where there is one.
+
+- **The lifts before the column existed** are in `data/lifted_at.csv`, replayed from the releases by `uisce-replay-lifted-at` and applied by `backfill` where there is no stamp. Run it again if lifts happen between a replay and the first build that has the column.
+- **The stamp is a floor on precision, not a lift time.** It is the first build after the edit. All five notices whose text states an "Effective Date of Lifting" are stamped that day (3) or early the next (2). Reading that line was left out: too few notices carry it, and a date with no time is no better than the build.
+- **12 references stay unstamped**: 10 were already lifted in the first release, 30 June; Glenary's June notice was too; and Inishturk's lift is a genuinely separate case. The feed holds no date for them.
+- **The two days' slack is gone for an observed lift.** It exists because Downings' lift is stamped a day before its issue. With lifts dated properly it would have closed a notice reissued within two days of the last lift, hiding a live warning. No such reissue is on file. It stays for the old cases with no `first_seen`.
+- **The history prints the hours a notice stood**, past the 14-day cap. The cap still bounds the month counts, and the health marker still runs to the lift.
+
+Effect: 40 notices added and 5 corrected; 34 county-month quality counts and 52 health-notice counts changed. Every letter, median, day bar, open count and `health_now` is identical.
+
+**Reopen this if** the feed stops keeping the case id when it retitles a notice.
 
 ## Why unpaired notices can't simply accrue
 

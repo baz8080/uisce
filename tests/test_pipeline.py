@@ -691,10 +691,7 @@ def _cases_db(db_path, version=pipeline.SCHEMA_VERSION):
     unstamped."""
     cols = ", ".join(f"{c} TEXT" if c != "id" else "id INTEGER PRIMARY KEY" for c in pipeline.DB_CASE_COLUMNS)
     extra = ["work_category TEXT", "first_seen TEXT", "last_seen TEXT"]
-    if version >= 2:
-        extra.append("closed_at TEXT")
-    if version >= 3:
-        extra.append("first_start_date TEXT")
+    extra += [f"{c} TEXT" for step, added in pipeline.MIGRATIONS.items() if step <= version for c in added]
     with sqlite3.connect(db_path) as conn:
         conn.execute(f"CREATE TABLE cases ({cols}, {', '.join(extra)})")
         conn.execute(f"PRAGMA user_version = {version}")
@@ -875,9 +872,10 @@ class TestSchemaIsDeclaredOnce:
         """The actual claim: one entry in CASE_COLUMNS plus a MIGRATIONS step is
         the whole edit. Nothing here is hand-listed, so if a fourth statement of
         the schema reappears, this fails."""
+        probe_version = pipeline.SCHEMA_VERSION + 1
         monkeypatch.setattr(pipeline, "CASE_COLUMNS", {**pipeline.CASE_COLUMNS, "probe_col": "TEXT"})
-        monkeypatch.setattr(pipeline, "MIGRATIONS", {**pipeline.MIGRATIONS, 4: {"probe_col": "TEXT"}})
-        monkeypatch.setattr(pipeline, "SCHEMA_VERSION", 4)
+        monkeypatch.setattr(pipeline, "MIGRATIONS", {**pipeline.MIGRATIONS, probe_version: {"probe_col": "TEXT"}})
+        monkeypatch.setattr(pipeline, "SCHEMA_VERSION", probe_version)
 
         db_path = tmp_path / "probe.db"
         pipeline.create_db([], db_path=db_path)
