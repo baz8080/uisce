@@ -124,17 +124,18 @@ METHOD_DOC = Path(__file__).resolve().parents[1] / "docs" / "methodology.md"
 
 def test_the_method_page_states_the_cuts_count_grade_uses():
     """The method left the site for docs/methodology.md, where nothing else checks it."""
-    rows = re.findall(r"^\| ([A-F]) \| (fewer than|)\s*([\d.]+)( or more|) \|$", METHOD_DOC.read_text(), re.M)
-    assert [letter for letter, *_ in rows] == list("ABCDEF")
-    assert [float(cut) for _, fewer, cut, _ in rows[:-1] if fewer] == list(SUPPLY_CUTS)
-    _, fewer, cut, more = rows[-1]
-    assert (fewer, float(cut), more) == ("", SUPPLY_CUTS[-1], " or more")
+    rows = [f"| {letter} | fewer than {cut:g} |" for letter, cut in zip("ABCDE", SUPPLY_CUTS, strict=True)]
+    rows.append(f"| F | {SUPPLY_CUTS[-1]:g} or more |")
+    lines = METHOD_DOC.read_text().splitlines()
+    assert [row for row in rows if row not in lines] == []
 
 
-def test_the_site_links_the_method_page_that_exists():
-    links = re.findall(r"github\.com/baz8080/uisce/blob/main/([\w/.-]+\.md)", site.SITE_HTML.read_text())
-    assert links and set(links) == {"docs/methodology.md"}
-    assert METHOD_DOC.exists()
+def test_the_site_links_the_method_page_and_its_headings():
+    links = re.findall(r"github\.com/baz8080/uisce/blob/main/([\w/.-]+\.md)(?:#([\w-]+))?", APP)
+    assert links and {path for path, _ in links} == {"docs/methodology.md"}
+    headings = re.findall(r"^#+ (.+)$", METHOD_DOC.read_text(), re.M)
+    anchors = {re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-") for heading in headings}
+    assert [anchor for _, anchor in links if anchor and anchor not in anchors] == []
 
 
 def test_the_printed_grade_legend_matches_count_grade():

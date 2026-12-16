@@ -234,7 +234,7 @@
 
   <footer data-wait>
     <p><a href="areas.html" style="color:inherit">Every area with a notice</a> · <a href="zones.html" style="color:inherit">Every supply zone</a> · new notices as an <a href="feed.xml" style="color:inherit">Atom feed</a></p>
-    <details class="method" id="method">
+    <details class="method">
       <summary>What the letters mean</summary>
       <p>Supply notices published per 100&nbsp;km of water main in the month:</p>
       <ul class="grades">
@@ -1091,8 +1091,6 @@ function route() {
   if (needsAll()) loadAll();
   render();
 }
-// The footer's methodology is collapsed by default; anything that points a
-// reader at it has to open it too, or the link looks broken.
 // A hit is an entry point rather than a drill-down, so it is a real link: an
 // area goes straight to its page, and a county keeps its click in the app while
 // still yielding c/<county>.html to a middle-click. `slug` is ui.js's, which is
