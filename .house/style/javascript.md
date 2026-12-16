@@ -1,0 +1,56 @@
+# JavaScript, TypeScript and Node
+
+Adds to `general.md`. Everything there applies. It covers browser scripts, Node tools, Workers and
+TypeScript alike.
+
+## Tools
+
+These apply where the repo has a Node toolchain (`package.json`). Script inside a repo with no Node
+toolchain, such as a page's inline `<script>`, follows the rules below without the tooling.
+
+- **Prettier** owns layout. The repo's `.prettierrc.json` is written by the house-style repo
+  (print width and shared options); a repo that needs an extra option has it recorded, with the
+  reason, in the house style's list of repos. Don't edit `.prettierrc.json` in the repo.
+- `.node-version` pins Node. The repo's `npm test` (or `npm run verify`) runs the format check,
+  the style check, the type check where there is TypeScript, and the tests.
+- A Claude Code edit hook formats each JS, TS or CSS file Claude writes and runs the style check
+  on it.
+
+## Default tools
+
+One tool per job, the same in every Node repo. A repo that picks another says why in an owner's
+rule; the differences listed here already have their reason.
+
+- **Node:** one current major in `.node-version`, the same in every repo. CI reads it
+  (`node-version-file: .node-version`) rather than naming a version.
+- **Packages:** npm, with `package-lock.json` committed; workspaces where one repo holds several
+  packages. A tool run with `npx` is pinned in a `package.json` that Dependabot watches.
+- **Language:** JavaScript, as ES modules. TypeScript (`strict`) where types cross between a
+  Worker and the site.
+- **Tests:** `node:test`, faking with `mock.fn` or by swapping `fetch`. vitest only for Worker code
+  that must run in workerd.
+- **Browser and accessibility tests:** Playwright with `@axe-core/playwright`.
+- **Site build:** Eleventy with Nunjucks; esbuild where output is minified.
+- **Hosting:** Cloudflare Pages, with Workers for server code. Hono only for a Worker that routes
+  an API.
+- **Lint:** Prettier and the repo's style check. No ESLint.
+- **HTTP:** `fetch`.
+
+## Rules particular to JavaScript
+
+- A one-letter name is fine only in a one-line callback: `.map((x) => x.slug)`. A callback whose
+  body opens a block over several lines names its parameters.
+- `catch (err)` or `catch (error)`, never `catch (e)`.
+- `const` by default, `let` when the value changes, never `var`.
+- Strict equality (`===`, `!==`), except `x == null`, which tests for null or undefined in one go.
+- A ternary goes one level deep. Past that, use `if`/`else`, or a small lookup table when it picks
+  words by a key.
+- Await every promise you start, or say in a line why it runs on its own.
+- Every value put into HTML goes through the repo's one escaping helper. Never build HTML from
+  unescaped strings.
+
+## TypeScript
+
+- `strict` is on. No `any` without a comment giving the reason.
+- Types shared between two workspaces (a Worker and a site) live in one shared module, and a
+  change to it changes both sides in the same PR.
