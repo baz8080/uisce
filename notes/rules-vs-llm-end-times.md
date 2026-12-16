@@ -273,8 +273,8 @@ cases selected (the RULES_VERSION bump makes every rules-v1 record stale), 2,695
 
 The first CI build after this merges appends those 2,695 lines (the JSONL goes from 19.8 MB
 to 21.1 MB). No historical gemma record changes: the no-backfill rule stands, so the 15 LLM
-midnight rows and the 3 tanker rows are still published until the prompt is fixed (roadmap,
-"LLM prompt reads 'until midnight on D' as the start of D").
+midnight rows and the 3 tanker rows are still published until the prompt is fixed
+([#102](https://github.com/baz8080/uisce/issues/102)).
 
 ### Build no longer hides a stale record or crashes on a bad one (same day)
 
@@ -431,7 +431,7 @@ selected, 8,843 answered, 99 left for the model (155 before).
 
 No historical gemma record changes: the no-backfill rule stands. The 113 tanker and window
 cases keep a gemma record that says the same thing; the 26 misreads above stay published
-until a run redoes them (roadmap, "26 published model records misread a header").
+until a run redoes them ([#160](https://github.com/baz8080/uisce/issues/160)).
 
 ### Measured and left out
 

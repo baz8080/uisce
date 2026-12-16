@@ -16,7 +16,6 @@ The measurements and decisions behind the site, so nobody has to work one out tw
 | [population-data-sources.md](population-data-sources.md) | the Census geography a pin is placed by |
 | [water-sla-benchmarks.md](water-sla-benchmarks.md) | what regulators measure, and why the site cannot borrow it |
 | [code-health.md](code-health.md) | the formatter and the style check, and the cleanups declined |
-| [roadmap.md](roadmap.md) | follow-ups not started, and decisions waiting on the owner |
 
 Settled decisions are indexed in [../CLAUDE.md](../CLAUDE.md), one row each, pointing at the section that closed them.
 

@@ -5,7 +5,7 @@
 <!-- house-style:end -->
 
 A static status site for Uisce Éireann water disruption notices, built from an ArcGIS feed.
-`notes/` carries measured findings and settled decisions across 13 files, indexed in
+`notes/` carries measured findings and settled decisions across 12 files, indexed in
 `notes/README.md`, with retired text in `notes/archive/`. Too much to read wholesale, which is why
 the decisions that bind are indexed here.
 
@@ -111,9 +111,8 @@ with the evidence that closed them.
 - Decisions go in `notes/`, dated, with the rejected alternatives and their numbers. Add a row here
   when one closes something off — this file carries pointers only, never the rationale, or it
   becomes the thing it exists to fix.
-- Follow-ups go in [notes/roadmap.md](notes/roadmap.md): work agreed and not started, checks
-  that gate it, decisions waiting on the owner, re-measurements with a trigger. Delete the entry
-  when it closes and put the outcome where it belongs.
+- Follow-ups are GitHub issues, labelled as `.house/workflow/records.md` says; `data-check`
+  is this repo's own, opened by `uisce-check`. When one closes, put the outcome where it belongs.
 - Comments follow `.house/style/general.md`. Here, what the reader cannot see is usually the
   feed's behaviour: a re-stamped `start_date` or a `status` the extraction outranks.
 - The repo's style check is `uv run uisce-check-style` and its tests `uv run pytest`, in the order
