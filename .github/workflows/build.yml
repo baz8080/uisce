@@ -83,16 +83,22 @@ jobs:
       # After the publish, so the committed JSONL never references a case the
       # latest release lacks (uisce-build-inferred refuses that combination).
       # Rebase before pushing: a local LLM run may have appended meanwhile, and
-      # .gitattributes merges the two appends rather than conflicting.
+      # .gitattributes merges the two appends rather than conflicting. The
+      # identity is the step's, not the commit's: a rebase over a merge that
+      # landed mid-build re-commits, and the runner has no name of its own.
       - name: Commit the inferred end times
+        env:
+          GIT_AUTHOR_NAME: uisce-ci
+          GIT_AUTHOR_EMAIL: uisce-ci@users.noreply.github.com
+          GIT_COMMITTER_NAME: uisce-ci
+          GIT_COMMITTER_EMAIL: uisce-ci@users.noreply.github.com
         run: |
           git add data/inferred_end_times.jsonl
           if git diff --cached --quiet; then
             echo "no new inferences to commit"
             exit 0
           fi
-          git -c user.name="uisce-ci" -c user.email="uisce-ci@users.noreply.github.com" \
-            commit -q -m "Infer end times, $(date -u +%Y-%m-%d) build"
+          git commit -q -m "Infer end times, $(date -u +%Y-%m-%d) build"
           git pull -q --rebase origin main
           git push -q origin HEAD:main
 
