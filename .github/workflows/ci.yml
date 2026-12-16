@@ -13,6 +13,9 @@ on:
       - "notes/**"
       - "**.md"
 
+permissions:
+  contents: read
+
 # A newer push to the same PR/branch supersedes the run in flight (never cancel main).
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
@@ -22,7 +25,7 @@ jobs:
   ci:
     # Draft PRs skip CI until marked ready for review.
     if: github.event.pull_request.draft != true
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
