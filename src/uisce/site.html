@@ -677,7 +677,7 @@ function renderCounty() {
 
     <div class="card">
       <h3>Areas with notices in ${monthLabelLong(curMonth)}</h3>
-      <div class="note">Each notice is listed under the town its pin is in, or the countryside around it, shown as <em>Around&nbsp;…</em>. <b>Select an area</b> to see every notice ever published there, or <a href="areas.html" style="color:inherit">browse every area with a notice</a>.</div>
+      <div class="note">Each notice is listed under the town its pin is in, or under <em>Around&nbsp;…</em> for the countryside between towns. <b>Select an area</b> to see every notice ever published there, or <a href="areas.html" style="color:inherit">browse every area with a notice</a>.</div>
       ${countyShardBody(county) || townRows(countyData)}
     </div>
 
@@ -754,8 +754,8 @@ function renderTop() {
       <p class="lede">The longest of the <b>${(nat.completed_n || 0).toLocaleString()}</b> outage notices
         first published in ${monthLabelLong(monthKey)} that reported the works complete. The typical one took
         <b>${nat.median_completion_h == null ? "-" : nat.median_completion_h + "h"}</b>.${startedNote}</p>
-      <div class="note">Only outage notices whose own update said the works were complete. Each is timed from when
-        the notice was published, so these are minimums, and one notice counts at most 14 days. More in
+      <div class="note">Each is timed from when the notice was published, so these are minimums. A time is
+        cut at 14 days, and then marked +. More in
         <a href="https://github.com/baz8080/uisce/blob/main/docs/methodology.md#how-long-an-outage-took" style="color:inherit">how the site measures</a>.</div>
       ${rows.map((record, i) => `<div class="toprow">
         <div class="rank">${i + 1}</div>

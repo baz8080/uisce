@@ -92,6 +92,7 @@ with the evidence that closed them.
 | **The letter counts every supply notice per 100 km of main**: events that are not quality notices, planned works included ("repairs are fair game", owner), `planned` split off by `work_type`. Cuts are **A below 2, B below 3, C below 4, D below 6, E below 8, F at 8**, fixed whole numbers re-fitted yearly; even steps and archive quantiles were declined. All 847 investigations count: pairing them off moves 5 of 156 letters. A re-cut of the outage count, a letter per zone, per area or on time to complete, and no letter at all were measured and rejected. Re-measure with `uv run uisce-eval-grading`. **Do not tune the letter to one county's reputation**: no figure the feed supports makes Kildare a bad county. | statuspage-methodology.md - "Every supply notice per 100 km of main" (2026-11-23); the letter it replaced is archive/outage-letter.md |
 | `resolve_case` is not split, and `build_site`'s row pass feeds four grouped tallies; its per-county loop stays inline. Formatting and short names are guarded on changed lines by `uisce-check-style`. | code-health.md - "`build_site`'s accumulators" and "Declined" (2026-12-11) |
 | A purge (cases gone from the feed in one build, over the guard's 1%), an odd month (the newest finished month's national rate outside 3 to 5.5) and a torn line in the extraction log (skipped by every reader, 2026-12-16) are raised as **GitHub issues** by the data build's last step, `uisce-check`, once per occurrence: a title any issue already carries, open or closed, is skipped. A log `::warning::` (missed), failing the build and "none while one is open" were rejected. | data-quality.md - "The build raises an issue for a purge, and for an odd month" (2026-11-23) and its torn-line paragraph (2026-12-16) |
+| The site explains in place only what a reader needs to read the page; the method and its dated changes are [docs/methodology.md](docs/methodology.md), and the index footer keeps the letter key and a link. The group-scheme sentence lives on the zone directory and the zone finder, not the index. | frontend-notes.md - "The site explains less in place" (2026-12-16) |
 | The site has a privacy page, `privacy.html`, linked from every footer's `Source code · Privacy` line and in the sitemap: no cookies or browser storage, GitHub hosts, Cloudflare's beacon counts, and the zone finder's fetch places a reader within about 55 by 35 km. It changes with anything that loads from another host or keeps data about a reader; its wording follows esb's | frontend-notes.md - "The site has a privacy page" (2026-12-16) |
 | A notice that Uisce Éireann is **investigating reports of lost supply is an outage notice** (owner, 2026-11-23): red on the bars, in `outage_notices`, the median and the ten longest. It restated the median upward by 0.2h to 2.7h in each month from May to October and took the notices that never report an end to about one in ten. 201 of 847 are probably one incident published twice and are counted twice; pairing stays unbuilt. A display-only class of its own was rejected. | data-quality.md - "an investigation is an outage notice, and still is not paired" (2026-11-23) |
 
@@ -103,9 +104,16 @@ with the evidence that closed them.
   trade-off to record. Deferring one to the owner means measuring both sides first - how many
   cases the display gets wrong today, and how often the signal would get it wrong - and writing
   the numbers into the entry. The `is_open` row above is what an unmeasured deferral cost.
-- A section a lay reader would stall on opens with a **Simply put** paragraph: the idea in plain
-  words, with its one load-bearing number, before the detail. Not a label on the top of every file,
-  and never a paraphrase of the heading. Retired text moves to `notes/archive/`
+- A note section a lay reader would stall on opens with an **In short** paragraph: the idea in
+  everyday words, with its one load-bearing number, before the detail. Write it for an adult who
+  does not know the code: no function, column or file names, and no trade words ("walking" the
+  releases, "pin class") a reader would have to look up. Not a label on the top of every file,
+  and never a paraphrase of the heading.
+- **The site explains in place only what a reader needs to read the page in front of them.**
+  Method, history and caveats go in [docs/methodology.md](docs/methodology.md), linked; a change
+  to how a number is computed updates that page and adds a dated entry to its list of changes.
+  No "Simply put" or "In short" label on the site: a sentence that needs one is too long for
+  where it stands. Retired text moves to `notes/archive/`
   unedited, under a header saying what replaced it; a live note never presents a figure the site
   no longer publishes as current (an old effect may stay, dated, where it is the reason for a
   fix that stands), and `notes/README.md` indexes both.

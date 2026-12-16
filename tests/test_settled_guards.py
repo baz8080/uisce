@@ -7,6 +7,7 @@ import math
 import posixpath
 import re
 import sqlite3
+from pathlib import Path
 
 import pytest
 import statusui
@@ -118,6 +119,24 @@ class TestShortDownloadNeverReachesTheDb:
         assert created == [[]]
 
 
+METHOD_DOC = Path(__file__).resolve().parents[1] / "docs" / "methodology.md"
+
+
+def test_the_method_page_states_the_cuts_count_grade_uses():
+    """The method left the site for docs/methodology.md, where nothing else checks it."""
+    rows = re.findall(r"^\| ([A-F]) \| (fewer than|)\s*([\d.]+)( or more|) \|$", METHOD_DOC.read_text(), re.M)
+    assert [letter for letter, *_ in rows] == list("ABCDEF")
+    assert [float(cut) for _, fewer, cut, _ in rows[:-1] if fewer] == list(SUPPLY_CUTS)
+    _, fewer, cut, more = rows[-1]
+    assert (fewer, float(cut), more) == ("", SUPPLY_CUTS[-1], " or more")
+
+
+def test_the_site_links_the_method_page_that_exists():
+    links = re.findall(r"github\.com/baz8080/uisce/blob/main/([\w/.-]+\.md)", site.SITE_HTML.read_text())
+    assert links and set(links) == {"docs/methodology.md"}
+    assert METHOD_DOC.exists()
+
+
 def test_the_printed_grade_legend_matches_count_grade():
     legend = re.search(r'<ul class="grades">(.*?)</ul>', site.SITE_HTML.read_text(), re.S)
     items = re.findall(
@@ -197,6 +216,11 @@ class TestOneNamePerThing:
         for page, text in pages.items():
             [href] = re.findall(r'href="([./]*privacy\.html)"', self._markup(text))
             assert posixpath.normpath(posixpath.join(posixpath.dirname(page), href)) == "privacy.html", page
+
+    def test_no_page_opens_a_passage_with_a_summary_label(self, pages):
+        """CLAUDE.md: a sentence that needs "In short" is too long for where it stands."""
+        labelled = [p for p, text in pages.items() if re.search(r"Simply put|In short", text, re.I)]
+        assert labelled == []
 
     def test_no_page_puts_the_directory_in_ireland(self, pages):
         assert [p for p, text in pages.items() if "in Ireland" in text] == []
