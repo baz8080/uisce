@@ -5,11 +5,13 @@ on:
   push:
     branches: [main]
     paths-ignore:
+      - "docs/**"
       - "notes/**"
       - "**.md"
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths-ignore:
+      - "docs/**"
       - "notes/**"
       - "**.md"
 
