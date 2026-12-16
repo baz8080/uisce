@@ -4,6 +4,7 @@ notice breaking. Each names the row it holds; the evidence is in notes/."""
 import inspect
 import json
 import math
+import posixpath
 import re
 import sqlite3
 
@@ -169,7 +170,9 @@ def pages(tmp_path_factory):
 class TestOneNamePerThing:
     """frontend-notes.md, "One name per thing" (2026-08-27)."""
 
-    FOOTER = ">Source code</a> · not affiliated with Uisce Éireann."
+    FOOTER = re.compile(
+        r'>Source code</a> · <a href="[./]*privacy\.html"[^>]*>Privacy</a> · not affiliated with Uisce Éireann\.'
+    )
 
     @staticmethod
     def _markup(text):
@@ -187,7 +190,12 @@ class TestOneNamePerThing:
         } <= set(pages)
 
     def test_every_footer_carries_the_credit(self, pages):
-        assert [p for p, text in pages.items() if self.FOOTER not in text] == []
+        assert [p for p, text in pages.items() if not self.FOOTER.search(text)] == []
+
+    def test_every_page_links_the_privacy_page_once_and_the_link_resolves(self, pages):
+        for page, text in pages.items():
+            [href] = re.findall(r'href="([./]*privacy\.html)"', self._markup(text))
+            assert posixpath.normpath(posixpath.join(posixpath.dirname(page), href)) == "privacy.html", page
 
     def test_no_page_puts_the_directory_in_ireland(self, pages):
         assert [p for p, text in pages.items() if "in Ireland" in text] == []

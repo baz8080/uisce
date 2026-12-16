@@ -63,6 +63,7 @@ COUNTY_HTML = Path(__file__).parent / "county.html"
 AREA_HTML = Path(__file__).parent / "area.html"
 ZONE_HTML = Path(__file__).parent / "zone.html"
 ZONES_HTML = Path(__file__).parent / "zones.html"
+PRIVACY_HTML = Path(__file__).parent / "privacy.html"
 ZONEFIND_JS = Path(__file__).parent / "zonefind.js"
 SITE_CSS = Path(__file__).parent / "site.css"
 BAR_CSS = Path(__file__).parent / "bar.css"
@@ -3004,7 +3005,8 @@ def write_site(site, site_dir, towns=None):
     index_bytes = county_bytes = n_county_pages = search_bytes = 0
     n_area_pages = area_bytes = n_zone_pages = zone_bytes = 0
     zone_cells_written = (0, 0, 0)
-    pages = ["", "areas.html"]
+    pages = ["", "areas.html", "privacy.html"]
+    (site_dir / "privacy.html").write_text(page_html(PRIVACY_HTML, {"CANONICAL": f"{BASE_URL}/privacy.html"}))
     if towns is not None:
         search_bytes = _write_search(site_dir, site, towns, history, zones, area_zones)
         index, index_bytes = _write_area_index(site_dir, history, towns)

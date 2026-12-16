@@ -944,3 +944,30 @@ notice, and still is not paired". On the page:
   notices added, the 0.2 to 2.7 hours the typical time rose by, and the 200 or so counted
   twice.
 - The area and county tables' "Works" titles no longer name investigations.
+
+## The site has a privacy page - 2026-12-16
+
+**Simply put:** the site counts visits with Cloudflare's beacon, so house sites rule 5 asks for a
+privacy page saying what goes where. `privacy.html` says it, and every page's footer links it.
+
+It follows esb's page (baz8080/esb#78) section for section, because the two sites are hosted and
+counted the same way: GitHub Pages hosts, Cloudflare Web Analytics counts, nothing else loads from
+another host, and no page sets a cookie or touches browser storage (none of `localStorage`,
+`sessionStorage`, `document.cookie` or IndexedDB appears under `src/` or in statusui's scripts).
+Contact is hello@barryc.ie, Barry's choice for esb.
+
+Two parts are uisce's own:
+
+- **The zone finder.** It reads the browser's position only when pressed and tests it in the page,
+  but it fetches the half-degree cell around the reader, so GitHub's logs can place them within
+  about 55 km north to south by 35 km east to west (0.5° of latitude is 55.7 km; 0.5° of longitude
+  is 34.6 km at 51.5° N and 31.6 km at 55.4° N). The page says so.
+- **The notice data.** Checked against the 2026-12-16 release, 20,488 descriptions: no email
+  address, one phone number (Uisce Éireann's own 1800 278 278 helpline), and the only title
+  before a name is "Dr. Cullen Park". The page says the notices name roads, estates and towns.
+
+The footer credit becomes `Source code · Privacy · not affiliated with Uisce Éireann.` on every
+page, the shape esb's footer has, and `TestOneNamePerThing` checks both the credit and that each
+page's privacy link resolves. The page is in the sitemap. A shared template in statusui
+(baz8080/statusui#34) would replace this file if it lands.
+
