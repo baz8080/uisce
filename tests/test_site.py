@@ -202,14 +202,19 @@ class TestBoilNoticeFate:
         assert outcome == "accrue"
         assert end == NOW
 
-    def test_stale_open_notice_is_excluded_not_accrued(self):
-        """Older than CAP_DAYS with no lift: the feed's 'Open' is not credible.
-
-        Case 221165 sat 'Open' from 2025-11-13 while its own description said it
-        had been lifted; accruing these fabricated ~37 days of quality downtime.
-        """
+    def test_an_old_open_notice_charges_to_the_cap_and_warns_to_now(self):
         old = self._notice(start_date="2026-01-01T00:00:00+00:00")
-        assert boil_notice_fate(old, {}, NOW) == ("exclude", None)
+        case = resolve_case(old, {}, NOW)
+        assert case.is_open
+        assert case.intervals == [(case.start, case.start + timedelta(days=CAP_DAYS))]
+        assert case.marker_intervals == ((case.start, NOW),)
+
+    def test_an_open_notice_whose_text_says_lifted_is_closed(self):
+        # 221165 sat Open from 2025-11-13 while its own description said it was lifted
+        lifted = self._notice(start_date="2026-01-01T00:00:00+00:00", end_source="lifted_immediate")
+        case = resolve_case(lifted, {}, NOW)
+        assert not case.is_open
+        assert case.marker_intervals[0][1] == case.start + timedelta(seconds=1)
 
     def test_stale_notice_with_a_lift_is_still_paired(self):
         """Exclusion must not beat a real end signal."""
@@ -857,13 +862,7 @@ class TestBuildSite:
         month = build_site([lifted, lift], NOW)["counties"]["Carlow"]["months"]["2026-05"]
         assert (month["health_n"], month["health_now"]) == (1, 0)
 
-    def test_an_unpaired_consumption_notice_is_not_excluded_as_stale(self):
-        """The deliberate half-measure. Boil notices older than CAP_DAYS with no
-        lift are dropped, because case 221165 sat 'Open' while its own text said
-        it had been lifted — status contradicted by evidence. No do-not-consume
-        notice on file does that: Whiddy Island (Open since 2022) names a real,
-        unlifted water-quality failure. So these keep accruing to the cap and
-        keep their marker, rather than vanishing on an assumption."""
+    def test_an_unpaired_consumption_notice_is_counted_and_warns(self):
         stale = _case(
             work_category="consumption_notice_issued",
             do_not_drink=1,
@@ -877,8 +876,6 @@ class TestBuildSite:
         month = build_site([stale], NOW)["counties"]["Carlow"]["months"]["2026-05"]
         assert month["events"]["quality"] == 1
         assert month["health_n"] == 1
-        # still accruing, which is the half of the boil policy that was not
-        # taken: excluded-as-stale would read health_now == 0
         assert month["health_now"] == 1
 
     def test_days_before_collection_start_are_no_data(self):
@@ -1143,18 +1140,17 @@ class TestOpenReading:
         month = county["months"]["2026-05"]
         assert month["events"]["quality"] == 1 and month["health_n"] == 1
 
-    def test_an_unlifted_do_not_consume_notice_closes_at_the_cap(self):
-        """Marker and open status stop together (owner decision, 2026-09-24)."""
+    def test_an_unlifted_do_not_consume_notice_stands_past_the_cap(self):
         young = self._standing(start_date="2026-05-01T00:00:00+00:00")
         now = datetime(2026, 5, 10, tzinfo=UTC)
         county = build_site([young], now, TOWNS)["counties"]["Carlow"]
         assert county["open_total"] == 1 and county["months"]["2026-05"]["health_now"] == 1
         now = datetime(2026, 5, 20, tzinfo=UTC)
         county = build_site([young], now, TOWNS)["counties"]["Carlow"]
-        assert county["open_total"] == 0 and county["months"]["2026-05"]["health_now"] == 0
+        assert county["open_total"] == 1 and county["months"]["2026-05"]["health_now"] == 1
         assert county["months"]["2026-05"]["events"]["quality"] == 1
 
-    def test_the_cap_closes_a_standing_notice_whatever_end_it_reported(self):
+    def test_a_standing_notice_past_its_planned_end_still_warns(self):
         row = self._standing(
             end_source="scheduled_end_with_time",
             end_local_date="2026-05-03",
@@ -1164,7 +1160,11 @@ class TestOpenReading:
         now = datetime(2026, 5, 20, tzinfo=UTC)
         assert is_open(row, now)
         county = build_site([row], now, TOWNS)["counties"]["Carlow"]
-        assert county["open_total"] == 0
+        assert county["open_total"] == 1 and county["months"]["2026-05"]["health_now"] == 1
+
+    def test_a_standing_notice_prints_no_running_hours(self):
+        (area,) = build_site([self._standing()], NOW, TOWNS)["history"]["Carlow"].values()
+        assert area["events"][0]["open"] == 1 and "hours" not in area["events"][0]
 
     def test_the_feed_and_the_vanished_stamp_still_close_it_first(self):
         assert not is_open(_open(status="Closed"), NOW)
@@ -1241,19 +1241,6 @@ class TestResolved:
         )
         county = build_site([issue, lift], NOW, TOWNS)["counties"]["Carlow"]
         assert county["resolved"]["2026-05"]["cases"][0]["closed"] == "2026-05-03"
-
-    def test_the_cap_dates_the_close_of_a_standing_notice(self):
-        row = _case(
-            work_category="consumption_notice_issued",
-            status="Open",
-            notice_to_end_seconds=None,
-            end_source="not_found",
-            end_local_date=None,
-            end_local_time=None,
-        )
-        now = datetime(2026, 5, 20, tzinfo=UTC)
-        county = build_site([row], now, TOWNS)["counties"]["Carlow"]
-        assert county["resolved"]["2026-05"]["cases"][0]["closed"] == "2026-05-15"
 
     def test_a_completion_before_a_start_is_compared_as_instants(self):
         # 00:10 Irish time on 1 June is 23:10 UTC on 31 May, before a 23:30 start
@@ -3859,7 +3846,7 @@ class TestDisplayCopy:
         """The number under it is Case.is_open's, not the feed's status."""
         title = re.search(r'<th title="([^"]*)">Open</th>', APP).group(1)
         assert "own text already reports the works complete" in title
-        assert "after 14 days with no lift" in title
+        assert "notice that has been lifted" in title
         assert title in re.search(r'const OPEN_NOTE = "([^"]*)"', APP).group(1).replace(" right now", "")
 
     def test_an_unlifted_health_notice_is_not_said_to_be_withdrawn(self):

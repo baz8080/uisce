@@ -33,7 +33,9 @@ Interval inputs come from `inferred_cases.notice_to_end_seconds`, capped at 14 d
 
 ## Do-not-consume notices got the pairing, not the exclusion (2026-08-18)
 
-**Simply put:** a do-not-consume notice can be closed by its lift notice, like a boil notice. Unlike a boil notice it is not dropped when it stands unlifted past 14 days: it closes, but it still counts and raises the drinking-water mark for its first 14 days.
+**Simply put:** a do-not-consume notice can be closed by its lift notice, like a boil notice. Unlifted, it stands until the feed lifts, closes or drops it, and since 2026-12-16 a boil notice does the same.
+
+*The exclusion and the close at 14 days argued below were both replaced on 2026-12-16: boil-notices.md, "An unlifted notice stands until the feed lifts it". The pairing stands.*
 
 A methodology review found a fairness gap: `consumption_notice_issued` and `boil_notice_issued` are published identically — the issue never states its own end (all 7 on file are `not_found`), the lift arrives as a separate case, and the feed's `status` goes stale — yet only boil notices routed through `boil_notice_fate`. The review proposed giving both classes the whole policy. **Half of it was taken.**
 
