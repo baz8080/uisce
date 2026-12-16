@@ -171,8 +171,8 @@ def record_state(record):
 
 
 def parse_log(path):
-    """(records, numbers of the lines that do not parse). A line that does not parse
-    was torn by a run that stopped part way."""
+    """(records, [(line number, text)] of the lines that do not parse). A line that
+    does not parse was torn by a run that stopped part way."""
     records, torn = [], []
     with open(path) as log:
         for number, line in enumerate(log, 1):
@@ -181,7 +181,7 @@ def parse_log(path):
             try:
                 records.append(json.loads(line))
             except json.JSONDecodeError:
-                torn.append(number)
+                torn.append((number, line.rstrip("\n")))
     return records, torn
 
 

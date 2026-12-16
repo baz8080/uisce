@@ -516,7 +516,7 @@ class TestReadLog:
         log.write_text('{"case_id": 1}\n{"case_id": 2, "no\n\n{"case_id": 3}\n{"case_id": 4, "n')
         records, torn = inference.parse_log(log)
         assert [r["case_id"] for r in records] == [1, 3]
-        assert torn == [2, 5]
+        assert torn == [(2, '{"case_id": 2, "no'), (5, '{"case_id": 4, "n')]
 
     def test_only_a_log_without_its_last_newline_ends_mid_line(self, tmp_path):
         log = tmp_path / "inferred.jsonl"

@@ -121,13 +121,19 @@ class TestOpeningIssues:
 
 
 class TestTornFinding:
-    def test_each_torn_line_is_raised_by_its_number(self, tmp_path):
+    def test_a_torn_line_is_named_by_its_text_so_a_merge_that_moves_it_raises_nothing_new(self, tmp_path):
         log = tmp_path / "inferred.jsonl"
-        log.write_text('{"case_id": 1}\n{"case_id": 2, "no\n{"case_id": 3}\n{"case')
-        assert [finding.title for finding in torn_findings(log)] == [
-            "Data check: line 2 of the extraction log is torn",
-            "Data check: line 4 of the extraction log is torn",
-        ]
+        log.write_text('{"case_id": 1}\n{"case_id": 2, "no\n{"case_id": 3}\n')
+        [before] = torn_findings(log)
+        log.write_text('{"case_id": 9}\n{"case_id": 1}\n{"case_id": 2, "no\n{"case_id": 3}\n')
+        [after] = torn_findings(log)
+        assert before.title == after.title
+        assert "Line 2 " in before.body and "Line 3 " in after.body
+
+    def test_each_torn_fragment_is_its_own_finding(self, tmp_path):
+        log = tmp_path / "inferred.jsonl"
+        log.write_text('{"case_id": 2, "no\n{"case_id": 3}\n{"case')
+        assert len({finding.title for finding in torn_findings(log)}) == 2
 
     def test_a_whole_log_raises_nothing(self, tmp_path):
         log = tmp_path / "inferred.jsonl"
