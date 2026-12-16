@@ -3,10 +3,10 @@
 # CPU: llama.cpp's server stands in for LM Studio on the port uisce-infer uses.
 # For the data build's Linux runner; on the Mac use scripts/infer-residue.sh.
 # usage: scripts/infer-on-runner.sh [MINUTES]
-#   MINUTES  how long the whole run may take, downloads included (default 15)
+#   MINUTES  how long the whole run may take, downloads included (default 30)
 set -euo pipefail
 
-deadline=$((SECONDS + 60 * ${1:-15}))
+deadline=$((SECONDS + 60 * ${1:-30}))
 
 LLAMA_TAG="b12110"
 LLAMA_SHA256="368227edcc229be5f9bed16a2223d79b5e41d0ac2e19bcf5825e82291c060e55"
@@ -62,7 +62,8 @@ if [ "$remaining" -le 0 ]; then
   exit 0
 fi
 status=0
-timeout "$remaining" uv run uisce-infer || status=$?
+# unbuffered: the cut would otherwise take the run's own output with it
+PYTHONUNBUFFERED=1 timeout "$remaining" uv run uisce-infer || status=$?
 if [ "$status" -eq 124 ]; then
   echo "out of time: the rest wait for the next build"
   exit 0

@@ -30,7 +30,7 @@ jobs:
   build:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     # Guards against a manual dispatch landing on top of a scheduled run - two
     # overlapping runs would silently discard one's closed_at observations. Queue
     # rather than cancel: a cancelled run has already read the feed and would lose
@@ -69,8 +69,8 @@ jobs:
       # a notice it does not reach, or a download that fails, waits for the next.
       - name: Infer the rest by the model
         continue-on-error: true
-        timeout-minutes: 17
-        run: scripts/infer-on-runner.sh 15
+        timeout-minutes: 32
+        run: scripts/infer-on-runner.sh 30
 
       - name: Build inferred cases table
         run: uv run uisce-build-inferred

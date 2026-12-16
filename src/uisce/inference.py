@@ -14,7 +14,7 @@ MODEL_URL = "http://localhost:1234/v1/chat/completions"
 MODEL_NAME = "gemma-4-12b-qat"  # recorded identity; predates the publisher prefix below
 MODEL_API_ID = "google/gemma-4-12b-qat"  # LM Studio now refuses the bare name
 PROMPT_VERSION = 3
-LLM_TIMEOUT = 600  # a CPU runner's first call reads the whole prompt cold, for minutes
+LLM_TIMEOUT = 900  # a CPU runner's first call reads the whole prompt cold, for minutes
 
 PROMPT = """
 You are a data extraction assistant. You read a single water outage / works notice and extract the raw end-time signal. You do NOT do any date maths or timezone conversion. Python does that afterwards. Your job is to read the text, decide which end-time signal is present, and report the date and a 24-hour local time.
