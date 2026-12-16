@@ -14,13 +14,13 @@ scripts/fetch-db.sh
 
 (defaults to the latest release; pass a specific tag if you know which one you need). There's no automatic reconciliation here on purpose — the inference run itself doesn't record which DB snapshot it used (see the description-hash discussion elsewhere in this repo's history for why the hash alone is enough for correctness, just not for provenance), so "grab the latest release" is the practical default rather than something that could be automated reliably.
 
-## The mirror image: CI outruns inference, and the un-inferred backlog is almost all *open* cases
+## The mirror image: CI outran inference, and the un-inferred backlog was almost all *open* cases (until 2026-12-15)
 
-CI downloads new notices twice a day and runs the text rules, but cannot run the language model, so the notices the rules cannot read have no end time until someone runs the model by hand. Those are mostly the newest open notices, which is where a missing end shows most. And a gap in the database table does not mean the model has not run: the JSONL file is the truth, and the table is rebuilt from it.
+Since 2026-12-15 the data build runs the model itself, after the text rules, for up to 30 minutes a build (rules-vs-llm-end-times.md, "The model runs in the data build"). Before that, CI ran the rules only, and the notices the rules could not read had no end time until someone ran the model by hand. What follows is that earlier state, measured on 2026-07-20. A backlog can still build up when more notices wait than one build reads in 30 minutes; `scripts/infer-residue.sh` clears a large one. A gap in the database table still does not mean the model has not run: the JSONL file is the truth, and the table is rebuilt from it.
 
 The section above covers the DB being older than the inference run, which fails loudly. The reverse — the DB being *newer* — fails silently, and it distorts the status site.
 
-CI (`.github/workflows/build.yml`) runs `uisce-pipeline` then `uisce-build-inferred` on a schedule. It does **not** run `uisce-infer`: that needs a local LLM, so it only happens when the operator runs it by hand. Every CI build therefore lands cases that have no row in `inferred_cases` at all, and the backlog grows until someone runs inference.
+CI (`.github/workflows/build.yml`) ran `uisce-pipeline` then `uisce-build-inferred` on a schedule. Until 2026-12-15 it did **not** run the model: that needed a local LLM, so it only happened when the operator ran it by hand. Every CI build therefore lands cases that have no row in `inferred_cases` at all, and the backlog grows until someone runs inference.
 
 Measured on the 2026-07-20 snapshot:
 
@@ -37,7 +37,7 @@ The skew is structural, not coincidental: un-inferred cases are by definition th
 - *Don't accrue for never-inferred cases* — treats "we haven't looked yet" as "no disruption", which under-counts in the opposite direction and silently hides a growing backlog.
 - *Surface the backlog* - show un-inferred open cases as a data-freshness caveat rather than silently folding them into the bars.
 
-The third is the honest default and the cheapest, but it changes what the page claims, so it wants a deliberate choice rather than a drive-by patch. The decision itself is still open; as of 2026-07-20 the backlog is at least no longer invisible — `uisce-build-inferred` prints the never-inferred count (and how many are open) on every build, via `count_never_inferred` in `build.py`.
+The first option was taken on 2026-12-15, automated: the data build runs the model before it builds the site (rules-vs-llm-end-times.md, "The model runs in the data build"). What was written before then: the third is the honest default and the cheapest, but it changes what the page claims, so it wants a deliberate choice rather than a drive-by patch. The decision itself is still open; as of 2026-07-20 the backlog is at least no longer invisible — `uisce-build-inferred` prints the never-inferred count (and how many are open) on every build, via `count_never_inferred` in `build.py`.
 
 **Beware the phantom backlog (time was wasted on this once, 2026-07-20).** A gap in `inferred_cases` does *not* mean inference hasn't run. `uisce-infer` decides its work from the **JSONL** (latest description-hash + prompt-version per case), so after an inference run the JSONL is complete but your local `inferred_cases` table still reflects whenever `uisce-build-inferred` last ran against it — querying the table by hand at that point shows a "backlog" of cases that are in fact already inferred, while `uisce-infer` correctly reports nothing to do (its cache is the JSONL, and the descriptions haven't changed). A snapshot taken that day showed 56 "never-inferred" cases this way; all 56 were in the JSONL, and rebuilding the table closed the gap. The count printed by `uisce-build-inferred` is computed *after* the rebuild, so it never shows this artifact — it reports only the real backlog: cases with no JSONL record at all, i.e. scraped since the last `uisce-infer` run. Trust the printed count, not a hand query against a possibly-stale table.
 
