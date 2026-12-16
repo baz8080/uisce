@@ -135,8 +135,7 @@ def test_the_printed_grade_legend_matches_count_grade():
 
 
 class TestInitialBudget:
-    """A deploy warns over INITIAL_BUDGET and the PR check fails (frontend-notes.md,
-    "The county's own data left data.js", amended 2026-12-16)."""
+    """frontend-notes.md, "The county's own data left data.js" (amended 2026-12-16)."""
 
     def test_the_budget_is_500_kb(self):
         assert site.INITIAL_BUDGET == 500 * 1024

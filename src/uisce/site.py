@@ -2907,8 +2907,7 @@ def select_cases(conn):
 
 # index.html + data.js, what a reader downloads before touching anything. Only
 # index.html gates the first paint: it inlines the first render's data and
-# data.js loads after it. The split of 2026-09-05 left both under 300 KB; the
-# warning is for the next growth.
+# data.js loads after it. House sites rule 7 sets the 500 KB.
 INITIAL_BUDGET = 500 * 1024
 
 HISTORY_DIR = "h"
@@ -3389,7 +3388,7 @@ def run(argv=None):
     parser.add_argument(
         "--fail-over-budget",
         action="store_true",
-        help="exit 1 when the initial load is over INITIAL_BUDGET (the PR check; a deploy only warns)",
+        help="exit 1 when the initial load is over INITIAL_BUDGET",
     )
     args = parser.parse_args(argv)
     towns = TownLookup.from_csv(SA_TOWNS_PATH)
@@ -3425,7 +3424,7 @@ def run(argv=None):
     )
     over_budget = initial > INITIAL_BUDGET
     if over_budget:
-        # a deploy must not fail on growth alone, or stale data stays up; the PR check fails
+        # a deploy must not fail on growth alone, or stale data stays up
         level = "error" if args.fail_over_budget else "warning"
         print(f"::{level}::initial load {initial:,} bytes is over the {INITIAL_BUDGET:,} budget")
     # the indexable surface, printed for the same reason: these pages exist to

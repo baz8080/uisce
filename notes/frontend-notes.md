@@ -493,7 +493,7 @@ and the area view would carry a breakdown it does not read either.
 **Amended 2026-12-16: a PR fails over the budget, a deploy still warns.** House sites rule 7
 sets the budget at 500 KB (500 × 1024 bytes) and asks PR checks to fail over it, built with
 current data; Barry carried it here in house-style-rollout#11. `INITIAL_BUDGET` is 500 KB, and
-CI's `page-weight` job, on a ready PR, downloads the published DB and runs
+CI, on a ready PR, downloads the published DB after the tests and runs
 `uisce-site --fail-over-budget`, which prints `::error::` and exits 1 when over. The Pages
 deploy runs without the flag and keeps the warning, for the reason above. On the 2026-12-16
 release the initial load is 322.2 KB (index.html 103.1 KB, data.js 219.1 KB) and a build

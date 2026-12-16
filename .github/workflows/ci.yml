@@ -53,29 +53,13 @@ jobs:
       - name: Test
         run: uv run pytest
 
-  page-weight:
-    # A ready PR builds the site from the published DB and fails over the budget;
-    # the deploy itself only warns, so growth never leaves stale data up.
-    if: github.event_name == 'pull_request' && github.event.pull_request.draft != true
-    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
-        with:
-          # checked with `uv lock --check` on 0.12.18; bump deliberately, with uv.lock
-          version: "0.12.18"
-          enable-cache: true
-          prune-cache: true
-
-      - name: Install dependencies
-        run: uv sync --locked
-
+      # the deploy only warns (frontend-notes.md, "The county's own data left data.js")
       - name: Download the published DB
+        if: github.event_name == 'pull_request'
         run: scripts/fetch-db.sh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build the site within the page-weight budget
+        if: github.event_name == 'pull_request'
         run: uv run uisce-site --fail-over-budget
