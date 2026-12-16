@@ -31,6 +31,7 @@ uisce-check-style = "uisce.style:main"
 uisce-review-recurrence = "uisce.eval_recurrence:review"
 uisce-score-recurrence = "uisce.eval_recurrence:score"
 uisce-replay-closed-at = "uisce.replay_closed_at:run"
+uisce-replay-lifted-at = "uisce.replay_lifted_at:run"
 
 [build-system]
 requires = ["hatchling"]

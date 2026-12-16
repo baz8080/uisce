@@ -134,13 +134,12 @@ SEV_ORDER = ["outage", "quality", "degraded", "maintenance"]
 QUALITY_CATS = {"boil_notice_issued", "consumption_notice_issued", "discolouration"}
 DEGRADED_CATS = {"water_conservation", "low_pressure"}
 IGNORE_CATS = LIFT_CATEGORIES  # a lift is good news, not an event
+# Multi-pin publishing is not tidy: Downings' lift is stamped a day before its issue.
+UNSEEN_LIFT_SLACK = timedelta(days=2)
+ISSUE_OF = {lift: issue for issue, lift in LIFT_OF.items()}
 
-# Boil notices are the weakest class in the dataset: only 1 of 17 events has a
-# real end, and the issue and lift populations are disjoint schemes, so that will
-# not grow (notes/boil-notices.md, 2026-09-05). Setting this to True drops the
-# class from the metrics entirely — a defensible position, since what survives is
-# a handful of events resting on a status flag known to go stale. Left False so
-# genuinely-live notices still show; flip it if the class stays this thin.
+# True drops boil notices from the site entirely. Left False: they are live
+# drinking-water warnings, and most now carry a real lift (notes/boil-notices.md).
 IGNORE_BOIL_NOTICES = False
 
 # Hard supply outages: the title itself announces lost supply.
@@ -298,9 +297,9 @@ def boil_notice_fate(row, lifts, now):
     """What a boil-notice case contributes to the metrics: the whole policy, in one place.
 
     Boil notices cannot end themselves. The notice text never states its own end
-    (`end_source` is `not_found` for every one of them), because Uisce publishes the
-    lift as a *separate* case. So the LLM extraction is structurally irrelevant here
-    and no prompt version will change that — the only real end signal is a paired lift.
+    (`end_source` is `not_found` for every one of them): the feed retitles the notice as
+    its own lift, or publishes the lift as a separate case. So the LLM extraction is
+    structurally irrelevant here — the only real end signal is the lift.
 
     Returns (outcome, fate), where `fate` is None or an (in_force, end) pair —
     the intervals the health marker stands over and the end the notice may charge
@@ -354,7 +353,10 @@ def lift_pairing(row, lifts, start):
     cat = row["work_category"]
     if cat not in LIFT_OF:
         return None
-    lift = paired_lift(lifts, (row["county"], LIFT_OF[cat]), row["location"], start)
+    if row["lifted_at"]:
+        lift = parse_dt(row["lifted_at"])
+    else:
+        lift = paired_lift(lifts, (row["county"], LIFT_OF[cat]), row["location"], start)
     if lift is None:
         return None
     end = paired_end(lift, start)
@@ -390,17 +392,60 @@ def charged_end(end, start):
     return min(end, start + timedelta(days=CAP_DAYS))
 
 
+def as_issued(row):
+    """The notice a retitled lift was before the feed edited it: its own title and
+    category, and nothing extracted from the lift's text."""
+    title = re.sub(r"^\s*lifting of (the )?", "", row["title"] or "", flags=re.I)
+    return dict(row) | {
+        "title": title,
+        "work_category": ISSUE_OF.get(row["work_category"], row["work_category"]),
+        "end_source": None,
+        "end_local_date": None,
+        "end_local_time": None,
+        "notice_to_end_seconds": None,
+        "end_recurrence": None,
+    }
+
+
+class Lift(NamedTuple):
+    scheme: str
+    when: datetime
+    # how long after the lift an issue may start and still be the one it lifts
+    slack: timedelta = timedelta(0)
+
+
+def read_lift(row):
+    """The Lift a row records, or None.
+
+    One a build watched happen is dated by the build, and an issue after it is a
+    new notice. A separate lift case often carries the start_date of the issue it
+    lifts, so its first sighting is used. first_seen is NULL on the oldest cases:
+    those have only their publication, which can precede the issue by a day.
+    """
+    scheme = norm_scheme(row["location"])
+    if row["lifted_at"]:
+        return Lift(scheme, parse_dt(row["lifted_at"]))
+    when = publication(row)
+    if row["work_category"] not in IGNORE_CATS or when is None:
+        return None
+    if row["first_seen"]:
+        return Lift(scheme, max(when, parse_dt(row["first_seen"])))
+    return Lift(scheme, when, UNSEEN_LIFT_SLACK)
+
+
 def collect_lifts(rows):
-    """{(county, lift category): [(scheme, when)]} — the pairing index.
+    """{(county, lift category): [Lift]} — the pairing index.
 
     Built in one place because three callers need it identically (build_site and
     both eval commands); three copies of this loop is how the key shape drifts.
     """
     lifts = defaultdict(list)
     for row in rows:
-        when = publication(row)
-        if row["work_category"] in IGNORE_CATS and when is not None:
-            lifts[(row["county"], row["work_category"])].append((norm_scheme(row["location"]), when))
+        if (lift := read_lift(row)) is not None:
+            # a retitled notice reads as issued here, and its stamp still lifts
+            # the pins of the same event the feed left as issued
+            category = LIFT_OF.get(row["work_category"], row["work_category"])
+            lifts[(row["county"], category)].append(lift)
     return lifts
 
 
@@ -410,13 +455,12 @@ def paired_lift(lifts, key, location, start):
     Lift notices arrive as separate cases with fresh reference_nums, so the
     pairing key is (county, lift category) + normalised scheme name. The
     category half is what stops a boil notice pairing with a do-not-consume
-    lift for the same scheme. Multi-pin publishing is not chronologically
-    tidy, so a lift up to 2 days before the issue pin's start still counts.
+    lift for the same scheme.
     """
     scheme = norm_scheme(location)
     if not scheme:
         return None
-    candidates = [dt for k, dt in lifts.get(key, []) if k == scheme and dt >= start - timedelta(days=2)]
+    candidates = [lift.when for lift in lifts.get(key, []) if lift.scheme == scheme and lift.when >= start - lift.slack]
     return min(candidates) if candidates else None
 
 
@@ -2573,7 +2617,8 @@ class _Events:
             meta["closed"] = case.closed
         self.intervals[key].extend(case.intervals)
         if not case.no_end:
-            meta["measured"].extend(case.intervals)
+            # a lift paired past the cap: the hours printed are the ones it stood
+            meta["measured"].extend(case.marker_intervals)
         meta["capped"] |= case.capped and case.sev == "outage"
 
 
@@ -2884,12 +2929,14 @@ def read_cases(db_path=DB_PATH):
 
 
 def select_cases(conn):
+    """Every case the site reads, a notice retitled as its own lift read as the
+    notice it was."""
     conn.row_factory = sqlite3.Row
-    return conn.execute(
+    rows = conn.execute(
         """
         SELECT c.id, c.county, c.work_category, c.work_type, c.status, c.title,
                c.reference_num, c.start_date, c.location, c.closed_at, c.first_seen,
-               c.vanished_at,
+               c.vanished_at, c.lifted_at,
                -- read only by describes_recurrence, which is why the severity
                -- rule no longer depends on the model having extracted a window
                c.description,
@@ -2904,6 +2951,7 @@ def select_cases(conn):
         WHERE c.county IS NOT NULL AND c.start_date IS NOT NULL
         """
     ).fetchall()
+    return [as_issued(row) if row["lifted_at"] else row for row in rows]
 
 
 # index.html + data.js, what a reader downloads before touching anything. Only
