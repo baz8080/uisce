@@ -245,7 +245,7 @@
         <li><span class="gradechip g-E">E</span> fewer than 8</li>
         <li><span class="gradechip g-F">F</span> 8 or more</li>
       </ul>
-      <p>A supply notice warns that the water may go off or run low: an outage, a restriction or planned works. The current month is graded on the last 30 days.</p>
+      <p>A supply notice warns that your water may go off or run low. That covers outages, restrictions and planned works. The current month is graded on the last 30 days.</p>
       <p><a href="https://github.com/baz8080/uisce/blob/main/docs/methodology.md" style="color:inherit">How the numbers are worked out</a>, and what has changed.</p>
     </details>
     <p id="gen"><a href="https://github.com/baz8080/uisce" style="color:inherit">Source code</a> · <a href="privacy.html" style="color:inherit">Privacy</a> · not affiliated with Uisce Éireann.</p>
@@ -571,7 +571,7 @@ function townRows(countyData) {
       ${header("outages", "Outages", "Outage notices - sort by count")}
       <th title="Boil-water, do-not-drink and discolouration notices">Quality</th>
       <th title="Restrictions, low pressure and planned works">Works</th>
-      ${isLatest() ? '<th title="Notices Uisce Éireann still lists as open, less any whose own update already says the works are complete and any boil-water or do-not-drink notice that has been lifted">Open</th>' : ""}
+      ${isLatest() ? '<th title="Notices Uisce Éireann still lists as open. A notice whose update says the works are complete is left out, and so is a boil-water or do-not-drink notice that has been lifted.">Open</th>' : ""}
     </tr></thead>
     <tbody>${body}</tbody>
   </table></div>`;
@@ -611,7 +611,7 @@ function backText(back, now) {
 // complete is not listed, however long the feed goes on saying Open (a median
 // of three days, notes/statuspage-methodology.md, 2026-09-05), and nor is a
 // standing notice a lift has closed.
-const OPEN_NOTE = "Notices Uisce Éireann still lists as open right now, less any whose own update already says the works are complete and any boil-water or do-not-drink notice that has been lifted. Some are advance warning of planned works; a few were never taken down.";
+const OPEN_NOTE = "Notices Uisce Éireann still lists as open right now. A notice whose update says the works are complete is left out, and so is a boil-water or do-not-drink notice that has been lifted. Some are advance warning of planned works, and a few were never taken down.";
 
 function openSection(countyData) {
   if (!isLatest()) return "";
@@ -677,7 +677,7 @@ function renderCounty() {
 
     <div class="card">
       <h3>Areas with notices in ${monthLabelLong(curMonth)}</h3>
-      <div class="note">Each notice is listed under the town its pin is in, or under <em>Around&nbsp;…</em> for the countryside between towns. <b>Select an area</b> to see every notice ever published there, or <a href="areas.html" style="color:inherit">browse every area with a notice</a>.</div>
+      <div class="note">Each notice is listed under the town it is in, or under <em>Around&nbsp;…</em> if it is outside a town. <b>Select an area</b> to see every notice ever published there, or <a href="areas.html" style="color:inherit">browse every area with a notice</a>.</div>
       ${countyShardBody(county) || townRows(countyData)}
     </div>
 
@@ -754,8 +754,8 @@ function renderTop() {
       <p class="lede">The longest of the <b>${(nat.completed_n || 0).toLocaleString()}</b> outage notices
         first published in ${monthLabelLong(monthKey)} that reported the works complete. The typical one took
         <b>${nat.median_completion_h == null ? "-" : nat.median_completion_h + "h"}</b>.${startedNote}</p>
-      <div class="note">Each is timed from when the notice was published, so these are minimums. A time is
-        cut at 14 days, and then marked +. More in
+      <div class="note">Times start when the notice was published, so they are minimums. A time marked + was
+        cut off at 14 days. More in
         <a href="https://github.com/baz8080/uisce/blob/main/docs/methodology.md#how-long-an-outage-took" style="color:inherit">how the site measures</a>.</div>
       ${rows.map((record, i) => `<div class="toprow">
         <div class="rank">${i + 1}</div>

@@ -113,7 +113,12 @@ with the evidence that closed them.
   Method, history and caveats go in [docs/methodology.md](docs/methodology.md), linked; a change
   to how a number is computed updates that page and adds a dated entry to its list of changes.
   No "Simply put" or "In short" label on the site: a sentence that needs one is too long for
-  where it stands. Retired text moves to `notes/archive/`
+  where it stands.
+- **Reader-facing text is written the way a person would explain it out loud** (owner,
+  2026-12-16): short sentences, one idea each, everyday words. No stacked clauses ("counts for
+  the county that runs its supply zone, where its water main is counted"), no "less any", and no
+  colon or semicolon carrying half the sentence. An example gets its own sentence. This binds the
+  site, `docs/methodology.md` and the README. Retired text moves to `notes/archive/`
   unedited, under a header saying what replaced it; a live note never presents a figure the site
   no longer publishes as current (an old effect may stay, dated, where it is the reason for a
   fix that stands), and `notes/README.md` indexes both.
