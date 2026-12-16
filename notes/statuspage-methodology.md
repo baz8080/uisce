@@ -1,12 +1,12 @@
 # Status site methodology
 
-**In short:** the site counts notices, not people. A county's letter for a month is how many supply notices were published per 100 km of its water main: outages, restrictions and works, planned ones included. The time beside it runs from an outage notice going up to its own "works complete" update. A notice is listed under the town nearest its map pin. Everything else in this note is why those three choices were made, and what lost to them.
+**In short:** the site counts notices, not people. A county's letter for a month is how many supply notices were published for every 100 km of its water main. Supply notices include outages, restrictions and planned works. The time beside the letter runs from an outage notice going up to its own "works complete" update. Each notice is listed under the town its map pin is in. The rest of this note explains why these choices were made, and what was tried instead.
 
 How `uisce-site` (src/uisce/site.py) turns `out/uisce.db` into the statuspage-style site in `out/site/`, and why each modelling decision was made. Companion notes: [data-quality.md](data-quality.md) for what the underlying fields can and cannot support, [water-sla-benchmarks.md](water-sla-benchmarks.md) for how the figures relate to regulators' measures, and [population-data-sources.md](population-data-sources.md) for the Census geography. The population-weighted availability method the site used until 2026-10-06 is in [archive/availability-method.md](archive/availability-method.md).
 
 ## Severity classes
 
-**In short:** each notice is sorted into one of four kinds: outage, restriction ("degraded"), quality, or works. The title decides, except that the feed's own restriction and low-pressure flags can make a notice a restriction. The letter counts every kind but quality; the median counts outages alone.
+**In short:** each notice is sorted into one of four kinds: outage, restriction, quality or works. The title decides, except that Uisce Éireann's own restriction and low-pressure flags can make a notice a restriction. The letter counts every kind except quality. The typical time counts outages only.
 
 Each case maps to one class from `work_category` plus the impact flags, tested in that order:
 
@@ -23,7 +23,7 @@ Interval inputs come from `inferred_cases.notice_to_end_seconds`, capped at 14 d
 
 ## Events, intervals, and edge cases
 
-**In short:** notices published under one reference are one event. Each notice gets a start (when it was published) and an end (what its own text reports, or its paired lift, or 14 days at most); those spans colour the day bars and feed the median.
+**In short:** when Uisce Éireann publishes several notices under one reference number, the site treats them as one incident. Each notice starts when it was published. It ends when its own text says it ended, or when the notice lifting it says so, or 14 days later at most. These start and end times colour the day bars and give the typical time.
 
 - Cases are grouped into events by `reference_num` (a 13-pin multi-pin publication counts once); each event's pin intervals are unioned before any accounting.
 - Open cases with no inferred end (e.g. an active boil notice: `boil_notice_issued` cases never have inferred durations) accrue from publication until "now", capped at 14 days. Exception: a case whose own text says it already ended (an extracted end that precedes publication, nulled in `build.py`, or a `lifted_immediate`) does not accrue to now, whatever the feed's `status` claims (`ended_by_publication` in `site.py`; see [data-quality.md](data-quality.md) for the 532-case family behind this). It keeps the one-second token of the next bullet. `lifted_immediate` lift *records* are excluded by their category (`IGNORE_CATS`); a notice whose own description was overwritten with lift wording, the 221165 shape, keeps its event.
@@ -33,7 +33,7 @@ Interval inputs come from `inferred_cases.notice_to_end_seconds`, capped at 14 d
 
 ## Do-not-consume notices got the pairing, not the exclusion (2026-08-18)
 
-**In short:** a do-not-consume notice can be closed by its lift notice, like a boil notice. Unlifted, it stands until the feed lifts, closes or drops it, and since 2026-12-16 a boil notice does the same.
+**In short:** a do-not-consume notice can be closed by the notice that lifts it, just like a boil-water notice. If it is never lifted, it stays open until Uisce Éireann lifts it, closes it or removes it. Since 16 December 2026 a boil-water notice works the same way.
 
 *The exclusion and the close at 14 days argued below were both replaced on 2026-12-16: boil-notices.md, "An unlifted notice stands until the feed lifts it". The pairing stands.*
 
@@ -55,7 +55,7 @@ Three edges a code review of this change raised, measured and left (2026-09-24).
 
 ## A paired lift is capped like any other end (2026-08-18)
 
-**In short:** finding the notice that lifts a boil-water notice must never make it count for longer. The lift says when the notice really ended, so the drinking-water mark runs to the lift; what the notice counts for is still capped at 14 days like every other notice.
+**In short:** finding the notice that lifts a boil-water notice must never make it count for longer. The lift says when the notice really ended, so the drinking-water mark stays up until the lift. But the notice still counts for 14 days at most, like every other notice.
 
 The pairing above originally returned `max(lift, start)` with no upper clamp, on the reasoning that a published lift is a real observed end and not a schedule. That is true and it is not the question. **The 14-day cap is a ceiling on what one notice may charge, not a statement about how long it ran** - an observed `completion_update` is capped and the open-and-accruing branch is capped. A paired lift is not stronger evidence than a completion update, so it does not get an exemption the completion update does not have.
 
@@ -90,7 +90,7 @@ Worth noting for anyone reading those tests: two of the do-not-consume fixtures 
 
 ## The county drill-down: county → towns (added 2026-07-25)
 
-**In short:** clicking a county lists the towns and countryside its notices fall in, named from the Census: a town, a city electoral area, or "Around" a rural electoral division. The notice's own location text is too messy to group by.
+**In short:** clicking a county lists the towns and countryside its notices fall in, using places from the Census. Each is a town, a part of a city, or the countryside around a town, shown as "Around …". The location text on the notices themselves is too messy to group by.
 
 Clicking a county opens a per-county view (hash route `#county/<name>`, same single page) which carries the tabular detail that used to expand inline, plus a breakdown of the county into the named places its cases fall in. Selecting one of those areas opens its incident history (`#area/<county>/<code>`) — every notice ever published there, newest first. Both URL segments are percent-encoded, which is what keeps the 31 slash-bearing area codes from breaking the route.
 
@@ -128,7 +128,7 @@ Its coverage is partial by construction and the copy says so: NULL for every cas
 
 ### Cities: a settlement over 50,000 is split into Local Electoral Areas
 
-**In short:** the Census treats a whole city and its suburbs as one place, which would make Dublin a single row holding most of its notices. So the five cities are split into their electoral areas, and the countryside outside any town is grouped by its electoral division as "Around X". The city uses the coarser electoral area because the finer division names there are "Bishopstown A" to "E"; the countryside uses the finer one because its names arrive clean.
+**In short:** the Census treats a whole city and its suburbs as one place. That would put most of Dublin's notices in a single row. So the five cities are split into their local electoral areas. The countryside outside towns is grouped by smaller areas called electoral divisions, shown as "Around …". Cities use the larger areas because the smaller ones there have names like "Bishopstown A" to "Bishopstown E".
 
 CSO Urban Areas treats a city and its suburbs as **one settlement** — `Dublin city and suburbs` is a single area of 1,261,884 people holding **83% of Dublin's cases**, so the drill-down did nothing at all there. Measured across the five:
 
@@ -191,7 +191,7 @@ With every Small Area belonging to a named area, a pin only fails to place when 
 
 ## Grades
 
-**In short:** a county's letter for a month is the number of supply notices published per 100 km of its water main: fewer than two is an A, eight or more an F. The cuts are fixed whole numbers, so a B means the same thing every month.
+**In short:** a county's letter for a month is the number of supply notices published for every 100 km of its water main. Fewer than two is an A. Eight or more is an F. The cut-offs are fixed whole numbers, so a B means the same thing every month.
 
 The letter is cut on the count below ("Every supply notice per 100 km of main"): **A below 2, B below 3, C below 4, D below 6, E below 8, F at 8 or more**, and nothing else. From 2026-10-06 to 2026-11-23 it was cut on outage notices alone, at 1 to 5 ([archive/outage-letter.md](archive/outage-letter.md)). Until 2026-10-06 it was cut on population-weighted availability; that scale, its E band and the sensitivity checks that retired it are in [archive/availability-method.md](archive/availability-method.md).
 
@@ -211,7 +211,7 @@ Zones keyed to one authority can serve another county. With attributes alone, th
 
 ## Zone lookup (2026-10-07)
 
-**In short:** each time the site is built, every pin is matched to the Water Supply Zone whose boundary it falls inside, using a copy of the boundaries kept in the repo. About 95 pins in 100 land in one; the rest are on group or private schemes the layer does not draw.
+**In short:** the site works out which supply zone each map pin is in, using Uisce Éireann's zone boundaries. About 95 pins in 100 fall inside a zone. Most of the rest are on group or private schemes, which have no zone.
 
 `uisce-fetch-wsz` also writes `data/wsz.geojson`: each zone's boundary as the layer serves it, every vertex, coordinates to 5 decimal places (about 1 m), keyed by code alone, one zone a line so a re-fetch diffs by zone. The fetch prints how many zones were added, removed and reshaped, and writes the mains table and the boundaries together or not at all: the boundaries must list exactly the mains table's zones. `wsz.ZoneLookup` answers a pin with a bounding-box prefilter and a winding number, pure Python, no shapely; 14,665 distinct pins take about 3 s. The assignment is made at build and stored nowhere: the boundaries are re-fetched by hand, and a zone column in the DB would go stale behind them. `uisce-site` prints the coverage line every build.
 
@@ -227,7 +227,7 @@ Zones keyed to one authority can serve another county. With attributes alone, th
 
 ## Zone pages (2026-10-07)
 
-**In short:** every Water Supply Zone gets a page of its own saying how many outage notices were pinned inside it since collection began on 20 April 2026, the typical time to "works complete", the places in it hit more than once, and every notice, newest first. About one person in five is on a group or private scheme that no zone covers; the zone directory and the zone finder say so (the index said so too until 2026-12-16, frontend-notes.md, "The site explains less in place").
+Every Water Supply Zone gets a page of its own saying how many outage notices were pinned inside it since collection began on 20 April 2026, the typical time to "works complete", the places in it hit more than once, and every notice, newest first. About one person in five is on a group or private scheme that no zone covers; the zone directory and the zone finder say so (the index said so too until 2026-12-16, frontend-notes.md, "The site explains less in place").
 
 Session 7 of [simplification-plan.md](archive/simplification-plan.md). All figures are release 2026-10-06-2104, built with the clock at the data horizon.
 
@@ -247,7 +247,7 @@ Session 7 of [simplification-plan.md](archive/simplification-plan.md). All figur
 
 ## Every supply notice per 100 km of main (2026-11-23)
 
-**In short:** a county's letter counts every notice that warns of a supply disruption, planned works included, per 100 km of its water main. The typical time to "works complete" beside it is still taken over outage notices alone.
+**In short:** a county's letter counts every notice that warns of a supply disruption, planned works included, for every 100 km of its water main. The typical time to "works complete" is still worked out from outage notices only.
 
 The review behind it is [archive/grading-plan.md](archive/grading-plan.md); the outage letter it replaced, with its cuts and distribution, is [archive/outage-letter.md](archive/outage-letter.md). All figures are release 2026-11-22-2154, built with the clock at the data horizon, over May to October (156 county-months), unless dated otherwise. `uv run uisce-eval-grading --to 2026-10` re-measures the count, the table, the letters, the investigations, the repeated works and the county bar's disagreement below against whatever release is in `out/uisce.db`, and `--cuts` shows the letters under candidate cuts. The distribution, the table and the letter counts are as counted by zone ("A notice counted by its zone's county" below, 2026-11-23). Every rejected alternative was measured with a notice in the county the feed names, where 18 of the 156 letters differ.
 
@@ -257,7 +257,7 @@ The review behind it is [archive/grading-plan.md](archive/grading-plan.md); the 
 
 **The outage count beside it.** `outage_notices` on a county-month is the events whose worst pin classifies as `outage`: a hard-supply category, an unplanned repair or a reported loss under investigation, not a repeating window. It is what the median time to "works complete" and the ten longest are taken over, because a planned end is a plan, not a report. Any-pin-outage and worst-pin-outage gave the same set on release 2026-10-06-2104, and all-pins-outage dropped 26 events of 5,869, so the worst-pin rule the top ten uses is kept. It carries no rate and no letter of its own now. Investigations joined it on 2026-11-23: 7,823 outage notices from May to October where there were 6,976, and a median 0.2h to 2.7h higher in each of those months (data-quality.md, "an investigation is an outage notice").
 
-**In short:** a month gets its letter only once it is over. Until then the page shows the letter for the last 30 days, which always rests on a full month of notices. Scaling a part month up was tried first: one notice on the 1st of the month gave Carlow the worst letter.
+**In short:** a month only gets its letter once it is over. Until then, the page shows the letter for the last 30 days, so it is always based on a full month of notices. Scaling up a part month was tried first. One notice on the 1st of the month gave Carlow the worst letter.
 
 **The month in progress is graded on the last 30 days** (owner, 2026-10-06). A month the site saw whole gets its rate and letter; any other (the month in progress, and April 2026, seen from the 20th) carries its counts so far alone. Each county carries `last_30` (counts, rate, letter over the 30 days to the build) and the site carries the national `last_30` (counts and rate), for every surface that says "now". The measurements that settled it were made on the outage letter, on May to September of release 2026-10-06-2104, and the reasoning does not depend on which notices are counted. Scaling the part-month count to the month's length read one Carlow notice on the 1st as 5.1 per 100 km. A part-month letter matched the month-end one in 53 of 130 county-months at day 3, 50 at day 5, 73 at day 7 and 71 at day 10, so a minimum-days gate like esb's stops the day-1 extreme but leaves a coin flip. An "above, about or below its usual pace" trend did no better (46 of 130 at day 5, 12 pointing the wrong way). The rolling window always rests on a full month of notices; its costs are that it lags (a burst stays in it for 30 days) and that it can change between builds with nothing new published, which the label carries. It is graded on the calendar-month cuts, so it reads about 1.5% more leniently than an average month (30 days against 30.4) and can sit a letter apart from the month just finished at a cut; not corrected, because a rate per 30 days is what a reader takes "a month" to mean. The window is gated as a month is, lettered only once it lies wholly from `COLLECTION_START` on. Both the window and the 'seen whole' test run to the last feed read (`data_as_of`), not the build clock: a UI deploy on a stale release would otherwise count the unread days as quiet ones. History stays on calendar months: they do not overlap, so they compare and sum, and the cuts were fitted on them.
 
@@ -324,7 +324,7 @@ The review behind it is [archive/grading-plan.md](archive/grading-plan.md); the 
 
 ## A notice counted by its zone's county (2026-11-23)
 
-**In short:** the letter divides a county's notices by its length of water main, and the two are not counted over the same ground. A notice goes to the county the feed names; a main goes to the county whose council runs its supply zone. East Meath is on a zone run from Louth, so its notices count against Meath and its mains count for Louth. Since 2026-11-23 every notice is counted where its main is counted, which moved 265 of 12,783 notices and changed 18 of 156 letters by one. Meath's rate fell by an eighth, and Meath moved from 25th of 26 to 24th.
+**In short:** the letter divides a county's notices by its length of water main. But the two weren't counted over the same ground. A notice went to the county named on it. A length of main went to the county whose council runs its supply zone. East Meath is in a zone run from Louth, so its notices counted for Meath while its water main counted for Louth. Since 23 November 2026, each notice counts for the same county as its main. This moved 265 of 12,783 notices, and changed 18 of 156 letters by one. Meath moved from 25th of 26 counties to 24th.
 
 Measured first with nothing published changed, then taken (owner, 2026-11-23). Release 2026-11-22-2154, clock at the data horizon, supply notices of May to October; "feed" below is the letter as published until then. The replay reproduced the old build's `supply_notices`, rate and letter in all 156 county-months and every county's `last_30` before it moved anything, and the new build matches the replay's rule in all of them.
 
@@ -410,7 +410,9 @@ Meath lists 566 notices, 69 leave (61 to Louth) and 2 arrive. E or F in four of 
 
 ## The estimate is removed (2026-10-06)
 
-**In short:** the code no longer works out how many people a notice reached. A pin is placed in the area of its nearest Census Small Area, a notice that never reported an end counts as a notice and has no length, and the ten largest disruptions are now the ten longest. Session 4 of [simplification-plan.md](archive/simplification-plan.md); the page stopped showing the estimate in session 3 (frontend-notes.md, "The page counts notices").
+**In short:** the site no longer estimates how many people a notice affected. A notice is now placed in the Census area nearest its pin. A notice that never reports an end counts as a notice, but has no length. The ten largest disruptions became the ten longest.
+
+This was session 4 of [simplification-plan.md](archive/simplification-plan.md); the page stopped showing the estimate in session 3 (frontend-notes.md, "The page counts notices").
 
 **What went.** `SmallAreaIndex` and the 500 m circle, `SpanTable` and every imputed span, `union_seconds`, the availability `grade()`, `Region.event_pop`, `TownLookup.dominant` / `within`, and from the payload `person_h`, `period_h`, `availability`, `grade`, `median_pooled_h`, the per-day population share and the history's `people`. `sa_pop.py` and `data/sa_pop.csv` are folded into `towns.py` and `data/sa_towns.csv`, which now carries each Small Area's centroid and Census population (the area populations are Census counts and stay on the page). `eval_overlap.py` went with the person-hours it measured. `imputed_n` is `no_end_n`: the same events, counted the same way, with no span charged.
 
@@ -445,7 +447,7 @@ Complete months only, as before: the month under way gains completions as notice
 
 ## Repeating windows
 
-**In short:** a notice that says works run nightly, say 10pm to 7am for three weeks, is counted as a restriction, not an outage, and its hours are the hours inside the windows, not the whole three weeks.
+**In short:** some notices say works will run every night, for example from 10pm to 7am for three weeks. These count as a restriction, not an outage. Only the hours inside the nightly windows count, not the whole three weeks.
 
 ### A scheduled repeating window is a restriction, not an outage (added 2026-08-02)
 
@@ -485,7 +487,7 @@ So a window is treated as a property of the **works**, not of the notice: `event
 
 ## Months and days are Dublin's (2026-10-07)
 
-**In short:** the site stores and computes in UTC, but every month, day cell and printed date is Irish. Until this change a notice published at 00:30 Irish time on 1 July was dated 30 June and counted in June.
+**In short:** every month, day and date on the site is in Irish time. Before this change, a notice published at 12:30am Irish time on 1 July was dated 30 June and counted in June.
 
 - `month_bounds` and the day cells cut at Dublin midnight, held as UTC instants (`local_midnight`). Two datetimes zoned Dublin subtract by wall clock and lose the hour at a clock change, so nothing keeps one.
 - A month's cell count is `calendar.monthrange`, never `(hi - lo).days`: a Dublin March is 23 hours short of 31 days and would draw 30 cells.
@@ -511,7 +513,7 @@ esb (baz8080/esb#51) and lifts (2026-08-18) follow the same rule.
 
 ## The notice's own completion closes it (settled 2026-09-05)
 
-**In short:** a notice whose own text says the works are complete is shown as closed, even while the feed still marks it open. The feed takes about three days to catch up, and the site already stopped counting the notice's hours at the completion.
+**In short:** if a notice's own update says the works are complete, the site shows it as closed, even if Uisce Éireann still lists it as open. Uisce Éireann takes about three days to catch up. The site had already stopped counting the notice's hours at the completion.
 
 A reader flagged CAR00119809 (Carlow, Burst Water Main): its own 2:36pm update said "Works are now complete ... supply should start returning", and two days later the county page still listed it under "Open now". `Case.is_open` read `row["status"] == "Open"` and nothing else. The extracted completion (`OBSERVED_END_SOURCES`) is what the accrual already stops charging at, so the case's *hours* were closed off at 2:36pm while its badge said open: the arithmetic trusted the notice and the display trusted the feed, on the same case.
 
@@ -542,7 +544,7 @@ The false-negative side is small enough to measure at zero. A completion read wr
 
 ## The published time metric is notice → *observed* completion (settled 2026-07-20)
 
-**In short:** the time figure runs from when a notice was published to when its own update said the works were complete. A notice that only gives a planned end is left out of that median, because a plan is not a result.
+**In short:** the typical time runs from when a notice was published to when its own update said the works were complete. A notice that only gives a planned end is left out, because a plan is not a result.
 
 The metric is the span from **notice publication** (`cases.start_date`) to the end the notice reports. It is not outage duration, and the naming across code, schema and site copy now says so: the DB column is `notice_to_end_seconds`, the site fields are `median_completion_h` / `completed_n`, and the page reads "median notice → completion".
 

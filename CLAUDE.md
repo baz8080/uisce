@@ -104,11 +104,14 @@ with the evidence that closed them.
   trade-off to record. Deferring one to the owner means measuring both sides first - how many
   cases the display gets wrong today, and how often the signal would get it wrong - and writing
   the numbers into the entry. The `is_open` row above is what an unmeasured deferral cost.
-- A note section a lay reader would stall on opens with an **In short** paragraph: the idea in
-  everyday words, with its one load-bearing number, before the detail. Write it for an adult who
-  does not know the code: no function, column or file names, and no trade words ("walking" the
-  releases, "pin class") a reader would have to look up. Not a label on the top of every file,
-  and never a paraphrase of the heading.
+- **In short** is for a note section that explains something hard about water supply or how it
+  is measured: what a notice's dates mean, when a notice counts as closed, what the letter counts.
+  Such a section opens with an In short paragraph: the idea in everyday words, with its one
+  load-bearing number, before the detail. Write it for an adult who does not know the code: no
+  function, column or file names, and no trade words ("walking" the releases, "pin class") a
+  reader would have to look up. A section about the code, the build or the pages (the style
+  check, page speed, search) gets no In short: it opens with a plain paragraph. Never a
+  paraphrase of the heading (owner, 2026-12-16).
 - **The site explains in place only what a reader needs to read the page in front of them.**
   Method, history and caveats go in [docs/methodology.md](docs/methodology.md), linked; a change
   to how a number is computed updates that page and adds a dated entry to its list of changes.

@@ -1,6 +1,6 @@
 # Notes
 
-The measurements and decisions behind the site, so nobody has to work one out twice. Start with how-it-works.md. A dense section opens with an "In short" paragraph: the idea in everyday words before the detail.
+The measurements and decisions behind the site, so nobody has to work one out twice. Start with how-it-works.md. A section that explains something hard about water supply, or how it is measured, opens with an "In short" paragraph: the idea in everyday words before the detail. Sections about the code do not.
 
 | Note | What it holds |
 |---|---|

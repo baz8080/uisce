@@ -39,7 +39,7 @@ That was not hypothetical. `#overview { display: flex }`, added for the narrow-s
 
 ## Contrast pass 2026-08-18: the grade chips could not carry white text
 
-**In short:** the grade chips were checked with two contrast formulas. The older one (WCAG 2) said dark lettering on the olive B chip was fine; the newer one (APCA), which better matches what eyes see, said it was the least readable chip on the page. So five chips carry white lettering and only the amber C carries dark, and a test upstream in statusui holds each pairing.
+The grade chips were checked with two contrast formulas. The older one (WCAG 2) said dark lettering on the olive B chip was fine; the newer one (APCA), which better matches what eyes see, said it was the least readable chip on the page. So five chips carry white lettering and only the amber C carries dark, and a test upstream in statusui holds each pairing.
 
 From a cold external usability review. Every ratio below was recomputed independently against the WCAG 2.1 relative-luminance formula before anything changed; all of the review's figures reproduced exactly, including the `color-mix` for grade B, which lands on `#69930f`.
 
@@ -453,7 +453,7 @@ day of the month.
 
 ## The county's own data left data.js - 2026-09-05
 
-**In short:** the index page used to download every county's town table and closed-notice list up front, although the overview reads none of it. Each county's detail now arrives in its own file when the county is opened, and the index file is a quarter of its old size.
+The index page used to download every county's town table and closed-notice list up front, although the overview reads none of it. Each county's detail now arrives in its own file when the county is opened, and the index file is a quarter of its old size.
 
 Measured on the 2026-09-04 release, `data.js` was 955,516 bytes and the overview read a third
 of it. By block: `towns` 583,560 (61%), `resolved` 164,809 (17%), `months` 133,842 (14%),
@@ -501,7 +501,7 @@ takes about 15 s.
 
 ## The day list and "so far" read the charged span - 2026-09-24
 
-**In short:** tapping a day in a county's bar lists the notices on that day, and an open notice's "so far" shows hours that have actually passed rather than hours that were planned. Both were wrong for notices whose interval did not start on the day they were published.
+Tapping a day in a county's bar lists the notices on that day, and an open notice's "so far" shows hours that have actually passed rather than hours that were planned. Both were wrong for notices whose interval did not start on the day they were published.
 
 Measured on the 2026-09-23 release with the clock pinned to 2026-09-24 06:00 UTC, and again
 by running the app's own `dayEventsHtml` over every coloured cell up to today in Chromium.
@@ -555,7 +555,7 @@ pages reachable from search (the slug is now read from the history alone).
 
 ## The first paint waits for the data - 2026-10-02
 
-**In short:** the page used to draw its header and footer at once, then jump when the data arrived and filled the middle. Now everything below the header stays out of the paint until the first render has run, and every way the data can fail to arrive still reveals the page. Layout shift went from 0.45, which Google counts as poor, to 0.
+The page used to draw its header and footer at once, then jump when the data arrived and filled the middle. Now everything below the header stays out of the paint until the first render has run, and every way the data can fail to arrive still reveals the page. Layout shift went from 0.45, which Google counts as poor, to 0.
 
 Cloudflare RUM put the index at CLS 0.453 on `html>body>div.wrap` (13% of loads poor), with
 LCP p50 2.2s and p75 2.5s. The scripts sit at the end of `<body>`, so Chrome paints the
@@ -620,7 +620,7 @@ existing nodes, so it counts. It is [#158](https://github.com/baz8080/uisce/issu
 
 ## Long static lists skip what is off screen - 2026-10-02
 
-**In short:** a county page lists every notice, and Dublin's has over 1,700 rows. The browser now skips laying out rows that are off screen, which makes the longest page about ten times quicker to load. Each row tells the browser roughly how tall it will be so the scrollbar does not jump.
+A county page lists every notice, and Dublin's has over 1,700 rows. The browser now skips laying out rows that are off screen, which makes the longest page about ten times quicker to load. Each row tells the browser roughly how tall it will be so the scrollbar does not jump.
 
 The county pages list every notice (c/dublin.html: 1,733 rows, 436 KB) and areas.html lists
 2,123 areas in 26 sections. Chrome laid all of it out and painted what it could before the
@@ -678,7 +678,7 @@ A section drawn once keeps its last height while skipped: Chromium gives every `
 
 ## The first render's data is inline - 2026-10-02
 
-**In short:** the figures the first screen needs are written into the page itself, so it draws before the full data file has downloaded. The other views wait for that file behind a "Loading" note, and a newer file that arrives later is adopted.
+The figures the first screen needs are written into the page itself, so it draws before the full data file has downloaded. The other views wait for that file behind a "Loading" note, and a newer file that arrives later is adopted.
 
 With the footer held back (the entry above) the first paint still waited on `data.js`: 216 KB
 raw, 28.4 KB gz, a blocking `<script>` at the end of the body. The first overview reads one
@@ -756,7 +756,7 @@ arrives after the first render, so it costs no LCP, only 28.4 KB gz of transfer.
 
 ## The page counts notices - 2026-10-06
 
-**In short:** since 6 October 2026 no page shows anything from the population estimate.
+Since 6 October 2026 no page shows anything from the population estimate.
 This entry holds what took its place, apart from the letter itself, which is now in "The
 page counts every supply notice" below. Session 3 of
 [simplification-plan.md](archive/simplification-plan.md). Its opening and its two entries on
@@ -824,7 +824,7 @@ it carries the estimate now.
 
 ## Search reaches the zone - 2026-10-07
 
-**In short:** typing a place now also finds the supply zone it is in, and a zone's own
+Typing a place now also finds the supply zone it is in, and a zone's own
 name finds the zone.
 
 - Every zone joins `search.js` under its county as `[name, "z/<slug>.html"]`; the hit's
@@ -842,7 +842,7 @@ name finds the zone.
 
 ## "Which supply zone am I in?" - 2026-10-07
 
-**In short:** a button on the index and on `zones.html` asks the browser where the reader
+A button on the index and on `zones.html` asks the browser where the reader
 is and names the supply zone they stand in, linked to its page. The position never leaves
 the browser; there is no map.
 
@@ -866,7 +866,7 @@ the browser; there is no map.
 
 ## The area's day bar - 2026-11-23
 
-**In short:** every area now shows a strip of days for each month a notice covered, so a
+Every area now shows a strip of days for each month a notice covered, so a
 reader sees which days their own town was affected. It is drawn from the list of notices
 already on the page, and an area still gets no letter.
 
@@ -906,7 +906,7 @@ Figures are release 2026-11-22-2154.
 
 ## The page counts every supply notice - 2026-11-23
 
-**In short:** the letter on every page now counts all the notices that warn of a supply
+The letter on every page now counts all the notices that warn of a supply
 disruption, planned works included, and the page says "supply notices" for that count and
 "outage notices" only for the bursts and unplanned repairs the typical time is taken over.
 
@@ -940,7 +940,7 @@ statuspage-methodology.md, "Every supply notice per 100 km of main". Release 202
 
 ## An investigation reads as an outage - 2026-11-23
 
-**In short:** a notice titled "Under Investigation" is now red and labelled "Outage"
+A notice titled "Under Investigation" is now red and labelled "Outage"
 wherever a notice is drawn, because it reports lost supply.
 
 The decision and its measurements are in data-quality.md, "an investigation is an outage
@@ -956,7 +956,7 @@ notice, and still is not paired". On the page:
 
 ## The site has a privacy page - 2026-12-16
 
-**In short:** the site counts visits with Cloudflare's beacon, so house sites rule 5 asks for a
+The site counts visits with Cloudflare's beacon, so house sites rule 5 asks for a
 privacy page saying what goes where. `privacy.html` says it, and every page's footer links it.
 
 It follows esb's page (baz8080/esb#78) section for section, because the two sites are hosted and
@@ -982,7 +982,7 @@ page's privacy link resolves. The page is in the sitemap. A shared template in s
 
 ## The site explains less in place - 2026-12-16
 
-**In short:** the index footer was about 600 pixels of method on a phone, even folded. The method
+The index footer was about 600 pixels of method on a phone, even folded. The method
 and the list of changes moved to [docs/methodology.md](../docs/methodology.md), a page written for
 readers, and the footer keeps only the key to the letters and a link to that page. 598 px became
 91 px.
