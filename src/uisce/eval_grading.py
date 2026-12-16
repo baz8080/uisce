@@ -21,6 +21,7 @@ from datetime import timedelta
 from typing import NamedTuple
 
 from uisce.site import (
+    GRADES,
     SA_TOWNS_PATH,
     SEV_ORDER,
     SUPPLY_CUTS,
@@ -167,11 +168,11 @@ def run(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--from", dest="lo", default="0000-00", help="first month, YYYY-MM")
     parser.add_argument("--to", dest="hi", default="9999-99", help="last month, YYYY-MM")
-    parser.add_argument("--cuts", help="five candidate cuts, e.g. 2,3,4,5,6")
+    parser.add_argument("--cuts", help="candidate cuts, one fewer than the letters, e.g. 2,3,4,5,6")
     args = parser.parse_args(argv)
     cuts = tuple(float(c) for c in args.cuts.split(",")) if args.cuts else SUPPLY_CUTS
-    if len(cuts) != 5:
-        parser.error("--cuts takes five numbers")
+    if len(cuts) != len(GRADES) - 1:
+        parser.error(f"--cuts takes {len(GRADES) - 1} numbers")
 
     rows, horizon = read_cases()
     zones, zone_rows = ZoneLookup.from_geojson(), read_zones()
@@ -223,8 +224,8 @@ def run(argv=None):
         )
     )
     mix = Counter(letters.values())
-    print("Letters: " + ", ".join(f"{g} {mix[g]}" for g in "ABCDEF"))
-    empty = [g for g in "ABCDEF" if not any(letters[c, month_key] == g for c in counties for month_key in months[-12:])]
+    print("Letters: " + ", ".join(f"{g} {mix[g]}" for g in GRADES))
+    empty = [g for g in GRADES if not any(letters[c, month_key] == g for c in counties for month_key in months[-12:])]
     print(f"Bands holding nothing over the last {len(months[-12:])} months: {', '.join(empty) or 'none'}")
 
     national = {month_key: site["national"][month_key]["supply_per_100km"] for month_key in months}
