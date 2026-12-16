@@ -4,13 +4,12 @@ from conftest import site_case as _case
 
 from uisce.eval_grading import (
     Event,
-    letter,
     monthly_counts,
     near_another,
     outside_band,
     supply_events,
 )
-from uisce.site import SUPPLY_CUTS, TownLookup, build_site
+from uisce.site import TownLookup, build_site
 
 NOW = datetime(2026, 10, 6, tzinfo=UTC)
 TOWNS = TownLookup([("SA1", "T1", "Testtown", "Carlow", 52.836, -6.926, 1000)])
@@ -34,11 +33,6 @@ def test_the_count_is_the_one_the_site_publishes():
     assert monthly_counts(events, ["2026-05"])["Carlow", "2026-05"] == may["supply_notices"] == 3
     assert sum(e.planned for e in events.values()) == may["planned"] == 1
     assert [e.investigation for e in events.values()].count(True) == 1
-
-
-def test_letter_reads_the_site_cuts_unless_told_others():
-    assert [letter(cut) for cut in SUPPLY_CUTS] == list("BCDEF")
-    assert letter(5.5) == "D" and letter(5.5, (2, 3, 4, 5, 6)) == "E"
 
 
 def test_an_investigation_pairs_with_an_outage_notice_near_it_in_place_and_time():

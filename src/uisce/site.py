@@ -484,13 +484,12 @@ def overlaps(intervals, lo, hi):
 
 # Fitted on May-Oct 2026 and re-fitted yearly; see "Every supply notice per 100 km of main".
 SUPPLY_CUTS = (2.0, 3.0, 4.0, 6.0, 8.0)
+# one letter more than cuts; statusui has a chip colour for each
+GRADES = "ABCDEF"
 
 
-def count_grade(per_100km):
-    for letter, cut in zip("ABCDE", SUPPLY_CUTS, strict=True):
-        if per_100km < cut:
-            return letter
-    return "F"
+def count_grade(per_100km, cuts=SUPPLY_CUTS):
+    return GRADES[sum(per_100km >= cut for cut in cuts)]
 
 
 class TownLookup:
