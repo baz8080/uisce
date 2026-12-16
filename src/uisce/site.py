@@ -172,8 +172,7 @@ SCHEME_NOISE = {"public", "water", "supply", "scheme", "regional", "pws", "the"}
 def is_open(row, now):
     """Open as far as the row alone can say: the feed says so, still serves the
     case, and nothing the notice itself has said has ended it yet. A paired lift
-    or the cap on a standing notice can close it further; `Case.is_open` carries
-    that, and every surface reads it.
+    can close it further; `Case.is_open` carries that, and every surface reads it.
 
     The feed's `status` is the weakest of the three signals. A case that dropped
     out of the feed while Open never gets the transition closed_at records, so
@@ -209,7 +208,7 @@ def observed_end_utc(row):
 
 
 def closed_on(row, now, start, closed_by=None):
-    """The day a closed case closed: its own completion, else the lift or cap
+    """The day a closed case closed: its own completion, else the lift
     that closed it (`closed_by`), else closed_at. A completion before `start`
     is not used: the history reads a close before the start as a withdrawal.
     See notes/statuspage-methodology.md, 2026-09-24."""
@@ -303,17 +302,13 @@ def boil_notice_fate(row, lifts, now):
 
     Returns (outcome, fate), where `fate` is None or an (in_force, end) pair —
     the intervals the health marker stands over and the end the notice may charge
-    to. They differ only for a lift paired past the cap; `()` means "same as the
-    charged interval". One shape for every outcome, so a caller never has to ask
-    which one it got.
+    to, which stops at CAP_DAYS; `()` leaves the first to resolve_case. One shape
+    for every outcome, so a caller never has to ask which one it got.
       "paired"  — a matching lift was found; `in_force` carries the real end and
                   `end` is that end capped (see charged_end).
-      "accrue"  — no lift, but the notice is younger than CAP_DAYS, so status='Open'
-                  is still plausible; `end` runs to now.
-      "exclude" — no lift and older than CAP_DAYS. The feed's status is known to go
-                  stale (case 221165 has been 'Open' since 2025-11-13 and its own
-                  description says it was lifted), so accruing these fabricates
-                  downtime that never happened. `fate` is None; drop the case.
+      "accrue"  — no lift, and is_open: charged to now or the cap. A notice whose own
+                  text says it was lifted (case 221165) is not is_open.
+      "closed_no_signal" — closed with no lift; `fate` is None.
 
     See notes/boil-notices.md for the measurements behind this.
     """
@@ -331,14 +326,8 @@ def boil_notice_fate(row, lifts, now):
         return "paired", pairing
     if not is_open(row, now):
         return "closed_no_signal", None
-    if now - start > timedelta(days=CAP_DAYS):
-        return "exclude", None
-    # clamped to start, as the paired branch above clamps an early lift. An
-    # advance-dated notice — the feed publishes these, and the front end already
-    # prints "from" rather than "since" for them — would otherwise accrue from a
-    # future start back to now. The clipped county arithmetic never sees the
-    # negative span, but the area history prints it as "-240h so far".
-    return "accrue", ((), max(min(now, start + timedelta(days=CAP_DAYS)), start))
+    # an advance-dated notice would otherwise run from its start back to now
+    return "accrue", ((), charged_end(max(now, start), start))
 
 
 def lift_pairing(row, lifts, start):
@@ -379,7 +368,7 @@ def charged_end(end, start):
     evidence than a completion update, so it gets no exemption either.
 
     Without this, pairing a notice *raised* what it accrued: an unpaired notice
-    stops at the cap (a boil notice past it is dropped outright), so finding its
+    stops at the cap, so finding its
     lift — better evidence, and evidence that the thing ended — charged more
     rather than less. That inversion was the bug, not the length. The exposure is
     real and not only in the consumption class: on the 2026-08-18 snapshot Whiddy
@@ -880,8 +869,8 @@ class Case(NamedTuple):
     # one-second token on its publication, counted in `no_end_n` and kept out of
     # every duration.
     no_end: bool = False
-    # is_open(row, now), less what only resolve_case knows (a paired lift, the
-    # cap on a standing notice); decided once here so the open list, the
+    # is_open(row, now), less what only resolve_case knows (a paired lift);
+    # decided once here so the open list, the
     # history's "still open", the county page's notice text and the Atom feed
     # cannot disagree about a case. Read this, not is_open().
     is_open: bool = False
@@ -946,20 +935,11 @@ def resolve_case(row, lifts, now, shared_window=None, recurring=None):
     back = None
     capped = False
     open_now = is_open(row, now)
-    closed_by = None  # when a lift or the cap closed it, for closed_on
-    # Owner's rule: a standing notice no lift has closed closes at the cap, where
-    # its marker stops, whichever branch below it takes (statuspage-methodology.md,
-    # "Do-not-consume notices got the pairing, not the exclusion")
-    if row["work_category"] in LIFT_OF and now - start > cap:
-        if open_now:
-            closed_by = start + cap
-        open_now = False
+    closed_by = None  # when a lift closed it, for closed_on
 
     if row["work_category"] == "boil_notice_issued":
         # This class never ends itself; boil_notice_fate owns the whole decision.
         outcome, fate = boil_notice_fate(row, lifts, now)
-        if outcome == "exclude":
-            return None
         # a lift is a real, observed event, not a schedule
         has_end = outcome == "paired"
         observed_end = has_end
@@ -974,15 +954,6 @@ def resolve_case(row, lifts, now, shared_window=None, recurring=None):
     elif not has_end:
         # A do-not-consume notice cannot state its own end either, so pairing a
         # lift is strictly more information than running to the cap.
-        #
-        # The staleness *exclusion* boil notices take is deliberately NOT applied
-        # here. The case that justified it (221165) sat 'Open' while its own text
-        # said the notice "is now lifted with immediate effect" — the text
-        # contradicted the status. No do-not-consume notice on file does that:
-        # Whiddy Island and Dursey Island both read as genuine, unlifted notices
-        # naming a specific water-quality failure. Dropping them would remove a
-        # live drinking-water warning on an assumption rather than on evidence.
-        # See notes/statuspage-methodology.md.
         #
         # `already_over` gates the pairing and the accrual below it alike, which
         # is why it is read once here rather than inside the second branch only.
@@ -1000,8 +971,8 @@ def resolve_case(row, lifts, now, shared_window=None, recurring=None):
             closed_by = in_force[-1][1]
         elif open_now and start < now and not already_over:
             # ongoing with no inferred end: runs from start until now, capped
-            end = min(now, start + cap)
-            capped = now > start + cap
+            end = charged_end(now, start)
+            capped = now > end
         else:
             # Closed with no usable end signal, or already over per the notice's
             # own text: a token that keeps its publication day on the bars. The
@@ -1040,6 +1011,10 @@ def resolve_case(row, lifts, now, shared_window=None, recurring=None):
             )
         if open_now and not observed_end and row["end_local_date"]:
             back = row["end_local_date"] + (f"T{row['end_local_time']}" if row["end_local_time"] else "")
+
+    # Owner's rule: a standing notice warns until the feed lifts it, however old
+    if open_now and row["work_category"] in LIFT_OF:
+        in_force = [(start, max(now, start))]
 
     return Case(
         row=row,
@@ -1398,7 +1373,9 @@ def event_record(ref, meta, intervals, now):
     counted = [(s, min(e, now)) for s, e in merge(meta["measured"]) if s < now]
     if meta["open"] and not any(s < now for s, _ in merged):
         record["ahead"] = 1
-    if counted and (meta["open"] or meta["confirmed"] or meta["scheduled"]):
+    # a standing health notice says "open since"; years of it in hours say nothing
+    standing = meta["open"] and meta["health"]
+    if counted and not standing and (meta["open"] or meta["confirmed"] or meta["scheduled"]):
         hours = sum((e - s).total_seconds() for s, e in counted) / 3600
         record["hours"] = round(hours, 1)
         span = (counted[-1][1] - counted[0][0]).total_seconds() / 3600

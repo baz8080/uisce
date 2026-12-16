@@ -296,6 +296,7 @@
     <p class="simply"><b>Simply put:</b> since 23 November 2026 the letters count every supply notice, planned works included; the entries before it describe figures this site no longer publishes.</p>
     <details class="method">
       <summary>Changes to how this site measures</summary>
+      <p><b>16 December 2026.</b> A boil-water or do-not-consume notice now stays up until Uisce Éireann lifts it, closes it or stops listing it. Until today this site stopped showing one 14 days after it was issued, on the view that an older one had probably been lifted unsaid. More than half of the lifted notices on record stood longer than that. Twelve warnings came back, the oldest from August 2022. No letter or typical time moved.</p>
       <p><b>16 December 2026.</b> When a boil-water or do-not-consume notice is lifted, Uisce Éireann usually rewrites the notice itself as the lift and leaves its date alone. This site read the rewritten notice as a lift with nothing to lift, so 40 notices had dropped out of its history and 5 more were shown ending the day they began, or with no end. They are back, each from its issue to the first check that found it lifted. No letter or typical time moved.</p>
       <p><b>23 November 2026.</b> Notices titled &ldquo;Under Investigation&rdquo; used to be shown as works. Each says Uisce Éireann is investigating reports of supply disruptions, which is a loss of supply whose cause is not yet known, so they are now outage notices: red on the bars, in the outage count and in the typical time. That added 847 notices to the 6,976 outage notices from May to October and raised the typical time in every one of those months, by 0.2 to 2.7 hours. About 200 of them are probably the same incident as an outage notice published beside them, and those are counted twice. The letters did not move: they already counted these notices.</p>
       <p><b>23 November 2026.</b> The letters used to count outage notices alone: bursts, interruptions and unplanned repairs. That left out about half of the notices that warn of a supply disruption, every planned shut-off among them. The letters now count every supply notice per 100&nbsp;km of water main, and the cut-offs moved with the count, from 1 to 5 up to 2 to 8. Every month was re-lettered: of the 156 county-months from May to October, 59 dropped a letter, 8 rose and 89 kept theirs.</p>
@@ -627,7 +628,7 @@ function townRows(countyData) {
       ${header("outages", "Outages", "Outage notices - sort by count")}
       <th title="Boil-water, do-not-drink and discolouration notices">Quality</th>
       <th title="Restrictions, low pressure and planned works">Works</th>
-      ${isLatest() ? '<th title="Notices Uisce Éireann still shows as open, less any whose own text already reports the works complete and any boil-water or do-not-drink notice closed by its lift or after 14 days with no lift">Open</th>' : ""}
+      ${isLatest() ? '<th title="Notices Uisce Éireann still shows as open, less any whose own text already reports the works complete and any boil-water or do-not-drink notice that has been lifted">Open</th>' : ""}
     </tr></thead>
     <tbody>${body}</tbody>
   </table></div>`;
@@ -666,8 +667,8 @@ function backText(back, now) {
 // The reading is Case.is_open's: a notice whose own text reports the works
 // complete is not listed, however long the feed goes on saying Open (a median
 // of three days, notes/statuspage-methodology.md, 2026-09-05), and nor is a
-// standing notice a lift or the 14-day cap has closed.
-const OPEN_NOTE = "Notices Uisce Éireann still shows as open right now, less any whose own text already reports the works complete and any boil-water or do-not-drink notice closed by its lift or after 14 days with no lift. Some are advance warning of planned works; a few were never taken down.";
+// standing notice a lift has closed.
+const OPEN_NOTE = "Notices Uisce Éireann still shows as open right now, less any whose own text already reports the works complete and any boil-water or do-not-drink notice that has been lifted. Some are advance warning of planned works; a few were never taken down.";
 
 function openSection(countyData) {
   if (!isLatest()) return "";
@@ -784,7 +785,7 @@ function endBadge(record, open) {
   if (record.confirmed) return `<span class="badge partial">partly confirmed - ${record.confirmed} of ${record.pins} notices reported complete</span>`;
   if (record.scheduled) return `<span class="badge sched">scheduled to end, but no completion reported</span>`;
   if (open) return record.ahead ? "" : `<span class="badge sched">still open - no end announced</span>`;
-  if (record.health) return `<span class="badge none" title="No lift was published for this notice. It counts as closed once Uisce Éireann stops listing it, or 14 days after it was issued if that comes first. It is counted as an incident.">no lift published</span>`;
+  if (record.health) return `<span class="badge none" title="No lift was published for this notice. It counts as closed because Uisce Éireann closed it or stopped listing it. It is counted as an incident.">no lift published</span>`;
   return `<span class="badge none" title="The notice was withdrawn without an update saying the works had finished, so there is no measured duration to report. It is still counted as a notice.">withdrawn without a completion update</span>`;
 }
 

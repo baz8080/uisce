@@ -80,7 +80,7 @@ What it did to the site, on the 2026-12-16-1816 release:
 - A notice whose every pin was retitled fell to the lift exclusion and left the history: **40 notices**, some in force for months (Courtbrack, 28 January to 13 November).
 - Where the feed left one pin as issued, or added a separate lift case carrying the issue's date, that pin paired to the lift's `start_date` and closed the day it opened, at 0.0 hours: Galtee, Glenary, Inishturk and Dunmore Glenamaddy. Emly's left-over pin showed no end.
 
-A standing notice was not touched by this, because the rewrite comes with the lift. But the replay shows how long they stand: **21 of the 37 boil notices ran past the 14 days** after which an unlifted one is dropped (median 15.5 days, longest 290), and 4 of the 6 do-not-consume notices. That is evidence against the staleness rule below, left for its own decision.
+A standing notice was not touched by this, because the rewrite comes with the lift. But the replay shows how long they stand: **21 of the 37 boil notices ran past the 14 days** after which an unlifted one is dropped (median 15.5 days, longest 290), and 4 of the 6 do-not-consume notices. That is evidence against the staleness rule below, and it changed it the same day: see "An unlifted notice stands until the feed lifts it".
 
 **Decision (Barry asked for the fix, 2026-12-16).** `cases.lifted_at` (schema v5) is stamped by `stamp_lifted_at` on the first build that finds a notice retitled as its lift, and cleared if it is issued again. `select_cases` reads a stamped case as the notice it was (`as_issued`), ending at the stamp. A lift case with no stamp is still no event, only a pairing signal, and `read_lift` dates it from `first_seen` where there is one.
 
@@ -94,7 +94,29 @@ Effect: 40 notices added and 5 corrected; 34 county-month quality counts and 52 
 
 **Reopen this if** the feed stops keeping the case id when it retitles a notice.
 
+## An unlifted notice stands until the feed lifts it (2026-12-16)
+
+**Simply put:** the site used to stop showing a boil or do-not-consume notice 14 days after it was issued, in case it had been lifted unsaid. Lifts are now visible and more than half the notices outlasted the 14 days, so the site was hiding live warnings. It no longer does.
+
+**Decision (Barry, 2026-12-16, issue #171).** A notice the feed has `Open` warns and is listed as open until the feed retitles it, its own text says it was lifted, a lift case pairs to it, or the feed closes or drops it. Both kinds follow one rule in `resolve_case`. This replaces the `exclude` outcome of 2026-07-18 and the close at 14 days of 2026-09-24.
+
+The evidence that answers the old numbers:
+
+- The rule rested on 221165, `Open` while its text said it was lifted. The extraction now reads that text, and `is_open` closes such a case whatever its age (Bansha, 240598, is another).
+- 21 of 37 lifted boil notices and 4 of 6 do-not-consume ones stood longer than 14 days.
+- None of the 12 notices it was hiding says in its own text that it was lifted.
+
+On release 2026-12-16-2106 those 12 return: Conna, Deelish/Ballinacourty, Galbally, Tipperary Town, Scrahan, Poulnagunogue, Carrignagower and Inisheer (boil); Knockeragh, Laragh Annamoe, Dursey Island and Whiddy Island (do not consume, the last open since August 2022). Open lists, `health_now` and `health_n` change in Cork, Galway, Tipperary, Waterford and Wicklow. Every letter, median and day bar is identical.
+
+- **What a notice charges is still capped at 14 days**, so a notice from before the last fortnight adds no quality event to this month's count while its warning stands.
+- **An open standing notice prints no hours**, only "open since": Whiddy Island's would read 37,942.
+- **Turned down:** a longer limit such as 300 days. It would drop the oldest on age alone, and nothing on file says those are over.
+
+**Reopen this if** a notice is found `Open` in the feed, with nothing in its text, after water.ie says it was lifted.
+
 ## Why unpaired notices can't simply accrue
+
+*Replaced 2026-12-16 by the section above; kept for the evidence it was decided on.*
 
 Before 2026-07-18 an unpaired open notice accrued from its start until now, capped at `CAP_DAYS`. That rests entirely on the feed's `status` field, which goes stale: 8 unpaired notices were older than the 14-day cap, and case **221165** had sat `Open` since 2025-11-13 while *its own description* said the notice had been lifted with immediate effect.
 
@@ -104,11 +126,10 @@ Accruing those stale notices fabricated roughly 37 merged days of quality time a
 
 ## The policy
 
-All of it lives in `boil_notice_fate()` in `site.py`, deliberately in one function, because this was previously smeared across three files (`pipeline.py` derived the category from the title, `build.py` nulled the duration, `site.py` held the fallback branch) and no one of them knew what the others assumed. Four outcomes:
+All of it lives in `boil_notice_fate()` in `site.py`, deliberately in one function, because this was previously smeared across three files (`pipeline.py` derived the category from the title, `build.py` nulled the duration, `site.py` held the fallback branch) and no one of them knew what the others assumed. Three outcomes:
 
-- **paired** — a matching lift exists; use it as the real end. Survives regardless of age: a real signal always beats the staleness rule.
-- **accrue** — no lift, younger than `CAP_DAYS`, still `Open`. Plausibly genuinely live; runs to now.
-- **exclude** — no lift, older than `CAP_DAYS`. The feed's `Open` is not credible; drop the case rather than invent downtime.
+- **paired** — a matching lift exists; use it as the real end.
+- **accrue** — no lift, still `Open`, and its text does not say it was lifted. Warns to now, and charges to `CAP_DAYS` at most. (Until 2026-12-16 one older than `CAP_DAYS` was dropped.)
 - **closed_no_signal** — closed with no lift; token 1-second footprint, as for any no-signal case, so its start day still colours.
 
 `IGNORE_BOIL_NOTICES` (default `False`) drops the class from the metrics entirely. This is a **defensible position, not a panic switch** — with 1 of 23 notices carrying a real end, what survives is a handful of events resting on a status flag we know goes stale. It is left off so genuinely-live notices still surface to users, which is arguably the class's main value: a current boil notice matters to a reader even if its duration is unmeasurable. Flip it if the class stays this thin as history grows.
