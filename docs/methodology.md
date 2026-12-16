@@ -47,10 +47,11 @@ of the month. It can change between updates with nothing new published, as older
 out of the 30 days. The cut-offs are whole numbers, chosen to be easy to read, and reviewed once
 a year. April 2026, which the site saw only from the 20th, has no letter.
 
-The letter counts notices, not their size or length. A burst on a village main and one on a city
-trunk main each count one, and so do a three-hour planned window and a burst that runs three
-days. How works are announced moves it too: a week of works published as a notice a day is seven
-notices, and the same week announced as one repeating window is one.
+A letter says how many notices there were, not how big or how long they were. A burst on a
+village main counts the same as one on a city trunk main, and a three-hour planned shut-off the
+same as a burst that leaves people without water for three days. It also depends on how Uisce
+Éireann announces works: a week of works announced with a new notice each day counts as seven,
+and the same week announced once, as a nightly window, counts as one.
 
 ## Which county a notice counts for
 
