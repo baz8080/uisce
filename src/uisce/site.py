@@ -23,6 +23,7 @@ collection began, with no letter either: see zone_data.
 Methodology and data findings are documented in notes/statuspage-methodology.md.
 """
 
+import argparse
 import calendar
 import csv
 import html
@@ -2908,7 +2909,7 @@ def select_cases(conn):
 # index.html gates the first paint: it inlines the first render's data and
 # data.js loads after it. The split of 2026-09-05 left both under 300 KB; the
 # warning is for the next growth.
-INITIAL_BUDGET = 512 * 1024
+INITIAL_BUDGET = 500 * 1024
 
 HISTORY_DIR = "h"
 COUNTY_SHARD_DIR = "t"
@@ -3383,7 +3384,14 @@ def zone_report(rows, zones):
     return f"Supply zones: {zoned:,} of {len(pins):,} distinct pins in a zone ({share:.1%})"
 
 
-def run():
+def run(argv=None):
+    parser = argparse.ArgumentParser(description="Build out/site/ from the DB.")
+    parser.add_argument(
+        "--fail-over-budget",
+        action="store_true",
+        help="exit 1 when the initial load is over INITIAL_BUDGET (the PR check; a deploy only warns)",
+    )
+    args = parser.parse_args(argv)
     towns = TownLookup.from_csv(SA_TOWNS_PATH)
     zones = ZoneLookup.from_geojson()
     rows, data_as_of = read_cases()
@@ -3415,10 +3423,11 @@ def run():
         f"  {2 * n_counties} shards {written['shards']:,} bytes over {written['n_areas']} areas "
         f"(one county's breakdown and one county's history, each loaded on demand)"
     )
-    if initial > INITIAL_BUDGET:
-        # GitHub Actions surfaces this line on the run; a deploy must not fail
-        # on growth alone
-        print(f"::warning::initial load {initial:,} bytes is over the {INITIAL_BUDGET:,} budget")
+    over_budget = initial > INITIAL_BUDGET
+    if over_budget:
+        # a deploy must not fail on growth alone, or stale data stays up; the PR check fails
+        level = "error" if args.fail_over_budget else "warning"
+        print(f"::{level}::initial load {initial:,} bytes is over the {INITIAL_BUDGET:,} budget")
     # the indexable surface, printed for the same reason: these pages exist to
     # be crawled, and one silently rendering empty is invisible from the field
     print(
@@ -3433,3 +3442,4 @@ def run():
         f"  {n_cells} zone cells {cell_bytes:,} bytes, largest {largest:,} "
         f"(one loaded when a reader asks for their zone)"
     )
+    return 1 if over_budget and args.fail_over_budget else 0

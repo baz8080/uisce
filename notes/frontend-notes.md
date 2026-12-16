@@ -490,6 +490,15 @@ Rejected: folding the breakdown into the history shard. It would have made one f
 request per county, but the county view would wait for 2.4 MB of history it does not read,
 and the area view would carry a breakdown it does not read either.
 
+**Amended 2026-12-16: a PR fails over the budget, a deploy still warns.** House sites rule 7
+sets the budget at 500 KB (500 × 1024 bytes) and asks PR checks to fail over it, built with
+current data; Barry carried it here in house-style-rollout#11. `INITIAL_BUDGET` is 500 KB, and
+CI's `page-weight` job, on a ready PR, downloads the published DB and runs
+`uisce-site --fail-over-budget`, which prints `::error::` and exits 1 when over. The Pages
+deploy runs without the flag and keeps the warning, for the reason above. On the 2026-12-16
+release the initial load is 322.2 KB (index.html 103.1 KB, data.js 219.1 KB) and a build
+takes about 15 s.
+
 ## The day list and "so far" read the charged span - 2026-09-24
 
 **Simply put:** tapping a day in a county's bar lists the notices on that day, and an open notice's "so far" shows hours that have actually passed rather than hours that were planned. Both were wrong for notices whose interval did not start on the day they were published.
