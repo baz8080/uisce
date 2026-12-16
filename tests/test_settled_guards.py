@@ -134,29 +134,32 @@ def test_the_printed_grade_legend_matches_count_grade():
     assert float(cut) == SUPPLY_CUTS[-1] and count_grade(float(cut)) == "F"
 
 
-class TestInitialBudgetWarnsNeverFails:
-    """INITIAL_BUDGET is warned, never failed (frontend-notes.md, "The county's
-    own data left data.js", 2026-09-05)."""
+class TestInitialBudget:
+    """frontend-notes.md, "The county's own data left data.js" (amended 2026-12-16)."""
 
-    def test_the_budget_is_512_kb(self):
-        assert site.INITIAL_BUDGET == 512 * 1024
+    def test_the_budget_is_500_kb(self):
+        assert site.INITIAL_BUDGET == 500 * 1024
 
-    def _run(self, tmp_path, monkeypatch, initial):
+    def _run(self, tmp_path, monkeypatch, initial, argv=()):
         monkeypatch.setattr(site.TownLookup, "from_csv", lambda *a: TOWNS)
         monkeypatch.setattr(site, "read_cases", lambda: ([_case()], NOW))
         monkeypatch.setattr(site, "SITE_DIR", tmp_path)
         monkeypatch.setattr(statusui, "size_report", lambda *a, **k: (initial, "report"))
-        site.run()
+        return site.run(list(argv))
 
-    def test_an_over_budget_initial_load_is_warned_and_the_build_completes(self, tmp_path, monkeypatch, capsys):
-        self._run(tmp_path, monkeypatch, site.INITIAL_BUDGET + 1)
+    def test_an_over_budget_deploy_is_warned_and_the_build_completes(self, tmp_path, monkeypatch, capsys):
+        assert self._run(tmp_path, monkeypatch, site.INITIAL_BUDGET + 1) == 0
         out = capsys.readouterr().out
         assert f"::warning::initial load {site.INITIAL_BUDGET + 1:,} bytes" in out
         assert (tmp_path / "index.html").exists()
 
-    def test_an_initial_load_at_the_budget_is_not_warned(self, tmp_path, monkeypatch, capsys):
-        self._run(tmp_path, monkeypatch, site.INITIAL_BUDGET)
-        assert "::warning::initial load" not in capsys.readouterr().out
+    def test_an_over_budget_pr_check_fails(self, tmp_path, monkeypatch, capsys):
+        assert self._run(tmp_path, monkeypatch, site.INITIAL_BUDGET + 1, ["--fail-over-budget"]) == 1
+        assert f"::error::initial load {site.INITIAL_BUDGET + 1:,} bytes" in capsys.readouterr().out
+
+    def test_an_initial_load_at_the_budget_passes_the_pr_check_unwarned(self, tmp_path, monkeypatch, capsys):
+        assert self._run(tmp_path, monkeypatch, site.INITIAL_BUDGET, ["--fail-over-budget"]) == 0
+        assert "initial load" not in capsys.readouterr().out
 
 
 @pytest.fixture(scope="module")

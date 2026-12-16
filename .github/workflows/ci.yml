@@ -57,3 +57,14 @@ jobs:
 
       - name: Test
         run: uv run pytest
+
+      # the deploy only warns (frontend-notes.md, "The county's own data left data.js")
+      - name: Download the published DB
+        if: github.event_name == 'pull_request'
+        run: scripts/fetch-db.sh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build the site within the page-weight budget
+        if: github.event_name == 'pull_request'
+        run: uv run uisce-site --fail-over-budget
