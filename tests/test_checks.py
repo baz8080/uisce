@@ -3,7 +3,7 @@ import sqlite3
 import subprocess
 from pathlib import Path
 
-from uisce.checks import band_finding, vanished_finding
+from uisce.checks import band_finding, torn_findings, vanished_finding
 
 SCRIPT = Path(__file__).parent.parent / "scripts" / "open-check-issues.sh"
 THIS_BUILD = "2026-12-01T16:30:00+00:00"
@@ -118,3 +118,18 @@ class TestOpeningIssues:
     def test_no_finding_calls_nothing(self, tmp_path):
         out, calls = self._run(tmp_path, [])
         assert "no data check tripped" in out and calls == []
+
+
+class TestTornFinding:
+    def test_each_torn_line_is_raised_by_its_number(self, tmp_path):
+        log = tmp_path / "inferred.jsonl"
+        log.write_text('{"case_id": 1}\n{"case_id": 2, "no\n{"case_id": 3}\n{"case')
+        assert [finding.title for finding in torn_findings(log)] == [
+            "Data check: line 2 of the extraction log is torn",
+            "Data check: line 4 of the extraction log is torn",
+        ]
+
+    def test_a_whole_log_raises_nothing(self, tmp_path):
+        log = tmp_path / "inferred.jsonl"
+        log.write_text('{"case_id": 1}\n')
+        assert torn_findings(log) == []

@@ -298,13 +298,12 @@ class TestRun:
         out = capsys.readouterr().out
         assert "::warning::1 case(s) have a newest record" in out and out.count(": 1\n")
 
-    def test_a_torn_last_line_does_not_stop_the_build(self, tmp_path, monkeypatch, capsys):
+    def test_a_torn_last_line_does_not_stop_the_build(self, tmp_path, monkeypatch):
         db, jsonl = self._wire(tmp_path, monkeypatch, SCHEDULED, [self._record()])
         with open(jsonl, "a") as log:
             log.write('{"case_id": 1, "end_sou')
         build.run()
         assert self._published(db) == [("2026-09-22T20:00:00+00:00", "scheduled_end_with_time", "18:15")]
-        assert "skipped 1 torn line(s), first at line 2" in capsys.readouterr().out
 
     def test_an_unreadable_record_superseded_by_a_readable_one_is_not_warned(self, tmp_path, monkeypatch, capsys):
         self._wire(

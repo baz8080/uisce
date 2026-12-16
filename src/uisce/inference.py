@@ -170,10 +170,9 @@ def record_state(record):
     return (record["description_hash"], record.get("prompt_version"), record.get("model"))
 
 
-def read_log(path):
-    """Every record in the extraction log. A line that does not parse is a write torn
-    by a run that stopped part way, and is skipped with a warning rather than
-    stopping every reader after it."""
+def parse_log(path):
+    """(records, numbers of the lines that do not parse). A line that does not parse
+    was torn by a run that stopped part way."""
     records, torn = [], []
     with open(path) as log:
         for number, line in enumerate(log, 1):
@@ -183,8 +182,13 @@ def read_log(path):
                 records.append(json.loads(line))
             except json.JSONDecodeError:
                 torn.append(number)
-    if torn:
-        print(f"::warning::{path}: skipped {len(torn)} torn line(s), first at line {torn[0]}")
+    return records, torn
+
+
+def read_log(path):
+    """Every whole record: a torn line is skipped rather than stop every reader after
+    it, and uisce-check raises it as an issue."""
+    records, _ = parse_log(path)
     return records
 
 
@@ -378,9 +382,8 @@ def run(argv=None):
     left_for_llm = 0
     failed = 0
 
-    torn_tail = ends_mid_line(JSONL_PATH)
     with open(JSONL_PATH, "a") as out:
-        if torn_tail:
+        if ends_mid_line(JSONL_PATH):
             # end the torn record so the first new one is not glued onto it
             out.write("\n")
         for i, case in enumerate(cases):

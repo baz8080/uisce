@@ -398,6 +398,8 @@ An issue is not re-opened: the script skips a title that any issue, open or clos
 
 Rejected: a `::warning::` in the Actions log (owner, 2026-11-23: a line in a log is missed); failing the build, which would hold back a good release for something that wants a look and no more; "none while one is open", which lets a second purge hide behind an unread first.
 
+**A torn line in the extraction log (2026-12-16).** A run that stops part way (the model run on the runner at its deadline, a run stopped by hand) can leave half a record as the last line of `data/inferred_end_times.jsonl`, and every reader parsed every line, so one such line failed every data build after it. `read_log` now skips a line that does not parse, and `uisce-infer` ends a torn tail with a newline before appending so the next record is not glued onto it. The fragment stays, since the log is never rewritten, so `uisce-check` raises one issue per torn line, titled by its line number. A `::warning::` from the reader was tried first and replaced by the issue for the reason above, and because a fragment that never leaves would print it on every build.
+
 ### A feature with no pin (2026-09-24)
 
 ArcGIS omits `geometry` for a null shape, or writes an empty point as `"NaN"`, and one such

@@ -327,14 +327,13 @@ class TestHybridRun:
         self._wire(tmp_path, monkeypatch, [(1, "2026-05-18T08:00:00+00:00", self.TEMPLATED)])
         assert inference.run([]) == 0
 
-    def test_a_run_after_a_torn_write_starts_its_record_on_a_line_of_its_own(self, tmp_path, monkeypatch, capsys):
+    def test_a_run_after_a_torn_write_starts_its_record_on_a_line_of_its_own(self, tmp_path, monkeypatch):
         jsonl = self._wire(tmp_path, monkeypatch, [(1, "2026-05-18T08:00:00+00:00", self.TEMPLATED)])
         jsonl.write_text('{"case_id": 1, "no')
         assert inference.run([]) == 0
         torn, written = jsonl.read_text().splitlines()
         assert torn == '{"case_id": 1, "no'
         assert json.loads(written)["case_id"] == 1
-        assert "skipped 1 torn line(s), first at line 1" in capsys.readouterr().out
 
     def test_multi_pin_dedupe_still_extracts_once(self, tmp_path, monkeypatch):
         jsonl = self._wire(
@@ -512,17 +511,12 @@ def test_a_malformed_record_already_written_is_inferred_again(tmp_path):
 
 
 class TestReadLog:
-    def test_a_torn_line_is_skipped_wherever_it_falls(self, tmp_path, capsys):
+    def test_a_torn_line_is_skipped_wherever_it_falls(self, tmp_path):
         log = tmp_path / "inferred.jsonl"
-        log.write_text('{"case_id": 1}\n{"case_id": 2, "no\n{"case_id": 3}\n{"case_id": 4, "n')
-        assert [r["case_id"] for r in inference.read_log(log)] == [1, 3]
-        assert "skipped 2 torn line(s), first at line 2" in capsys.readouterr().out
-
-    def test_a_whole_log_reads_without_a_warning(self, tmp_path, capsys):
-        log = tmp_path / "inferred.jsonl"
-        log.write_text('{"case_id": 1}\n\n{"case_id": 2}\n')
-        assert [r["case_id"] for r in inference.read_log(log)] == [1, 2]
-        assert capsys.readouterr().out == ""
+        log.write_text('{"case_id": 1}\n{"case_id": 2, "no\n\n{"case_id": 3}\n{"case_id": 4, "n')
+        records, torn = inference.parse_log(log)
+        assert [r["case_id"] for r in records] == [1, 3]
+        assert torn == [2, 5]
 
     def test_only_a_log_without_its_last_newline_ends_mid_line(self, tmp_path):
         log = tmp_path / "inferred.jsonl"
