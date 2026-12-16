@@ -4,7 +4,7 @@ Notes on data quality issues discovered while building the duration-inference pi
 
 ## `cases.start_date` / `cases.end_date` are not trustworthy duration signals
 
-**Simply put:** the feed's start and end dates are stamped by its software when a notice is posted or edited, not when water was lost or restored. The site reads its times from the notice text instead.
+**In short:** the feed's start and end dates are stamped by its software when a notice is posted or edited, not when water was lost or restored. The site reads its times from the notice text instead.
 
 These are the raw `STARTDATE`/`ENDDATE` fields from the ArcGIS source feed. Investigated whether `end_date - start_date` could be used as a cheap alternative (or cross-check) to the LLM-derived duration in `inferred_cases`. Verdict: no. Across the 4,295 cases in `out/uisce.db` (2026-06-30 snapshot) with both fields populated:
 
@@ -79,7 +79,7 @@ So neither population gains. **The toggle is dropped** — not on cherry-picking
 
 ### Measured 2026-07-20: ends preceding publication are 532 cases, not ~19 — and `start_date` is re-stamped in place
 
-**Simply put:** the feed sometimes rewrites a notice's start date after the event, so a few hundred notices look as if they ended before they began. Those get no length at all. Two obvious rescues, the earliest start ever seen and the works window the text names, were tried and both give a wrong number, so the gap stays.
+**In short:** the feed sometimes rewrites a notice's start date after the event, so a few hundred notices look as if they ended before they began. Those get no length at all. Two obvious rescues, the earliest start ever seen and the works window the text names, were tried and both give a wrong number, so the gap stays.
 
 `build.py` nulls a computed span when the extracted end precedes `start_date`. The edge-cases section above recorded this as "~19 cases" on the pv1 corpus; on the current corpus (8,074 inferred) it is **532 cases, 6.6%** — 314 `scheduled_end_with_time`, 218 `completion_update`. Spot-checks across the magnitude range confirm the extractions are right: the text really does state an end before the publication timestamp.
 
@@ -104,7 +104,7 @@ So the spans stay NULL.
 
 ## Scheduled vs actual end: the second signal is real and cheap (probed 2026-07-20)
 
-**Simply put:** most "works are now complete" updates still carry the originally planned end underneath, so the site could one day say how often Uisce Éireann beats its own estimate. It was probed, not built: a simple pattern match says about seven in ten run late, but nothing has checked that number by hand.
+**In short:** most "works are now complete" updates still carry the originally planned end underneath, so the site could one day say how often Uisce Éireann beats its own estimate. It was probed, not built: a simple pattern match says about seven in ten run late, but nothing has checked that number by hand.
 
 An earlier session concluded that extracting scheduled-vs-actual "probably would not materially change things". **That was answering the wrong question** and is superseded here.
 
@@ -134,7 +134,7 @@ A crude regex probe (`until <time> on <date>`, no LLM spend at all) parsed 4,342
 
 ### A start typed into the wrong millennium (2026-10-04)
 
-**Simply put:** one notice was typed with the year 0206. It made an 1,820-year span, a page dated "Aug 0206", and a notice that fell in no month. Any start before the year 2000 is now ignored wherever a start is read; the other guards considered either missed it or caught real notices.
+**In short:** one notice was typed with the year 0206. It made an 1,820-year span, a page dated "Aug 0206", and a notice that fell in no month. Any start before the year 2000 is now ignored wherever a start is read; the other guards considered either missed it or caught real notices.
 
 Case 241224 (`WEX00118070`, "Burst Water Main - Wexford") carries `start_date` and `first_start_date` of `0206-08-10T10:15:00+00:00`: a hand-typed start (round `10:15:00`, where the feed's own stamps carry seconds) with the year's digits transposed. Its sibling pins 241225 and 241230 start 2026-08-10 08:51 and 09:12, all three were first seen 2026-08-10 12:01 and all three carry a completion update at 11:45 that day. Nothing checked the year, so on the 2026-10-04 release:
 
@@ -183,7 +183,7 @@ One real-world event is often published as several map pins sharing a `reference
 
 ## `work_category` and `work_type` derivation from title categories
 
-**Simply put:** every notice title is "Kind of work - County", so the kind of work comes from the title, not from reading the text. For bursts, failures and new connections the title also settles whether the work was planned, and overrides the feed's own planned/unplanned flag, which is missing on most notices.
+**In short:** every notice title is "Kind of work - County", so the kind of work comes from the title, not from reading the text. For bursts, failures and new connections the title also settles whether the work was planned, and overrides the feed's own planned/unplanned flag, which is missing on most notices.
 
 Titles are rigidly structured as `"Category – County"` (dash inconsistently a hyphen or en-dash, spacing messy). A single mechanism, `CATEGORY_RULES` in `src/uisce/pipeline.py`, normalises the category part to a stable `work_category` slug and attaches a `work_type` policy (26 categories as of 2026-07; that list is the source of truth). `work_category` is a pure deterministic normalisation of an existing column, so it lives in `cases`, not `inferred_cases`; a title matching no rule gets a NULL `work_category`.
 
@@ -216,7 +216,7 @@ The other two were plain missing variants and were added: `Mains Flushing Works`
 
 ## Recurring windows were charged as continuous outages (found 2026-08-01)
 
-**Simply put:** some notices describe works that repeat each night for weeks. The site counts the hours inside the windows, and lends a window reported by one notice of an event to its siblings that reported none.
+**In short:** some notices describe works that repeat each night for weeks. The site counts the hours inside the windows, and lends a window reported by one notice of an event to its siblings that reported none.
 
 147 of 9,183 notices (1.6%) describe a window that *repeats* over a date range — "Works are now scheduled to take place daily from 10pm until 7am, from 9 July to 27 July". Until prompt v3 the pipeline had nowhere to put that, so it charged the whole range as one continuous block.
 
@@ -259,7 +259,7 @@ One reading decides both, `_read_window`, rather than the vote keeping its own l
 
 ## The notice title is not a reliable severity signal (found 2026-08-02)
 
-**Simply put:** the warnings inside a notice ("may cause supply disruptions", "allow 3-4 hours") appear on every kind of notice, so they say nothing about how bad it is. The one phrase that does carry meaning is "may cause low pressure", and Uisce Éireann also uses two different titles for the same nightly restriction.
+**In short:** the warnings inside a notice ("may cause supply disruptions", "allow 3-4 hours") appear on every kind of notice, so they say nothing about how bad it is. The one phrase that does carry meaning is "may cause low pressure", and Uisce Éireann also uses two different titles for the same nightly restriction.
 
 Prompted by a sniff test on the national top ten of the day: its largest event looked wrong. Investigating it turned up two things, and the language analysis is worth keeping because it rules out the obvious reading.
 
@@ -285,7 +285,7 @@ Consequence: **the feed is a complete archive of cases but a pure snapshot of st
 
 ## `closed_at` is a floor: short-lived cases are never observed open
 
-**Simply put:** the site only learns a notice has closed by looking and finding it no longer open. A notice that opens and closes between two looks is never seen open, so counts of closures always run low. Building more often helped a little; the rest of the gap is Uisce Éireann marking notices closed about three days after the works finished, which no schedule can fix.
+**In short:** the site only learns a notice has closed by looking and finding it no longer open. A notice that opens and closes between two looks is never seen open, so counts of closures always run low. Building more often helped a little; the rest of the gap is Uisce Éireann marking notices closed about three days after the works finished, which no schedule can fix.
 
 Measured 2026-07-21 by replaying the 10 published snapshots (2026-06-30 → 2026-07-20): of the 2,224 cases that first appeared after the earliest snapshot, **256 (12%) were never seen `Open` in any snapshot** — created and closed inside a single gap between builds. No transition exists for those, so they can neither be replayed nor caught live.
 
@@ -339,7 +339,7 @@ third build.
 
 ## The feed purged 9,052 cases on 2026-08-10, and cases that vanish while Open are stamped (2026-09-05)
 
-**Simply put:** the feed sometimes drops notices without ever closing them. The site stamps when it last saw each one, and treats a notice that disappeared while open as closed with no end.
+**In short:** the feed sometimes drops notices without ever closing them. The site stamps when it last saw each one, and treats a notice that disappeared while open as closed with no end.
 
 The "nothing has been deleted since collection began" finding of 2026-07-16 (above) no longer
 holds. On the 2026-09-04 release, `last_seen` falls on exactly three days: 3,044 cases on
@@ -387,7 +387,7 @@ ascending fails the build rather than skip or repeat rows.
 
 ### The build raises an issue for a purge, and for an odd month (2026-11-23)
 
-**Simply put:** when the feed drops a lot of cases at once, or a month's national count lands outside its usual range, the data build opens a GitHub issue saying what happened and what to look at. Each occurrence is raised once.
+**In short:** when the feed drops a lot of cases at once, or a month's national count lands outside its usual range, the data build opens a GitHub issue saying what happened and what to look at. Each occurrence is raised once.
 
 The 2026-08-10 purge was found a month late because its only trace was a line in a build log. `uv run uisce-check` (`checks.py`) is the last step of the data build and writes a finding for each of two conditions; `scripts/open-check-issues.sh` opens an issue for each, labelled `data-check` and assigned to the repository's owner.
 
@@ -490,7 +490,7 @@ The exclusion decision stands anyway, for the reason the re-measured section abo
 
 ### Amended 2026-11-23: an investigation is an outage notice, and still is not paired
 
-**Simply put:** a notice saying Uisce Éireann is investigating reports of lost supply is a report of lost supply, so it now counts as an outage: red on the bars, in the outage count and in the typical time. It added 847 outage notices to 6,976 and raised the typical time in every month.
+**In short:** a notice saying Uisce Éireann is investigating reports of lost supply is a report of lost supply, so it now counts as an outage: red on the bars, in the outage count and in the typical time. It added 847 outage notices to 6,976 and raised the typical time in every month.
 
 "Leave them" above rested on investigations feeding no published number. Two things changed that on 2026-11-23. The letter began counting every supply notice, so an investigation counted, as unplanned; and it was still drawn as works, blue on the bars and "Works" on the pills, which is the display disagreeing with the arithmetic. Every one of the 947 investigation pins from May to October says "We are investigating reports of supply disruptions"; none is exploratory (owner, 2026-11-23: investigations follow reported issues). `classify` now puts the `investigation` category with the unplanned repairs (`REPORTED_CATS`): an outage unless the feed marks it Planned, which none is.
 

@@ -1,6 +1,6 @@
 # Population data sources
 
-**Simply put:** the Census Small Area is the smallest patch the CSO publishes a population for. Each one comes with its centre point and the town or electoral division it belongs to, so a notice pin can be placed by its nearest Small Area without any map polygons.
+**In short:** the Census Small Area is the smallest patch the CSO publishes a population for. Each one comes with its centre point and the town or electoral division it belongs to, so a notice pin can be placed by its nearest Small Area without any map polygons.
 
 The open datasets behind the committed lookup `uisce-site` depends on: `data/sa_towns.csv`, each Small Area's centroid, Census population and the named area it belongs to, used to place a pin and to print an area's population. See [statuspage-methodology.md](statuspage-methodology.md) for what it feeds. Everything here is free, keyless, and unthrottled. `uisce-fetch-towns` (src/uisce/towns.py) automates the joins and needs re-running only if the CSO revises the geography.
 

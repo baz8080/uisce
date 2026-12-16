@@ -1,6 +1,6 @@
 # Rules vs LLM for end-time extraction
 
-**Simply put:** most notices follow a template, so a set of text rules reads the end time for about 93% of them in under a second; the language model handles the rest.
+**In short:** most notices follow a template, so a set of text rules reads the end time for about 93% of them in under a second; the language model handles the rest.
 
 **2026-08-21.** Question: how much of `uisce-infer`'s LLM work is actually language
 understanding, and how much is template filling a regex could do on a CPU? Answer:
@@ -176,7 +176,7 @@ Where the JSONL lives was the real question — esb and lifts keep collected dat
 
 ## rules-v2: midnight, tanker hours, bilingual completions (2026-09-24)
 
-**Simply put:** "until midnight on the 11th" can mean the start or the end of that day. The rules now read it as the end of the day when the works started that day, as the start when the notice says "12am on the 22nd" after a start the day before, and give up otherwise. An "until" about a water tanker is not the works' end, and an English completion under an Irish one is read.
+**In short:** "until midnight on the 11th" can mean the start or the end of that day. The rules now read it as the end of the day when the works started that day, as the start when the notice says "12am on the 22nd" after a start the day before, and give up otherwise. An "until" about a water tanker is not the works' end, and an English completion under an Irish one is read.
 
 A review of the 2026-09-23 release found three wrong readings in rules-v1, each emitting or
 withholding an answer the site then published. All three are fixed in `rules-v2`, with a
@@ -339,7 +339,7 @@ own selection instead of re-implementing it. It no longer counts "open" by the f
 
 ## rules-v3: headers without asterisks, a stray "am", tanker hours, the standard window (2026-12-15)
 
-**Simply put:** in late September the feed began writing its update header without the
+**In short:** in late September the feed began writing its update header without the
 asterisks around it, and the rules, which looked for the asterisks, stopped reading a tenth of
 October's completions. rules-v3 reads the bare header, and three more shapes that had been
 waiting on the model: a 24-hour time with "am" after it, a works end beside a tanker's hours,
@@ -459,7 +459,7 @@ under an update. That last group is 1.2% of the corpus, between 0.7% and 1.7% of
 
 ## The model's queue is only what needs a reader (2026-12-15)
 
-**Simply put:** after rules-v3 the model was still being sent 1,077 kinds of notice, and
+**In short:** after rules-v3 the model was still being sent 1,077 kinds of notice, and
 only 296 of them hold anything to read. 624 are "we are investigating" texts with no time,
 no date and no word an end could be stated with, and 157 are lift notices the site ignores.
 The rules now answer the first group "no end stated" and the second is never queued, so what
@@ -541,7 +541,7 @@ after the rest is pushed. A dry run against `origin/main` on 2026-12-15 took 6 m
 
 ## The model runs in the data build (2026-12-15)
 
-**Simply put:** the notices the rules cannot read used to wait until someone ran the model
+**In short:** the notices the rules cannot read used to wait until someone ran the model
 on the Mac, and the last wait was 22 days. The data build now reads them itself, on the
 runner's CPU, with the same model file, for up to 30 minutes a build. The first notice of
 a build takes 6.5 to 8.5 minutes and each one after it about 2, so a build should read a

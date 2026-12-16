@@ -6,7 +6,7 @@ with what uisce adds in [../docs/code-style.md](../docs/code-style.md).
 
 ## The house style (2026-12-15)
 
-**Simply put:** the style rules, ruff settings and review skills are now one copy shared with
+**In short:** the style rules, ruff settings and review skills are now one copy shared with
 Barry's other repos, synced into `.house/` from baz8080/baz8080-house-style and checked by
 `.house/verify.py`. Lines went from 100 to 120 columns, and ruff gained the B, C4 and UP rules.
 
@@ -21,7 +21,7 @@ Barry's other repos, synced into `.house/` from baz8080/baz8080-house-style and 
 
 ## The first cleanup (2026-12-11)
 
-**Simply put:** the code was reformatted once, a check now refuses new short names on the lines
+**In short:** the code was reformatted once, a check now refuses new short names on the lines
 a branch changes, the short names already there were renamed, and the two longest functions
 were split. None of it changed what the site publishes: a site built from the 2026-12-11
 release with the clock frozen and `PYTHONHASHSEED=0` is byte-identical before and after, all

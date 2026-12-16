@@ -1,6 +1,6 @@
 # How it works
 
-**Simply put:** a script downloads every notice Uisce Éireann has published into a database, twice a day, and keeps the ones the feed later drops. A second script reads each notice's text for when the works ended. A third turns the database into a static website: a letter per county per month for supply notices per 100 km of water main, the typical time to "works complete", day bars, and a page for every county and town.
+**In short:** a script downloads every notice Uisce Éireann has published into a database, twice a day, and keeps the ones the feed later drops. A second script reads each notice's text for when the works ended. A third turns the database into a static website: a letter per county per month for supply notices per 100 km of water main, the typical time to "works complete", day bars, and a page for every county and town.
 
 A map of the moving parts, for picking the project back up after a while away. **Structure only**: every measurement and every *why* lives in the other notes, linked from here and indexed in [README.md](README.md). If a number appears in this file, it is wrong; go and read the note.
 

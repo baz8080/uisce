@@ -16,7 +16,7 @@ scripts/fetch-db.sh
 
 ## The mirror image: CI outruns inference, and the un-inferred backlog is almost all *open* cases
 
-**Simply put:** CI downloads new notices twice a day and runs the text rules, but cannot run the language model, so the notices the rules cannot read have no end time until someone runs the model by hand. Those are mostly the newest open notices, which is where a missing end shows most. And a gap in the database table does not mean the model has not run: the JSONL file is the truth, and the table is rebuilt from it.
+**In short:** CI downloads new notices twice a day and runs the text rules, but cannot run the language model, so the notices the rules cannot read have no end time until someone runs the model by hand. Those are mostly the newest open notices, which is where a missing end shows most. And a gap in the database table does not mean the model has not run: the JSONL file is the truth, and the table is rebuilt from it.
 
 The section above covers the DB being older than the inference run, which fails loudly. The reverse — the DB being *newer* — fails silently, and it distorts the status site.
 
