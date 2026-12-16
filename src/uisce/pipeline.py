@@ -191,7 +191,7 @@ def feed_count(session):
 
 
 @contextmanager
-def _cases_table(db_path):
+def cases_table(db_path):
     """(read-only connection, cases columns), or (None, set()) while db_path holds
     no cases table (geocode_all can create the file before create_db has run)."""
     if not db_path.exists():
@@ -207,7 +207,7 @@ def _cases_table(db_path):
 
 def unvanished_cases(db_path=DB_PATH):
     """Rows store_cases would stamp vanished if the download held none of them."""
-    with _cases_table(db_path) as (conn, columns):
+    with cases_table(db_path) as (conn, columns):
         if conn is None:
             return 0
         live = " WHERE vanished_at IS NULL" if "vanished_at" in columns else ""
@@ -351,7 +351,7 @@ def restore_pins(cases, db_path=DB_PATH):
     if not missing:
         return cases, []
     stored = {}
-    with _cases_table(db_path) as (conn, _):
+    with cases_table(db_path) as (conn, _):
         if conn is not None:
             marks = ", ".join("?" * len(missing))
             rows = conn.execute(
@@ -908,11 +908,11 @@ def stamp_lifted_at(conn):
         rule = classify_category(title)
         if rule is None:
             continue
-        if rule.slug not in LIFT_CATEGORIES:
-            if lifted_at:
-                updates.append((None, case_id))
-        elif previous in LIFT_OF:
+        is_lift = rule.slug in LIFT_CATEGORIES
+        if is_lift and previous in LIFT_OF:
             updates.append((last_seen, case_id))
+        elif lifted_at and not is_lift:
+            updates.append((None, case_id))
     conn.executemany("UPDATE cases SET lifted_at = ? WHERE id = ?", updates)
     return sum(1 for lifted_at, _ in updates if lifted_at)
 
@@ -921,15 +921,11 @@ def backfill_lifted_at(conn, path=LIFTED_AT_PATH):
     """Fill lifted_at for the lifts made before the column existed, replayed
     from the published releases by uisce-replay-lifted-at."""
     with open(path, newline="") as file:
-        replayed = {int(row["id"]): row["lifted_at"] for row in csv.DictReader(file)}
-    unstamped = conn.execute("SELECT id, work_category FROM cases WHERE lifted_at IS NULL").fetchall()
-    updates = [
-        (replayed[case_id], case_id)
-        for case_id, category in unstamped
-        if case_id in replayed and category in LIFT_CATEGORIES
-    ]
-    conn.executemany("UPDATE cases SET lifted_at = ? WHERE id = ?", updates)
-    return len(updates)
+        replayed = [(row["lifted_at"], int(row["id"]), *LIFT_CATEGORIES) for row in csv.DictReader(file)]
+    cursor = conn.executemany(
+        "UPDATE cases SET lifted_at = ? WHERE id = ? AND lifted_at IS NULL AND work_category IN (?, ?)", replayed
+    )
+    return cursor.rowcount
 
 
 def backfill_work_category(conn):

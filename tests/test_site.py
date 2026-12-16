@@ -3868,7 +3868,7 @@ class TestDisplayCopy:
 
     def test_a_lifted_health_notice_says_lifted_not_completed(self):
         badge = _app_fn("endBadge")
-        assert badge.index("notice lifted") < badge.index("completion confirmed")
+        assert badge.index("partly lifted") < badge.index("notice lifted") < badge.index("completion confirmed")
 
     def test_a_notice_with_no_end_is_still_counted(self):
         badge = _app_fn("endBadge")

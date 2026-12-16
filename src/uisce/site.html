@@ -778,6 +778,7 @@ function countyShardBody(name) {
 // count, not a boolean — and saying "confirmed" off a single pin out of 18 would
 // present a schedule as a measurement, which is the one thing this page must not do.
 function endBadge(record, open) {
+  if (record.health && record.confirmed && open) return `<span class="badge partial">partly lifted - ${record.confirmed} of ${record.pins} notices</span>`;
   if (record.health && record.confirmed) return `<span class="badge confirmed">notice lifted</span>`;
   if (record.confirmed && !record.scheduled) return `<span class="badge confirmed">completion confirmed</span>`;
   if (record.confirmed) return `<span class="badge partial">partly confirmed - ${record.confirmed} of ${record.pins} notices reported complete</span>`;

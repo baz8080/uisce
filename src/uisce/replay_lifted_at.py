@@ -11,19 +11,18 @@ The snapshots are downloaded as replay_closed_at.py says.
 
 import argparse
 import csv
-import sqlite3
 from pathlib import Path
 
 from uisce.config import LIFT_CATEGORIES, LIFT_OF, LIFTED_AT_PATH
-from uisce.pipeline import classify_category
+from uisce.pipeline import cases_table, classify_category
 from uisce.replay_closed_at import snapshot_files
 
 
 def standing_notices(tag, path):
     """(when the snapshot last read the feed, {case id: category}), boil and
     do-not-consume notices and their lifts only."""
-    with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as conn:
-        columns = {column[1] for column in conn.execute("PRAGMA table_info(cases)")}
+    standing = LIFT_CATEGORIES | LIFT_OF.keys()
+    with cases_table(path) as (conn, columns):
         if "last_seen" in columns:
             (read_at,) = conn.execute("SELECT MAX(last_seen) FROM cases").fetchone()
         else:
@@ -31,9 +30,8 @@ def standing_notices(tag, path):
             # never before an issue of that day
             read_at = f"{tag[:10]}T23:59:59+00:00"
         titles = conn.execute("SELECT id, title FROM cases WHERE title IS NOT NULL").fetchall()
-    categories = {case_id: rule.slug for case_id, title in titles if (rule := classify_category(title))}
-    standing = LIFT_CATEGORIES | LIFT_OF.keys()
-    return read_at, {case_id: slug for case_id, slug in categories.items() if slug in standing}
+    categories = ((case_id, classify_category(title)) for case_id, title in titles)
+    return read_at, {case_id: rule.slug for case_id, rule in categories if rule and rule.slug in standing}
 
 
 def replay(snapshots):

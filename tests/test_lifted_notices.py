@@ -6,43 +6,33 @@ from datetime import UTC, datetime
 
 import pytest
 from conftest import case_record, make_cases_table
-from conftest import site_case as _case
-from test_site import TOWNS
+from test_site import NOW, TOWNS
+from test_site import _open as open_case
 
 from uisce import pipeline
+from uisce.build import create_table
 from uisce.replay_lifted_at import replay, run
-from uisce.site import as_issued, build_site, collect_lifts, read_lift
+from uisce.site import as_issued, build_site, collect_lifts, read_lift, select_cases
 
 ISSUED = "Boil Water Notice - Carlow"
 LIFTED = "Lifting of The Boil Water Notice - Carlow"
 ISSUED_AT = "2026-05-01T09:00:00+00:00"
 LIFTED_AT = "2026-05-08T18:00:00+00:00"
-NOW = datetime(2026, 5, 10, tzinfo=UTC)
 
 
 def _retitled(**overrides):
     base = {
         "work_category": "boil_notice_lifted",
         "title": LIFTED,
-        "status": "Open",
         "start_date": ISSUED_AT,
         "lifted_at": LIFTED_AT,
         "location": "Ardfinnan PWS",
-        "end_source": "lifted_immediate",
-        "end_local_date": None,
-        "end_local_time": None,
-        "notice_to_end_seconds": None,
     }
-    return _case(**(base | overrides))
+    return open_case(**(base | overrides))
 
 
 def _standing(**overrides):
-    return _retitled(
-        **(
-            {"work_category": "boil_notice_issued", "title": ISSUED, "lifted_at": None, "end_source": "not_found"}
-            | overrides
-        )
-    )
+    return _retitled(**({"work_category": "boil_notice_issued", "title": ISSUED, "lifted_at": None} | overrides))
 
 
 def _event(rows, now=NOW):
@@ -121,6 +111,26 @@ class TestTheStamp:
         self._build(conn, LIFTED, "t2")
         assert self._build(conn, ISSUED, "t3") is None
         assert self._build(conn, LIFTED, "t4") == "t4"
+
+    def test_two_builds_hand_the_site_the_notice_without_the_lifts_extraction(self, tmp_path):
+        db = tmp_path / "uisce.db"
+        with sqlite3.connect(db) as conn:
+            make_cases_table(conn)
+            conn.execute(f"PRAGMA user_version = {pipeline.SCHEMA_VERSION}")
+        for title, now in ((ISSUED, "t1"), (LIFTED, LIFTED_AT)):
+            record = case_record(id=1, title=title, status="Open", start_date=ISSUED_AT, county="Carlow")
+            with sqlite3.connect(db) as conn:
+                pipeline.store_cases(conn, [record], now)
+            pipeline.backfill(db)
+        with sqlite3.connect(db) as conn:
+            create_table(conn)
+            conn.execute(
+                "INSERT INTO inferred_cases (case_id, end_description_hash, end_model, end_prompt_version,"
+                " end_source, end_inferred_at) VALUES (1, '', 'rules', 1, 'lifted_immediate', '')"
+            )
+            (row,) = select_cases(conn)
+        assert (row["work_category"], row["title"]) == ("boil_notice_issued", ISSUED)
+        assert (row["lifted_at"], row["end_source"]) == (LIFTED_AT, None)
 
     def test_a_case_first_seen_as_a_lift_is_not_stamped(self):
         assert self._build(self._db(), LIFTED, "t1") is None

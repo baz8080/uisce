@@ -42,10 +42,8 @@ def describes_recurrence(description):
 # See notes/statuspage-methodology.md.
 OBSERVED_END_SOURCES = {"completion_update"}
 
-# The lift category that ends each kind of standing notice. The feed usually
-# retitles the notice itself as its lift and keeps its start_date
-# (cases.lifted_at); sometimes the lift is a separate case, paired by scheme
-# within the matching kind only.
+# The lift category that ends each kind of standing notice: the feed retitles the
+# notice itself (cases.lifted_at) or, less often, publishes a separate lift case.
 LIFT_OF = {
     "boil_notice_issued": "boil_notice_lifted",
     "consumption_notice_issued": "consumption_notice_lifted",

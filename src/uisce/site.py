@@ -322,8 +322,8 @@ def boil_notice_fate(row, lifts, now):
     # resolve_case, and the asymmetry is deliberate rather than missed: it can
     # only fire on a case carrying an extracted end, and this class never has
     # one — end_source was `not_found` for all 35 on file at 2026-08-18, and
-    # structurally so, because the end is published as a different case rather
-    # than in this notice's text. Adding the guard would mean a fourth outcome
+    # structurally so, because the lift replaces this notice's text or is a
+    # case of its own. Adding the guard would mean a fourth outcome
     # to protect against zero cases. If a prompt version ever starts extracting
     # ends here, add it then.
     pairing = lift_pairing(row, lifts, start)
@@ -393,17 +393,11 @@ def charged_end(end, start):
 
 
 def as_issued(row):
-    """The notice a retitled lift was before the feed edited it: its own title and
-    category, and nothing extracted from the lift's text."""
+    """The notice a retitled lift was before the feed edited it."""
     title = re.sub(r"^\s*lifting of (the )?", "", row["title"] or "", flags=re.I)
     return dict(row) | {
         "title": title,
-        "work_category": ISSUE_OF.get(row["work_category"], row["work_category"]),
-        "end_source": None,
-        "end_local_date": None,
-        "end_local_time": None,
-        "notice_to_end_seconds": None,
-        "end_recurrence": None,
+        "work_category": ISSUE_OF[row["work_category"]],
     }
 
 
@@ -415,13 +409,8 @@ class Lift(NamedTuple):
 
 
 def read_lift(row):
-    """The Lift a row records, or None.
-
-    One a build watched happen is dated by the build, and an issue after it is a
-    new notice. A separate lift case often carries the start_date of the issue it
-    lifts, so its first sighting is used. first_seen is NULL on the oldest cases:
-    those have only their publication, which can precede the issue by a day.
-    """
+    """The Lift a row records, or None. A separate lift case often carries its
+    issue's start_date, so it is dated by its first sighting where there is one."""
     scheme = norm_scheme(row["location"])
     if row["lifted_at"]:
         return Lift(scheme, parse_dt(row["lifted_at"]))
@@ -442,8 +431,7 @@ def collect_lifts(rows):
     lifts = defaultdict(list)
     for row in rows:
         if (lift := read_lift(row)) is not None:
-            # a retitled notice reads as issued here, and its stamp still lifts
-            # the pins of the same event the feed left as issued
+            # a retitled notice reads as issued, and still lifts its left-over pins
             category = LIFT_OF.get(row["work_category"], row["work_category"])
             lifts[(row["county"], category)].append(lift)
     return lifts
@@ -984,9 +972,8 @@ def resolve_case(row, lifts, now, shared_window=None, recurring=None):
             if has_end:
                 closed_by = in_force[-1][1]
     elif not has_end:
-        # A do-not-consume notice cannot state its own end either — the lift is a
-        # separate case, exactly as for a boil notice — so pairing one is strictly
-        # more information than running to the cap.
+        # A do-not-consume notice cannot state its own end either, so pairing a
+        # lift is strictly more information than running to the cap.
         #
         # The staleness *exclusion* boil notices take is deliberately NOT applied
         # here. The case that justified it (221165) sat 'Open' while its own text
@@ -2947,7 +2934,8 @@ def select_cases(conn):
                i.end_local_date, i.end_local_time,
                i.end_recurrence, i.end_window_open, i.end_window_close, i.end_window_first_date
         FROM cases c
-        LEFT JOIN inferred_cases i ON i.case_id = c.id
+        -- on a retitled notice the extraction read the lift's text, not the notice's
+        LEFT JOIN inferred_cases i ON i.case_id = c.id AND c.lifted_at IS NULL
         WHERE c.county IS NOT NULL AND c.start_date IS NOT NULL
         """
     ).fetchall()
