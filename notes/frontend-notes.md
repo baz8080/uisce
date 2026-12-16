@@ -606,7 +606,7 @@ stalls past the loader's 10s timer (the callback's render, from a click as well 
 
 **Not fixed.** Tapping a day in the county bar loads the history shard for its list, and the
 list pushing the tiles down moved them 0.1492 at 412 (0.0328 at 1366) on 3g: those are
-existing nodes, so it counts. It is in roadmap.md.
+existing nodes, so it counts. It is [#158](https://github.com/baz8080/uisce/issues/158).
 
 
 ## Long static lists skip what is off screen - 2026-10-02
