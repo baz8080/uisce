@@ -1,6 +1,6 @@
 # Boil notices
 
-**Simply put:** a boil-water notice never says when it ended. When it is lifted, the feed usually rewrites the notice itself as "Lifting of Boil Water Notice" and leaves its date alone, so the only record of when that happened is the build that first saw it. The site stamps that build and shows the notice from its issue to its lift.
+**In short:** a boil-water notice never says when it ended. When it is lifted, Uisce Éireann usually edits the original notice to say so, and leaves its date as it was. So the only way to know when it was lifted is to see when the change first appeared. The site checks twice a day, records the first check that saw the lift, and shows the notice from the day it was issued to that check.
 
 The sections down to "The feed retitles the notice as its own lift" are the July and September readings, which took lifts for separate cases. That section corrects them.
 
@@ -71,7 +71,7 @@ code for that class is currently exercised by tests alone.
 
 ## The feed retitles the notice as its own lift (2026-12-16)
 
-**Simply put:** nearly every lift is the original notice, edited. Walking all 242 published releases found 128 pins, 43 notices, that one release shows as issued and a later one as lifted, under the same case id and with the same `start_date`. The site had lost 40 of them and misdated 5 notices.
+**In short:** almost every lift is the original notice, edited. The site keeps a copy of its database from every build, 242 in all. In those copies, 43 notices show up as issued in one and as lifted in a later one, under the same id. The site had lost 40 of them, and had the wrong dates on 5 more.
 
 The section above concluded that the lifts with no issue on file were notices the feed never published. It published them, then edited them, and a single release cannot show that. The half of lifts whose stated issue date equals their `start_date` (the "lag 0" group below) are these.
 
@@ -96,7 +96,7 @@ Effect: 40 notices added and 5 corrected; 34 county-month quality counts and 52 
 
 ## An unlifted notice stands until the feed lifts it (2026-12-16)
 
-**Simply put:** the site used to stop showing a boil or do-not-consume notice 14 days after it was issued, in case it had been lifted unsaid. Lifts are now visible and more than half the notices outlasted the 14 days, so the site was hiding live warnings. It no longer does.
+**In short:** the site used to stop showing a boil-water or do-not-consume notice 14 days after it was issued, in case it had been lifted without anyone saying so. Now that the site can see lifts, it found that more than half of these notices lasted longer than 14 days. So it was hiding warnings that were still in force. It no longer does.
 
 **Decision (Barry, 2026-12-16, issue #171).** A notice the feed has `Open` warns and is listed as open until the feed retitles it, its own text says it was lifted, a lift case pairs to it, or the feed closes or drops it. Both kinds follow one rule in `resolve_case`. This replaces the `exclude` outcome of 2026-07-18 and the close at 14 days of 2026-09-24.
 

@@ -1,6 +1,6 @@
 # Water supply SLA benchmarks
 
-**Simply put:** regulators measure the minutes a property is without water. This site cannot: it only sees published notices. So its letters count notices per 100 km of main, the unit the water industry counts main breaks in, and its time figure is notice to "works complete". Neither is comparable to a regulator's figure.
+**In short:** water regulators measure how many minutes each home is without water. This site can't do that, because it only sees published notices. So it counts notices per 100 km of water main instead, the same way the water industry counts burst mains. The site's time figure runs from a notice going up to "works complete". Neither figure can be compared with a regulator's.
 
 Documented service levels for municipal water supply in nearby jurisdictions, researched July 2026 when the status site's A-F grades were first calibrated (see [statuspage-methodology.md](statuspage-methodology.md)). Headline: real SLAs exist and are strikingly tight, but they measure something different from what this project can measure, so they inform the framing rather than the thresholds.
 

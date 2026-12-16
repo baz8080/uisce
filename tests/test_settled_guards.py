@@ -7,6 +7,7 @@ import math
 import posixpath
 import re
 import sqlite3
+from pathlib import Path
 
 import pytest
 import statusui
@@ -118,6 +119,25 @@ class TestShortDownloadNeverReachesTheDb:
         assert created == [[]]
 
 
+METHOD_DOC = Path(__file__).resolve().parents[1] / "docs" / "methodology.md"
+
+
+def test_the_method_page_states_the_cuts_count_grade_uses():
+    """The method left the site for docs/methodology.md, where nothing else checks it."""
+    rows = [f"| {letter} | fewer than {cut:g} |" for letter, cut in zip("ABCDE", SUPPLY_CUTS, strict=True)]
+    rows.append(f"| F | {SUPPLY_CUTS[-1]:g} or more |")
+    lines = METHOD_DOC.read_text().splitlines()
+    assert [row for row in rows if row not in lines] == []
+
+
+def test_the_site_links_the_method_page_and_its_headings():
+    links = re.findall(r"github\.com/baz8080/uisce/blob/main/([\w/.-]+\.md)(?:#([\w-]+))?", APP)
+    assert links and {path for path, _ in links} == {"docs/methodology.md"}
+    headings = re.findall(r"^#+ (.+)$", METHOD_DOC.read_text(), re.M)
+    anchors = {re.sub(r"[^\w -]", "", heading.lower()).replace(" ", "-") for heading in headings}
+    assert [anchor for _, anchor in links if anchor and anchor not in anchors] == []
+
+
 def test_the_printed_grade_legend_matches_count_grade():
     legend = re.search(r'<ul class="grades">(.*?)</ul>', site.SITE_HTML.read_text(), re.S)
     items = re.findall(
@@ -197,6 +217,11 @@ class TestOneNamePerThing:
         for page, text in pages.items():
             [href] = re.findall(r'href="([./]*privacy\.html)"', self._markup(text))
             assert posixpath.normpath(posixpath.join(posixpath.dirname(page), href)) == "privacy.html", page
+
+    def test_no_page_opens_a_passage_with_a_summary_label(self, pages):
+        """CLAUDE.md: a sentence that needs "In short" is too long for where it stands."""
+        labelled = [p for p, text in pages.items() if re.search(r"Simply put|In short", text, re.I)]
+        assert labelled == []
 
     def test_no_page_puts_the_directory_in_ireland(self, pages):
         assert [p for p, text in pages.items() if "in Ireland" in text] == []

@@ -3845,7 +3845,7 @@ class TestDisplayCopy:
     def test_the_open_column_counts_what_the_open_list_does(self):
         """The number under it is Case.is_open's, not the feed's status."""
         title = re.search(r'<th title="([^"]*)">Open</th>', APP).group(1)
-        assert "own text already reports the works complete" in title
+        assert "update says the works are complete is left out" in title
         assert "notice that has been lifted" in title
         assert title in re.search(r'const OPEN_NOTE = "([^"]*)"', APP).group(1).replace(" right now", "")
 

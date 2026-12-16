@@ -268,11 +268,10 @@ class TestThePages:
         assert "About one person in five is on a group or private scheme" in outside
         assert '<a href="a/carlow/testtown.html">Testtown</a>' in outside
 
-    def test_the_index_says_what_lies_outside_and_links_the_directory(self, tmp_path):
+    def test_the_index_links_the_directory(self, tmp_path):
         _write_zoned(tmp_path)
         page = (tmp_path / "index.html").read_text()
         assert '<a href="zones.html" style="color:inherit">Every supply zone</a>' in page
-        assert "About one person in five is on a group or private scheme" in page
 
     def test_the_sitemap_carries_the_zone_pages(self, tmp_path):
         sizes = _write_zoned(tmp_path)
