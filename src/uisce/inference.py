@@ -170,6 +170,32 @@ def record_state(record):
     return (record["description_hash"], record.get("prompt_version"), record.get("model"))
 
 
+def read_log(path):
+    """Every record in the extraction log. A line that does not parse is a write torn
+    by a run that stopped part way, and is skipped with a warning rather than
+    stopping every reader after it."""
+    records, torn = [], []
+    with open(path) as log:
+        for number, line in enumerate(log, 1):
+            if not line.strip():
+                continue
+            try:
+                records.append(json.loads(line))
+            except json.JSONDecodeError:
+                torn.append(number)
+    if torn:
+        print(f"::warning::{path}: skipped {len(torn)} torn line(s), first at line {torn[0]}")
+    return records
+
+
+def ends_mid_line(path):
+    if not path.exists() or path.stat().st_size == 0:
+        return False
+    with open(path, "rb") as log:
+        log.seek(-1, 2)
+        return log.read(1) != b"\n"
+
+
 def readable_latest(records):
     """({case_id: its latest readable record}, [unreadable records newer than
     that]). The one reading of the JSONL that inference, build.py and the shadow
@@ -201,8 +227,7 @@ def get_last_hash_by_case_id(jsonl_path):
     whose newest record build.py cannot read is left out, so it is redone."""
     if not jsonl_path.exists():
         return {}
-    with open(jsonl_path) as jsonl:
-        return current_states(*readable_latest(json.loads(line) for line in jsonl if line.strip()))
+    return current_states(*readable_latest(read_log(jsonl_path)))
 
 
 def is_current(state, description):
@@ -353,7 +378,11 @@ def run(argv=None):
     left_for_llm = 0
     failed = 0
 
+    torn_tail = ends_mid_line(JSONL_PATH)
     with open(JSONL_PATH, "a") as out:
+        if torn_tail:
+            # end the torn record so the first new one is not glued onto it
+            out.write("\n")
         for i, case in enumerate(cases):
             try:
                 description_hash = hash_description(case["description"])
@@ -386,7 +415,7 @@ def run(argv=None):
                     model=model,
                 )
 
-                out.write(json.dumps(record) + "\n")
+                out.write(json.dumps(record, sort_keys=True) + "\n")
                 out.flush()
                 if i % 5 == 0:
                     print(f"{i}/{len(cases)} done")
