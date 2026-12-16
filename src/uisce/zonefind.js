@@ -1,5 +1,7 @@
 // "Which supply zone am I in?": the reader's position, tested in the browser against
-// the boundaries the build tests pins against. The position is never sent anywhere.
+// the boundaries the build tests pins against. The point is never sent, but the
+// half-degree cell around it is fetched (zs/<i>_<j>.js), so the host's logs can place
+// the reader in a square of about 55 km north to south by 35 km east to west.
 (function () {
   const button = document.getElementById("where");
   const out = document.getElementById("whereOut");
