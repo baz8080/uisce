@@ -970,4 +970,3 @@ The footer credit becomes `Source code · Privacy · not affiliated with Uisce �
 page, the shape esb's footer has, and `TestOneNamePerThing` checks both the credit and that each
 page's privacy link resolves. The page is in the sitemap. A shared template in statusui
 (baz8080/statusui#34) would replace this file if it lands.
-

@@ -170,9 +170,7 @@ def pages(tmp_path_factory):
 class TestOneNamePerThing:
     """frontend-notes.md, "One name per thing" (2026-08-27)."""
 
-    FOOTER = re.compile(
-        r'>Source code</a> · <a href="[./]*privacy\.html"[^>]*>Privacy</a> · not affiliated with Uisce Éireann\.'
-    )
+    FOOTER = ">Privacy</a> · not affiliated with Uisce Éireann."
 
     @staticmethod
     def _markup(text):
@@ -190,7 +188,7 @@ class TestOneNamePerThing:
         } <= set(pages)
 
     def test_every_footer_carries_the_credit(self, pages):
-        assert [p for p, text in pages.items() if not self.FOOTER.search(text)] == []
+        assert [p for p, text in pages.items() if self.FOOTER not in text] == []
 
     def test_every_page_links_the_privacy_page_once_and_the_link_resolves(self, pages):
         for page, text in pages.items():

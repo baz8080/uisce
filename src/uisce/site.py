@@ -2998,6 +2998,7 @@ def write_site(site, site_dir, towns=None):
     _write_index(site_dir, site, first, zones)
     sizes = _write_feeds(site_dir, site, feed)
     shard_bytes, county_shard_bytes = _write_shards(site_dir, site, history, county_data)
+    (site_dir / "privacy.html").write_text(page_html(PRIVACY_HTML, {"CANONICAL": f"{BASE_URL}/privacy.html"}))
 
     # The directory. Substituted rather than copied, unlike index.html: the rows
     # are the page, and generating them into a template keeps the markup and CSS
@@ -3006,7 +3007,6 @@ def write_site(site, site_dir, towns=None):
     n_area_pages = area_bytes = n_zone_pages = zone_bytes = 0
     zone_cells_written = (0, 0, 0)
     pages = ["", "areas.html", "privacy.html"]
-    (site_dir / "privacy.html").write_text(page_html(PRIVACY_HTML, {"CANONICAL": f"{BASE_URL}/privacy.html"}))
     if towns is not None:
         search_bytes = _write_search(site_dir, site, towns, history, zones, area_zones)
         index, index_bytes = _write_area_index(site_dir, history, towns)
