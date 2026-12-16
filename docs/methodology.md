@@ -42,7 +42,7 @@ Supply notices published per 100 km of water main in the month:
 | E | fewer than 8 |
 | F | 8 or more |
 
-The month under way is graded on the last 30 days, so a letter does not reset to A on the first
+The current month is graded on the last 30 days, so a letter does not reset to A on the first
 of the month. It can change between updates with nothing new published, as older notices drop
 out of the 30 days. The cut-offs are whole numbers, chosen to be easy to read, and reviewed once
 a year. April 2026, which the site saw only from the 20th, has no letter.
