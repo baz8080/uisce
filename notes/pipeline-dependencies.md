@@ -47,7 +47,7 @@ Related but distinct (fixed 2026-07-20): open cases whose *extracted* end was nu
 
 **Update, 2026-12-15: the backlog is what needs a reader.** The rules answer a text that states no end, and lift notices are never selected ([rules-vs-llm-end-times.md](rules-vs-llm-end-times.md), "The model's queue is only what needs a reader"), so the never-inferred count is 20 to 50 notices a month, and `scripts/infer-residue.sh` is the whole manual run.
 
-**Update, 2026-12-15: the build runs the model too.** The residue no longer waits for a person: the data build reads a few notices a build on the runner's CPU, 2 and 6 in its two trial runs ([rules-vs-llm-end-times.md](rules-vs-llm-end-times.md), "The model runs in the data build"). The decision above is closed for the steady state; a backlog larger than that still takes `scripts/infer-residue.sh`.
+**Update, 2026-12-15: the build runs the model too.** The residue no longer waits for a person: the data build should read a dozen or so notices a build on the runner's CPU ([rules-vs-llm-end-times.md](rules-vs-llm-end-times.md), "The model runs in the data build"). The decision above is closed for the steady state; a backlog larger than that still takes `scripts/infer-residue.sh`.
 
 ## The site build is independent of the data build (2026-08-21)
 

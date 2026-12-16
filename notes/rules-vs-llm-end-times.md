@@ -543,16 +543,16 @@ after the rest is pushed. A dry run against `origin/main` on 2026-12-15 took 6 m
 
 **Simply put:** the notices the rules cannot read used to wait until someone ran the model
 on the Mac, and the last wait was 22 days. The data build now reads them itself, on the
-runner's CPU, with the same model file, for up to 15 minutes a build. In its two trial runs that was 2 notices and 6, depending on the runner it was given,
-against one or two arriving a day.
-On a trial of 24 notices it gave the published answer on 24 of 24.
+runner's CPU, with the same model file, for up to 30 minutes a build. The first notice of
+a build takes 6.5 to 8.5 minutes and each one after it about 2, so a build should read a
+dozen or so (not yet measured at 30). On a trial of 24 notices it gave the published answer on 24 of 24.
 
 ### What runs
 
-After the rules step, `scripts/infer-on-runner.sh 15`. It asks `uisce-infer --count` what
+After the rules step, `scripts/infer-on-runner.sh 30`. It asks `uisce-infer --count` what
 waits and stops there when nothing does, downloading nothing. Otherwise it downloads
 llama.cpp b12110 and the model file, checks each against a pinned sha256, serves the model
-on the port `uisce-infer` already uses, and runs `uisce-infer` until 15 minutes have passed
+on the port `uisce-infer` already uses, and runs `uisce-infer` until 30 minutes have passed
 since the script began. The build then goes on as it did, and its one commit carries both
 halves.
 
@@ -571,9 +571,10 @@ would read about 14.
 
 ### What it settles
 
-- **The cut is the clock, not a count.** Fifteen minutes for the script, downloads
-  included, in a step limited to 17 and a job limited to 25 (it was 20) whose other steps
-  take one to two. A count would be ten notices on one runner and an hour on another.
+- **The cut is the clock, not a count.** Thirty minutes for the script, downloads
+  included, in a step limited to 32 and a job limited to 40 whose other steps take one to
+  two. It was 15, 17 and 25 until 2026-12-16: see "Fifteen minutes was too few" below. A
+  count would be ten notices on one runner and an hour on another.
 - **It cannot fail the build.** The step is `continue-on-error`: a failed download, a
   checksum that does not match, a server that does not come up or a failed notice all
   leave the build to publish what it has. Each answer is written as it is made, so the cut
@@ -583,15 +584,40 @@ would read about 14.
   (`main` there was re-uploaded on 2026-07-20 and is another file), under the same prompt,
   and it gave the same answers. A name per runtime would make every record of the other
   one stale.
-- **The request timeout went from 120 s to 600 s.** The first call took 159 s on one
-  runner and over 300 s on another; at 300 s the second run threw its first five minutes
-  away.
+- **The request timeout went from 120 s to 600 s, then to 900 s.** The first call took
+  159 s on one runner and over 300 s on another; at 300 s the second run threw its first
+  five minutes away. In production it has taken up to 515 s, which left 600 s no margin.
 - **`scripts/infer-residue.sh` stays**, for a backlog too large to wait out: the 33
   waiting today, or the one a new prompt version makes.
 
+### Fifteen minutes was too few (2026-12-16)
+
+The first six builds on `main`, each cut at 15 minutes:
+
+| build (UTC) | runner | waiting | first notice | read |
+|---|---|---|---|---|
+| 15 Dec 22:22 | EPYC 7763 | 33 | 7 min 52 s | 4 |
+| 16 Dec 00:35 | Xeon 8573C | 29 | 6 min 22 s | 6 |
+| 16 Dec 02:57 | EPYC 9V74 | 23 | 8 min 33 s | 4 |
+| 16 Dec 07:43 | EPYC 7763 | 19 | 8 min 28 s | 3 |
+| 16 Dec 17:59 | EPYC 7763 | 20 | 8 min 35 s | 3 |
+| 16 Dec 20:50 | Xeon 8573C | 17 | 6 min 28 s | 8 |
+
+The limit had been sized on the first trial's 159 s for the first notice. In production it
+takes 6.5 to 8.5 minutes, more than half of the 15, and a notice after it 1.5 to 2 minutes
+(3 to 4 for the two over 4,000 characters). Four new ones arrived in one build, so a build
+with no backlog at all needs about 15 minutes. The cold start is paid once, so the second
+15 minutes should read about three times what the first do. Waiting and read are counted in
+pins; pins of one event share one answer. The timings are from `inferred_at` in the
+committed records: the step's own output was lost at the cut, being buffered, and is now
+written unbuffered.
+
+Not tried: fewer threads. The server runs four on what are two physical cores, and that
+may be what the cold start costs; it needs a trial run to say.
+
 ### What it costs
 
-A build with a notice waiting runs up to 15 minutes longer and downloads 7 GB from Hugging
+A build with a notice waiting runs up to 30 minutes longer and downloads 7 GB from Hugging
 Face; a build with none is unchanged. The repo is public, so the minutes are not metered.
 
 ### Rejected
