@@ -28,6 +28,7 @@ from uisce.site import (
     build_site,
     case_ref,
     collect_lifts,
+    count_grade,
     counted_county,
     event_windows,
     km_apart,
@@ -98,10 +99,6 @@ def supply_events(rows, now, zones=None, zone_rows=()):
         for key, event in held.items()
         if event["sev"] != "quality"
     }
-
-
-def letter(rate, cuts=SUPPLY_CUTS):
-    return "ABCDEF"[sum(rate >= cut for cut in cuts)]
 
 
 def month_of(event):
@@ -199,7 +196,7 @@ def run(argv=None):
 
     km = county_mains_km(zone_rows)
     rates = {k: counties[k[0]]["months"][k[1]]["supply_per_100km"] for k in published}
-    letters = {k: letter(rate, cuts) for k, rate in rates.items()}
+    letters = {k: count_grade(rate, cuts) for k, rate in rates.items()}
     total = sum(published.values())
     planned = sum(counties[c]["months"][month_key]["planned"] for c, month_key in published)
 
@@ -251,7 +248,7 @@ def run(argv=None):
     outages = {k for k, e in events.items() if e.sev == "outage" and not e.investigation}
     paired = near_another(events, investigations, outages, PAIR_KM, PAIR_DAYS)
     without = monthly_counts(events, months, skip=paired)
-    moved = sum(letter(round(100.0 * without[k] / km[k[0]], 2), cuts) != letters[k] for k in published)
+    moved = sum(count_grade(round(100.0 * without[k] / km[k[0]], 2), cuts) != letters[k] for k in published)
     print(
         f"\nInvestigations {len(investigations):,}; with another outage notice within "
         f"{PAIR_KM:g} km and {PAIR_DAYS} days {len(paired):,}; "

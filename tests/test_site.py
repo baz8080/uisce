@@ -276,6 +276,11 @@ class TestCountGrade:
         assert count_grade(0) == "A"
         assert count_grade(11.46) == "F"
 
+    def test_other_cuts_give_one_more_letter_than_cuts(self):
+        assert count_grade(5.5) == "D"
+        assert count_grade(5.5, (2, 3, 4, 5, 6)) == "E"
+        assert [count_grade(rate, (1, 5)) for rate in (0.5, 1, 5, 99)] == list("ABCC")
+
 
 class TestIntervals:
     def test_merge_joins_overlaps(self):

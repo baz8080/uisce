@@ -34,6 +34,7 @@ import statistics
 from collections import Counter, defaultdict
 from datetime import UTC, date, datetime, time, timedelta
 from pathlib import Path
+from string import ascii_uppercase
 from typing import NamedTuple
 from urllib.parse import quote
 from xml.sax.saxutils import escape as xml_escape
@@ -486,11 +487,9 @@ def overlaps(intervals, lo, hi):
 SUPPLY_CUTS = (2.0, 3.0, 4.0, 6.0, 8.0)
 
 
-def count_grade(per_100km):
-    for letter, cut in zip("ABCDE", SUPPLY_CUTS, strict=True):
-        if per_100km < cut:
-            return letter
-    return "F"
+def count_grade(per_100km, cuts=SUPPLY_CUTS):
+    """A below the first cut, then a letter further on for each cut reached."""
+    return ascii_uppercase[sum(per_100km >= cut for cut in cuts)]
 
 
 class TownLookup:
