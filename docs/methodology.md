@@ -86,8 +86,8 @@ A notice counts as closed on the day its own update reports the works complete. 
 says so counts as closed the first time a twice-daily check finds it gone, so those dates run
 late and the lists of what closed in a month are minimums.
 
-A boil-water or do-not-drink notice closes when it is lifted, or after 14 days if no lift is
-published.
+A boil-water or do-not-drink notice stays open until Uisce Éireann lifts it, closes it or stops
+listing it.
 
 ## The ! beside a letter
 
@@ -112,6 +112,12 @@ or private scheme instead, which no zone covers. A notice is listed on a zone's 
 its pins falls inside the zone, so a notice pinned in two zones is listed on both.
 
 ## Changes to how the site measures
+
+**16 December 2026.** A boil-water or do-not-consume notice now stays up until Uisce Éireann
+lifts it, closes it or stops listing it. Until then the site stopped showing one 14 days after it
+was issued, on the view that an older one had probably been lifted unsaid. More than half of the
+lifted notices on record stood longer than that. Twelve warnings came back, the oldest from
+August 2022. No letter or typical time moved.
 
 **16 December 2026.** When a boil-water or do-not-consume notice is lifted, Uisce Éireann usually
 rewrites the notice itself as the lift and leaves its date alone. The site read the rewritten

@@ -571,7 +571,7 @@ function townRows(countyData) {
       ${header("outages", "Outages", "Outage notices - sort by count")}
       <th title="Boil-water, do-not-drink and discolouration notices">Quality</th>
       <th title="Restrictions, low pressure and planned works">Works</th>
-      ${isLatest() ? '<th title="Notices Uisce Éireann still lists as open, less any whose own update already says the works are complete. A boil-water or do-not-drink notice closes when lifted, or after 14 days with no lift.">Open</th>' : ""}
+      ${isLatest() ? '<th title="Notices Uisce Éireann still lists as open, less any whose own update already says the works are complete and any boil-water or do-not-drink notice that has been lifted">Open</th>' : ""}
     </tr></thead>
     <tbody>${body}</tbody>
   </table></div>`;
@@ -610,8 +610,8 @@ function backText(back, now) {
 // The reading is Case.is_open's: a notice whose own text reports the works
 // complete is not listed, however long the feed goes on saying Open (a median
 // of three days, notes/statuspage-methodology.md, 2026-09-05), and nor is a
-// standing notice a lift or the 14-day cap has closed.
-const OPEN_NOTE = "Notices Uisce Éireann still lists as open right now, less any whose own update already says the works are complete. A boil-water or do-not-drink notice closes when lifted, or after 14 days with no lift. Some are advance warning of planned works; a few were never taken down.";
+// standing notice a lift has closed.
+const OPEN_NOTE = "Notices Uisce Éireann still lists as open right now, less any whose own update already says the works are complete and any boil-water or do-not-drink notice that has been lifted. Some are advance warning of planned works; a few were never taken down.";
 
 function openSection(countyData) {
   if (!isLatest()) return "";
@@ -723,7 +723,7 @@ function endBadge(record, open) {
   if (record.confirmed) return `<span class="badge partial">partly confirmed - ${record.confirmed} of ${record.pins} notices reported complete</span>`;
   if (record.scheduled) return `<span class="badge sched">scheduled to end, but no completion reported</span>`;
   if (open) return record.ahead ? "" : `<span class="badge sched">still open - no end announced</span>`;
-  if (record.health) return `<span class="badge none" title="No lift was published for this notice. It counts as closed once Uisce Éireann stops listing it, or 14 days after it was issued if that comes first. It is counted as an incident.">no lift published</span>`;
+  if (record.health) return `<span class="badge none" title="No lift was published for this notice. It counts as closed because Uisce Éireann closed it or stopped listing it. It is counted as an incident.">no lift published</span>`;
   return `<span class="badge none" title="The notice was withdrawn without an update saying the works had finished, so there is no measured duration to report. It is still counted as a notice.">withdrawn without a completion update</span>`;
 }
 
