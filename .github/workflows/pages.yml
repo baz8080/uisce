@@ -33,7 +33,7 @@ jobs:
       contents: write
     outputs:
       statusui: ${{ steps.statusui.outcome }}
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
 
@@ -45,15 +45,22 @@ jobs:
           prune-cache: true
 
       # A pin that can't move must not hold up the data: the build goes on with the
-      # old one, and the last job turns the run red.
+      # old one, and the last job turns the run red. First, because it also brings
+      # the checkout up to main.
       - name: Take the newest statusui
         id: statusui
         if: github.ref == 'refs/heads/main'
         continue-on-error: true
-        timeout-minutes: 5
-        uses: baz8080/statusui/.github/actions/take-statusui@main
-        with:
-          test: uv run pytest -q
+        timeout-minutes: 8
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git clone -q --depth 1 https://github.com/baz8080/statusui "$RUNNER_TEMP/statusui"
+          "$RUNNER_TEMP/statusui/scripts/take-statusui.sh" '
+            scripts/fetch-db.sh
+            uv run pytest -q
+            uv run uisce-site
+          '
 
       - name: Install dependencies
         run: uv sync --locked
