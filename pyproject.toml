@@ -37,7 +37,7 @@ uisce-replay-lifted-at = "uisce.replay_lifted_at:run"
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
-# Pinned to a commit in uv.lock; ../statusui/rollout.sh moves the pin.
+# Pinned to a commit in uv.lock; the Build site workflow moves the pin.
 [tool.uv.sources]
 statusui = { git = "https://github.com/baz8080/statusui" }
 

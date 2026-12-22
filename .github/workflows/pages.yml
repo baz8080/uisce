@@ -67,3 +67,37 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  # After the deploy, so a pin that can't move never holds up the data. The run ends
+  # red and the site stays on its old pin.
+  statusui:
+    name: Take the newest statusui
+    needs: deploy
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # To push the new pin to main and start a build with it.
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          # checked with `uv lock --check` on 0.12.18; bump deliberately, with uv.lock
+          version: "0.12.18"
+          enable-cache: true
+          prune-cache: true
+
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git clone -q --filter=blob:none https://github.com/baz8080/statusui "$RUNNER_TEMP/statusui"
+          "$RUNNER_TEMP/statusui/scripts/take-statusui.sh" '
+            scripts/fetch-db.sh
+            uv run pytest -q
+            uv run uisce-site
+          '

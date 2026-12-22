@@ -6,6 +6,9 @@ Entries a later one replaced are in [archive/frontend-superseded.md](archive/fro
 
 ## 2026-08-20: the vendored copy became a pinned uv git dependency
 
+Since 2026-12-22 `rollout.sh` is gone and the Build site workflow moves the pin: statusui's
+README, "The sites move their own pins".
+
 One day of the vendored mechanism was enough to show its cost: a shared fix meant a sync,
 test, commit and PR in each of three repos, and the sites drifted anyway — esb and lifts were
 synced to statusui `f248ac3` while this site's main sat at `c9f8beb`, five UI commits behind,
