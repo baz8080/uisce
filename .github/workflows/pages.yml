@@ -28,6 +28,11 @@ jobs:
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
+    # The statusui step pushes the new pin to main.
+    permissions:
+      contents: write
+    outputs:
+      statusui: ${{ steps.statusui.outcome }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -38,6 +43,17 @@ jobs:
           version: "0.12.18"
           enable-cache: true
           prune-cache: true
+
+      # A pin that can't move must not hold up the data: the build goes on with the
+      # old one, and the last job turns the run red.
+      - name: Take the newest statusui
+        id: statusui
+        if: github.ref == 'refs/heads/main'
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: baz8080/statusui/.github/actions/take-statusui@main
+        with:
+          test: uv run pytest -q
 
       - name: Install dependencies
         run: uv sync --locked
@@ -67,3 +83,13 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+
+  statusui-pin:
+    needs: [build, deploy]
+    if: needs.build.outputs.statusui == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: |
+          echo "::error::The site deployed on its old statusui pin. The build job's 'Take the newest statusui' step says why."
+          exit 1

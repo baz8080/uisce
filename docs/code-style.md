@@ -25,6 +25,10 @@ Look here before writing one. All are in `site.py` unless named otherwise.
 - Rule 1 (names): the two-letter words in `TWO_LETTER_WORDS` in `style.py` read as the word
   itself, and `xs` and `ys` are the coordinate lists of a zone's bounding box, so all are allowed.
 
+- **Owner's rule, pull-requests "Branch, draft, ready" 1:** the Build site workflow commits a new
+  statusui pin straight to `main`, once this site's tests pass with it. The change was looked at in
+  statusui's own PR. Nothing else in `uv.lock` moves this way.
+
 ## `uisce-check-style`
 
 It also refuses an em dash in a new comment, and `--base <rev>` overrides its base. It cannot see:
