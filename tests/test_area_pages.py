@@ -11,7 +11,10 @@ change has to avoid, so the predicate is guarded rather than trusted.
 """
 
 import csv
+import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -21,6 +24,7 @@ from test_site import NOW, TOWNS, _app_fn
 
 from uisce.config import BASE_URL
 from uisce.site import (
+    AREAS_HTML,
     BAR_CAPTIONS,
     SA_TOWNS_PATH,
     UNPLACED,
@@ -301,3 +305,39 @@ class TestTheRestOfTheSite:
         """The page is written at one and the app links to the other; a drift
         between them is a 404 nobody would notice until a reader hit it."""
         assert area_path("Dublin", "Dún Laoghaire").endswith(f"{statusui.slug('Dún Laoghaire')}.html")
+
+
+# Enough of a page for the directory's search to run: one county and a row for each name.
+# The search box is already filled in, because the script filters as it loads.
+DIRECTORY_PAGE = """
+const rows = NAMES.map(name => ({ firstChild: { textContent: name }, hidden: false }));
+const county = { dataset: { county: "Dublin" }, querySelectorAll: () => rows };
+const box = { value: QUERY, addEventListener() {} };
+global.document = {
+  getElementById: id => (id === "q" ? box : {}),
+  querySelector: () => ({}),
+  querySelectorAll: () => [county],
+  body: { classList: { toggle() {} } },
+};
+"""
+DIRECTORY_SHOWN = "\nconsole.log(JSON.stringify(NAMES.filter((_, i) => !rows[i].hidden)));"
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs node on the PATH")
+class TestTheDirectorySearch:
+    NAMES = ("Dún Laoghaire", "Skerries")
+
+    def shown(self, query):
+        script = re.findall(r"<script>(.*?)</script>", AREAS_HTML.read_text(encoding="utf-8"), re.S)[-1]
+        values = f"const NAMES = {json.dumps(self.NAMES)}, QUERY = {json.dumps(query)};"
+        program = values + DIRECTORY_PAGE + script + DIRECTORY_SHOWN
+        run = subprocess.run(["node", "-e", program], capture_output=True, text=True, timeout=15)
+        assert run.returncode == 0, run.stderr
+        return json.loads(run.stdout)
+
+    @pytest.mark.parametrize("query", ["dun laoghaire", "dún laoghaire", "DÚN"])
+    def test_a_name_is_found_with_or_without_its_fada(self, query):
+        assert self.shown(query) == ["Dún Laoghaire"]
+
+    def test_a_stray_fada_still_finds_the_name(self):
+        assert self.shown("skérries") == ["Skerries"]

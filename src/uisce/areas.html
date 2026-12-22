@@ -92,21 +92,23 @@
 // whole section, because someone who knows only the county is exactly the
 // visitor the jump nav already served and the search must not serve worse.
 (function () {
+  // Folds accents the way statusui's foldAccents does. This page doesn't load the shared script.
+  const foldAccents = text => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const searchBox = document.getElementById("q"), count = document.getElementById("qcount");
   const nav = document.querySelector("nav");
   const sections = [...document.querySelectorAll("section")].map(sec => ({
     sec,
     // the bare name, not the heading: the heading also carries the area count
     // and the county-page link, and "page" must not match all 26 counties
-    county: sec.dataset.county.toLowerCase(),
+    county: foldAccents(sec.dataset.county),
     // the name node only — the row's textContent also carries the units,
     // and "notice", "people" or a bare digit must not match every row
     items: [...sec.querySelectorAll("li")].map(li =>
-      ({ li, text: li.firstChild.textContent.trim().toLowerCase() })),
+      ({ li, text: foldAccents(li.firstChild.textContent.trim()) })),
   }));
 
   function apply() {
-    const query = searchBox.value.trim().toLowerCase();
+    const query = foldAccents(searchBox.value.trim());
     let matches = 0;
     for (const { sec, county, items } of sections) {
       const wholeCounty = !!query && county.includes(query);
