@@ -26,8 +26,8 @@ Look here before writing one. All are in `site.py` unless named otherwise.
   itself, and `xs` and `ys` are the coordinate lists of a zone's bounding box, so all are allowed.
 
 - **Owner's rule, pull-requests "Branch, draft, ready" 1:** the Build site workflow commits a new
-  statusui pin straight to `main`, once this site tests and builds with it. The change was looked at in
-  statusui's own PR. Nothing else in `uv.lock` moves this way.
+  statusui pin to `main` without a PR, after this site's tests and build pass. The change was
+  looked at in statusui's own PR. Nothing else in `uv.lock` moves this way.
 
 ## `uisce-check-style`
 

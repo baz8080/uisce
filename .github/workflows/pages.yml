@@ -28,12 +28,7 @@ jobs:
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
-    # The statusui step pushes the new pin to main.
-    permissions:
-      contents: write
-    outputs:
-      statusui: ${{ steps.statusui.outcome }}
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
 
@@ -43,24 +38,6 @@ jobs:
           version: "0.12.18"
           enable-cache: true
           prune-cache: true
-
-      # A pin that can't move must not hold up the data: the build goes on with the
-      # old one, and the last job turns the run red. First, because it also brings
-      # the checkout up to main.
-      - name: Take the newest statusui
-        id: statusui
-        if: github.ref == 'refs/heads/main'
-        continue-on-error: true
-        timeout-minutes: 8
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          git clone -q --depth 1 https://github.com/baz8080/statusui "$RUNNER_TEMP/statusui"
-          "$RUNNER_TEMP/statusui/scripts/take-statusui.sh" '
-            scripts/fetch-db.sh
-            uv run pytest -q
-            uv run uisce-site
-          '
 
       - name: Install dependencies
         run: uv sync --locked
@@ -91,12 +68,36 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@v5
 
-  statusui-pin:
-    needs: [build, deploy]
-    if: needs.build.outputs.statusui == 'failure'
+  # After the deploy, so a pin that can't move never holds up the data. The run ends
+  # red and the site stays on its old pin.
+  statusui:
+    name: Take the newest statusui
+    needs: deploy
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    # To push the new pin to main and start a build with it.
+    permissions:
+      contents: write
+      actions: write
     steps:
-      - run: |
-          echo "::error::The site deployed on its old statusui pin. The build job's 'Take the newest statusui' step says why."
-          exit 1
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          # checked with `uv lock --check` on 0.12.18; bump deliberately, with uv.lock
+          version: "0.12.18"
+          enable-cache: true
+          prune-cache: true
+
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git clone -q --filter=blob:none https://github.com/baz8080/statusui "$RUNNER_TEMP/statusui"
+          "$RUNNER_TEMP/statusui/scripts/take-statusui.sh" '
+            scripts/fetch-db.sh
+            uv run pytest -q
+            uv run uisce-site
+          '
