@@ -156,6 +156,6 @@ uv run uisce-site            # build out/site/
 uv run uisce-eval-grading    # re-measure what the letter rests on; --cuts tries others
 uv run uisce-check           # the data build's last step: findings for scripts/open-check-issues.sh
 uv run uisce-check-style     # short names and dated-owner comments on the branch's changed lines
-uv run scripts/check-site.sh # the published DB, the tests and the site build, as statusui's CI runs them
+uv run scripts/check-site.sh # fetch the DB, test and build the site (statusui's CI runs this too)
 uv run pytest
 ```

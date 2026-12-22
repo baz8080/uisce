@@ -92,7 +92,7 @@
 // whole section, because someone who knows only the county is exactly the
 // visitor the jump nav already served and the search must not serve worse.
 (function () {
-  // The same folding as statusui's foldAccents. This page takes none of the shared script.
+  // Folds accents the way statusui's foldAccents does. This page doesn't load the shared script.
   const foldAccents = text => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const searchBox = document.getElementById("q"), count = document.getElementById("qcount");
   const nav = document.querySelector("nav");
