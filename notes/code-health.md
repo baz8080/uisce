@@ -15,7 +15,8 @@ Barry's other repos, synced into `.house/` from baz8080/baz8080-house-style and 
   equal length by construction: seven now carry `strict=True`, and `wsz.edges` became
   `pairwise(ring + ring[:1])`. The legend guard in `test_settled_guards.py` had relied on the
   truncation to skip F and zips `items[:-1]`.
-- `uisce-check-style` now allows `ts` and `z`, as house rule 1 does.
+- `uisce-check-style` now allows `ts` and `z`, as house rule 1 does. The shared
+  `.house/style_check.py` replaced it on 2026-12-23.
 - `docs/code-style.md` holds only uisce's additions; CLAUDE.md lost the comment and punctuation
   rules the house pages carry.
 
