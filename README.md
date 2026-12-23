@@ -134,7 +134,7 @@ The commands are console entry points declared in `pyproject.toml`; run them fro
 uv sync --group dev
 uv run ruff format --check
 uv run ruff check
-uv run uisce-check-style
+uv run python .house/style_check.py
 uv run pytest
 ```
 
