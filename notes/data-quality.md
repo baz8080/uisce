@@ -104,13 +104,13 @@ So the spans stay NULL.
 
 ### A completion with no usable start is said to be one (2026-12-24)
 
-**In short:** some notices report the works complete at a time before the notice's own date. They still get no length. But they did report an end, so the site no longer says they didn't. Among outage notices since April there are 317 of these, against 674 that never reported an end at all.
+**In short:** some notices report the works complete at a time before the notice's own date. They still get no length. The site used to say they never reported an end, and it no longer does. Among outage notices since April there are 317 of these, against 674 that never reported an end at all.
 
 Measured on the 2026-12-24 release. The two groups were one count of 991, "never reported an end", which the methodology page called about one in ten of the outage notices. Apart, they are 317 (3.0%, one in thirty) and 674 (6.4%, one in sixteen) of 10,450. Across every kind of notice, 552 events have such a pin and no measured completion: 547 have no scheduled end either, and their badge read "withdrawn without a completion update"; the other 5 have a sibling pin with a scheduled end, and read "no completion reported".
 
 `Case.start_lost` is a completion the text reports, on a closed case whose span was refused. It is counted as `start_lost_n` beside `no_end_n`, and on a history record as a number of pins. No median, letter, interval or close date reads it. A *scheduled* end before the start stays in `no_end_n`: a plan is not a report. Case 241224, whose start is a typo, is counted here too.
 
-Leaving these out of the tile's split altogether was rejected: the split accounts for every outage notice that is not in the median, and a silent gap is what `no_end_n` was added to prevent.
+Leaving these out of the tile's split was rejected. The split accounts for every closed outage notice that is not in the median, and `no_end_n` was added so that none go missing unsaid.
 
 ## Scheduled vs actual end: the second signal is real and cheap (probed 2026-07-20)
 

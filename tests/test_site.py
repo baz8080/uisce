@@ -1,6 +1,8 @@
 import json
 import re
+import shutil
 import sqlite3
+import subprocess
 import xml.etree.ElementTree as ET
 from datetime import UTC, date, datetime, time, timedelta
 
@@ -65,6 +67,15 @@ def _app_fn(name):
     """The body of one function in site.html's inline script."""
     body = APP[APP.index(f"function {name}(") :]
     return body[: body.index("\n}\n")]
+
+
+needs_node = pytest.mark.skipif(not shutil.which("node"), reason="needs node on the PATH")
+
+
+def _run_node(program):
+    run = subprocess.run(["node", "-e", program], capture_output=True, text=True, timeout=15)
+    assert run.returncode == 0, run.stderr
+    return run.stdout
 
 
 def _utc(iso):

@@ -614,7 +614,16 @@ def counted_county(feed, pins):
     return min(pins, key=lambda pin: (-pins_in[pin[2]], pin[2] != feed, pin[0], pin[1]))[2]
 
 
-def span_stats(observed_h, scheduled_h, no_end_n=0, start_lost_n=0):
+class EndFigures(NamedTuple):
+    """How a set of outage events ended; what completion_spans returns."""
+
+    observed: dict  # event key -> hours
+    scheduled: list  # hours
+    no_end_n: int
+    start_lost_n: int
+
+
+def span_stats(observed_h, scheduled_h, no_end_n, start_lost_n):
     """Published notice-to-end figures. `median_completion_h` is the headline and
     covers observed completions only; the scheduled figures are reported
     alongside so the split is visible rather than silently pooled, and
@@ -868,11 +877,11 @@ class Case(NamedTuple):
     # "same as intervals", which is every other case.
     in_force: tuple = ()
     # Closed, or over by its own text, with no usable end: the interval is a
-    # one-second token on its publication, counted in `no_end_n` and kept out of
+    # one-second token on its publication, counted in `no_end_n` or `start_lost_n` and kept out of
     # every duration.
     no_end: bool = False
-    # a `no_end` case whose text did report the works complete, at a time its
-    # start cannot be measured to
+    # a `no_end` case whose text did report the works complete, but with no
+    # usable start to measure from
     start_lost: bool = False
     # is_open(row, now), less what only resolve_case knows (a paired lift);
     # decided once here so the open list, the
@@ -1154,8 +1163,8 @@ def supply_figures(pubs, km, lo, hi, seen, *, graded=True):
 
 def completion_spans(region, outage, first_pubs, lo, hi):
     """Notice-to-end hours of a region's outage events first published in [lo, hi):
-    ({key: hours} observed, [hours] scheduled, how many never reported an end,
-    how many reported one but have no start to measure it from).
+    observed and scheduled hours, how many never reported an end, and how many
+    reported one but have no start to measure it from.
 
     Two tiers, never pooled into the headline: an observed completion says how
     long works took; a scheduled end only says what was announced. An event that
@@ -1186,7 +1195,7 @@ def completion_spans(region, outage, first_pubs, lo, hi):
             observed[key] = hours
         else:
             scheduled.append(hours)
-    return observed, scheduled, no_end_n, start_lost_n
+    return EndFigures(observed, scheduled, no_end_n, start_lost_n)
 
 
 def back_key(back):
@@ -1671,7 +1680,7 @@ def zone_data(zone_rows, regions, zone_keys, spot_pins, event_meta, event_iv, to
             for key in {key for sev in BAR_SEVS for key in by_class[sev]}
             if COLLECTION_START <= event_meta[key]["first_pub"] < seen
         ]
-        observed, *_ = completion_spans(region, outage, first_pubs, COLLECTION_START, seen)
+        observed = completion_spans(region, outage, first_pubs, COLLECTION_START, seen).observed
         knock = region.knock_events()
         pins = [pin for pin in spot_pins.get(code, ()) if COLLECTION_START <= event_meta[pin[1]]["first_pub"] < seen]
         locs_at = defaultdict(Counter)
@@ -1793,7 +1802,7 @@ def _county_open_html(cdata, today, built, text=None):
         # "from" for one still ahead of the build, as the app's openGroups says it
         + f'<span class="when">{"from" if o.get("ahead") or o["since"] > today else "since"} '
         + statusui.fmt_date(o["since"], today)
-        + (f' · <a href="{url}">{url.rsplit("/", 1)[1]}</a>' if (url := o.get("url")) else "")
+        + (f' · <a href="{o["url"]}">{html.escape(o["ref"])}</a>' if o.get("url") else "")
         + (f" · {_back_text(o['back'], built)}" if o.get("back") else "")
         + "</span>"
         + _notice_text_html(text.get(o["ref"]))
@@ -2065,7 +2074,10 @@ def _events_html(events, today, heading="Notice history", listed_in=None):
         elif event.get("closed"):
             bits.append(f"closed {statusui.fmt_date(event['closed'], today)}")
         elif event.get("start_lost"):
-            bits.append("reported complete")
+            partly = event["start_lost"] < event["pins"]
+            bits.append(
+                f"{event['start_lost']} of {event['pins']} reported complete" if partly else "reported complete"
+            )
         elif not event.get("confirmed") and not event.get("scheduled"):
             # the distinction event_record is careful about: no end was ever
             # reported, which is not the same as an end of zero hours
@@ -2514,18 +2526,15 @@ def build_site(rows, now, towns=None, data_as_of=None, mains_km=None, zones=None
 
             notices = count_notices(outage_pubs[county], lo, hi, seen)
 
-            observed, scheduled_h, no_end_n, start_lost_n = completion_spans(
-                region, region_events["outage"], first_pubs, lo, hi
-            )
-            observed_h = list(observed.values())
-            national.add(month_key, county, observed, scheduled_h, no_end_n, start_lost_n)
+            ends = completion_spans(region, region_events["outage"], first_pubs, lo, hi)
+            national.add(month_key, county, ends)
 
             cdata["months"][month_key] = {
                 "days": days,
                 "clear_days": clear_days,
                 "days_elapsed": days_elapsed,
                 **stats,
-                **span_stats(observed_h, scheduled_h, no_end_n, start_lost_n),
+                **span_stats(ends.observed.values(), ends.scheduled, ends.no_end_n, ends.start_lost_n),
                 # what the median and the ten longest are taken over
                 "outage_notices": notices,
                 **supply_figures(supply_pubs[county], mains_km[county], lo, hi, seen),
@@ -2703,12 +2712,12 @@ class _National:
         # month -> (hours, county, ref) of every event the observed median reads
         self.longest = defaultdict(list)
 
-    def add(self, month_key, county, observed, scheduled_h, no_end_n, start_lost_n):
-        self.longest[month_key].extend((hours, county, ref) for ref, hours in observed.items())
-        self.observed[month_key].extend(observed.values())
-        self.scheduled[month_key].extend(scheduled_h)
-        self.no_end[month_key] += no_end_n
-        self.start_lost[month_key] += start_lost_n
+    def add(self, month_key, county, ends):
+        self.longest[month_key].extend((hours, county, ref) for ref, hours in ends.observed.items())
+        self.observed[month_key].extend(ends.observed.values())
+        self.scheduled[month_key].extend(ends.scheduled)
+        self.no_end[month_key] += ends.no_end_n
+        self.start_lost[month_key] += ends.start_lost_n
 
     def month(self, month_key):
         return span_stats(

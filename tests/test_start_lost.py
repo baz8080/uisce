@@ -1,15 +1,13 @@
 """A notice whose text reports the works complete at a time before its own start.
 
-The feed re-stamps start_date in place, so the span is refused; the completion
-was still reported and nothing on the site may say it was not.
+The feed re-stamps start_date in place, so the span is refused. The
+completion was still reported, and the site must not say otherwise.
 """
 
 import json
-import shutil
-import subprocess
 
 import pytest
-from test_site import NOW, TOWNS, _app_fn, _case, _open, _scheduled
+from test_site import NOW, TOWNS, _app_fn, _case, _open, _run_node, _scheduled, needs_node
 
 from uisce.site import _events_html, build_site
 
@@ -62,18 +60,26 @@ def test_the_static_pages_say_the_works_were_reported_complete():
     assert "reported complete" in page and "no end reported" not in page
 
 
-@pytest.mark.skipif(not shutil.which("node"), reason="needs node on the PATH")
+def test_one_pin_reporting_does_not_speak_for_the_other():
+    _, event = _built(_open(id=1, status="Closed"), _start_lost(id=2))
+    event.pop("closed", None)
+    assert "1 of 2 reported complete" in _events_html([event], "2026-05-10")
+
+
+@needs_node
 @pytest.mark.parametrize(
     ("rows", "badge"),
     [
-        ([_start_lost()], "works complete, but no way to time them"),
+        ([_start_lost()], "works complete, length unknown"),
         ([_open(status="Closed")], "withdrawn without a completion update"),
         ([_scheduled(id=1), _start_lost(id=2)], "partly confirmed - 1 of 2 notices reported complete"),
+        (
+            [_open(id=1, status="Closed"), _start_lost(id=2)],
+            "partly confirmed - 1 of 2 notices reported complete",
+        ),
     ],
 )
 def test_the_badge_says_what_was_reported(rows, badge):
     _, event = _built(*rows)
     program = f"{_app_fn('endBadge')}\n}}\nconsole.log(endBadge({json.dumps(event)}, false))"
-    run = subprocess.run(["node", "-e", program], capture_output=True, text=True, timeout=15)
-    assert run.returncode == 0, run.stderr
-    assert f">{badge}</span>" in run.stdout
+    assert f">{badge}</span>" in _run_node(program)

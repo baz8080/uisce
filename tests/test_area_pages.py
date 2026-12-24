@@ -13,14 +13,12 @@ change has to avoid, so the predicate is guarded rather than trusted.
 import csv
 import json
 import re
-import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
 import statusui
 from conftest import site_case as _case
-from test_site import NOW, TOWNS, _app_fn
+from test_site import NOW, TOWNS, _app_fn, _run_node, needs_node
 
 from uisce.config import BASE_URL
 from uisce.site import (
@@ -323,7 +321,7 @@ global.document = {
 DIRECTORY_SHOWN = "\nconsole.log(JSON.stringify(NAMES.filter((_, i) => !rows[i].hidden)));"
 
 
-@pytest.mark.skipif(not shutil.which("node"), reason="needs node on the PATH")
+@needs_node
 class TestTheDirectorySearch:
     NAMES = ("Dún Laoghaire", "Skerries")
 
@@ -331,9 +329,7 @@ class TestTheDirectorySearch:
         script = re.findall(r"<script>(.*?)</script>", AREAS_HTML.read_text(encoding="utf-8"), re.S)[-1]
         values = f"const NAMES = {json.dumps(self.NAMES)}, QUERY = {json.dumps(query)};"
         program = values + DIRECTORY_PAGE + script + DIRECTORY_SHOWN
-        run = subprocess.run(["node", "-e", program], capture_output=True, text=True, timeout=15)
-        assert run.returncode == 0, run.stderr
-        return json.loads(run.stdout)
+        return json.loads(_run_node(program))
 
     @pytest.mark.parametrize("query", ["dun laoghaire", "dún laoghaire", "DÚN"])
     def test_a_name_is_found_with_or_without_its_fada(self, query):
