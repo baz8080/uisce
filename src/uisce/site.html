@@ -51,7 +51,7 @@
   .incident { display: flex; gap: 8px; padding: 5px 0; border-top: 1px dashed var(--grid); align-items: baseline; font-size: 13.5px; }
   .incident .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; position: relative; top: -1px; }
   .incident .t { color: var(--ink); }
-  .incident .m { color: var(--muted); font-size: 12.5px; margin-left: auto; white-space: nowrap; }
+  .incident .m { color: var(--muted); font-size: 12.5px; margin-left: auto; text-align: right; }
   .s-outage { background: var(--critical); } .s-quality { background: var(--serious); }
   .s-degraded { background: var(--warning); } .s-maintenance { background: var(--maint); }
 
@@ -179,7 +179,7 @@
        runs a long one ("Citywest Business Campus · since 2026-07-22") straight
        off the page and makes the whole document scroll sideways */
     .incident { flex-wrap: wrap; }
-    .incident .m { margin-left: 0; white-space: normal; flex-basis: 100%; }
+    .incident .m { margin-left: 0; text-align: left; flex-basis: 100%; }
   }
 
   .method summary:hover { color: var(--ink); }
@@ -246,7 +246,7 @@
         <li><span class="gradechip g-F">F</span> 8 or more</li>
       </ul>
       <p>A supply notice warns that your water may go off or run low. That covers outages, restrictions and planned works. The current month is graded on the last 30 days.</p>
-      <p><a href="https://github.com/baz8080/uisce/blob/main/docs/methodology.md" style="color:inherit">How the numbers are worked out</a>, and what has changed.</p>
+      <p><a href="https://github.com/baz8080/uisce/blob/main/docs/methodology.md" style="color:inherit">How the numbers are worked out</a></p>
     </details>
     <p id="gen"><a href="https://github.com/baz8080/uisce" style="color:inherit">Source code</a> · <a href="privacy.html" style="color:inherit">Privacy</a> · not affiliated with Uisce Éireann.</p>
   </footer>
@@ -404,10 +404,11 @@ function describeCell([severity], date) {
 function bar(days) { return dayCells(days, curMonth, describeCell); }
 
 function incident(notice, when) {
+  const link = notice.url ? ` · <a href="${esc(notice.url)}">${esc(notice.ref)}</a>` : "";
   return `<div class="incident">
       <span class="dot s-${notice.sev}"></span>
       <span class="t">${esc(notice.title)}</span>
-      <span class="m">${notice.loc ? esc(notice.loc) + " · " : ""}${when(notice)}</span>
+      <span class="m">${notice.loc ? esc(notice.loc) + " · " : ""}${when(notice)}${link}</span>
     </div>`;
 }
 
@@ -636,12 +637,16 @@ function resolvedSection(countyData) {
 
 function renderCounty() {
   const countyData = data.counties[county], month = countyData.months[curMonth], stats = figures(countyData, month);
-  const fixTile = month.outage_notices === 0 ? "" : month.median_completion_h == null
-    ? `<div class="tile"><div class="v">—</div><div class="k">no disruption has reported completion yet</div></div>`
+  const fixTile = month.median_completion_h == null ? ""
     : `<div class="tile"><div class="v">${month.median_completion_h}h</div><div class="k">typical time to &ldquo;works complete&rdquo;</div></div>`;
-  // the "scheduled only / never reported an end" split decomposes the outage
-  // count, so it rides on that tile rather than on the duration beside it
-  const endSplit = `${month.scheduled_n ? ` · ${month.scheduled_n} scheduled only` : ""}${month.no_end_n ? `${month.scheduled_n ? "," : " ·"} ${month.no_end_n} never reported an end` : ""}`;
+  // the split by how each notice ended decomposes the outage count, so it
+  // rides on that tile rather than on the duration beside it
+  const splits = [
+    month.scheduled_n && `${month.scheduled_n} scheduled only`,
+    month.no_end_n && `${month.no_end_n} never reported an end`,
+    month.start_lost_n && `${month.start_lost_n} complete with unknown duration`,
+  ].filter(Boolean);
+  const endSplit = splits.length ? ` · ${splits.join(", ")}` : "";
   document.getElementById("countyview").innerHTML = `
     <a class="back" href="#" onclick="navigate(''); return false;">← All counties</a>
     <div class="chead">
@@ -720,11 +725,14 @@ function endBadge(record, open) {
   if (record.health && record.confirmed && open) return `<span class="badge partial">partly lifted - ${record.confirmed} of ${record.pins} notices</span>`;
   if (record.health && record.confirmed) return `<span class="badge confirmed">notice lifted</span>`;
   if (record.confirmed && !record.scheduled) return `<span class="badge confirmed">completion confirmed</span>`;
-  if (record.confirmed) return `<span class="badge partial">partly confirmed - ${record.confirmed} of ${record.pins} notices reported complete</span>`;
+  const reported = (record.confirmed || 0) + (record.start_lost || 0);
+  const someSilent = !open && reported < record.pins;
+  if (reported && (record.scheduled || someSilent)) return `<span class="badge partial">partly confirmed - ${reported} of ${record.pins} notices reported complete</span>`;
   if (record.scheduled) return `<span class="badge sched">scheduled to end, but no completion reported</span>`;
   if (open) return record.ahead ? "" : `<span class="badge sched">still open - no end announced</span>`;
   if (record.health) return `<span class="badge none" title="No lift was published for this notice. It counts as closed because Uisce Éireann closed it or stopped listing it. It is counted as an incident.">no lift published</span>`;
-  return `<span class="badge none" title="The notice was withdrawn without an update saying the works had finished, so there is no measured duration to report. It is still counted as a notice.">withdrawn without a completion update</span>`;
+  if (reported) return `<span class="badge none">reported complete</span>`;
+  return `<span class="badge none" title="The notice was taken down without an update saying the works were complete, so we can&rsquo;t say how long they took. It is still counted as a notice.">withdrawn without a completion update</span>`;
 }
 
 // ---- the national top ten ----
