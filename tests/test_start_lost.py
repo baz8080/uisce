@@ -70,7 +70,7 @@ def test_one_pin_reporting_does_not_speak_for_the_other():
 @pytest.mark.parametrize(
     ("rows", "badge"),
     [
-        ([_start_lost()], "works complete, length unknown"),
+        ([_start_lost()], "reported complete"),
         ([_open(status="Closed")], "withdrawn without a completion update"),
         ([_scheduled(id=1), _start_lost(id=2)], "partly confirmed - 1 of 2 notices reported complete"),
         (

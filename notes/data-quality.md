@@ -110,6 +110,8 @@ Measured on the 2026-12-24 release, with the corrected records of rules-vs-llm-e
 
 `Case.start_lost` is a completion the text reports, on a closed case whose span was refused. It is counted as `start_lost_n` beside `no_end_n`, and on a history record as a number of pins. No median, letter, interval or close date reads it. A *scheduled* end before the start stays in `no_end_n`: a plan is not a report. Case 241224, whose start is a typo, is counted here too.
 
+The badge says only "reported complete", and the tile for the typical time is left out of a month that has none (Barry, 2026-12-24). Corrections and relabelling like these stay in the notes, not in the methodology page's list of changes.
+
 Leaving these out of the tile's split was rejected. The split accounts for every closed outage notice that is not in the median, and `no_end_n` was added so that none go missing unsaid.
 
 ## Scheduled vs actual end: the second signal is real and cheap (probed 2026-07-20)
