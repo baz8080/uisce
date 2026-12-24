@@ -980,8 +980,15 @@ Two parts are uisce's own:
 
 The footer credit becomes `Source code · Privacy · not affiliated with Uisce Éireann.` on every
 page, the shape esb's footer has, and `TestOneNamePerThing` checks both the credit and that each
-page's privacy link resolves. The page is in the sitemap. A shared template in statusui
-(baz8080/statusui#34) would replace this file if it lands.
+page's privacy link resolves. The page is in the sitemap.
+
+**Amended 2026-12-24: the page, the footer credit and the counter come from statusui.** `privacy.py`
+holds only what is uisce's own; `privacy.html` here is gone. The visit counter used to be pasted into
+every template, so local and test builds counted too. Now only `uisce-site --live` adds it, and the
+Pages deploy is the one build that passes `--live`. A test holds that line of the workflow, because a
+site that stops counting looks no different. A build on the same data and clock before and after
+matched on all 1,688 files, apart from the counter's comments and two inline styles that `site.css`
+already covers.
 
 ## The site explains less in place - 2026-12-16
 

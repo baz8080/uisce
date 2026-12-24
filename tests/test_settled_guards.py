@@ -158,9 +158,6 @@ def test_the_printed_grade_legend_matches_count_grade():
 class TestInitialBudget:
     """frontend-notes.md, "The county's own data left data.js" (amended 2026-12-16)."""
 
-    def test_the_budget_is_500_kb(self):
-        assert site.INITIAL_BUDGET == 500 * 1024
-
     def _run(self, tmp_path, monkeypatch, initial, argv=()):
         monkeypatch.setattr(site.TownLookup, "from_csv", lambda *a: TOWNS)
         monkeypatch.setattr(site, "read_cases", lambda: ([_case()], NOW))
@@ -169,18 +166,44 @@ class TestInitialBudget:
         return site.run(list(argv))
 
     def test_an_over_budget_deploy_is_warned_and_the_build_completes(self, tmp_path, monkeypatch, capsys):
-        assert self._run(tmp_path, monkeypatch, site.INITIAL_BUDGET + 1) == 0
+        assert self._run(tmp_path, monkeypatch, statusui.INITIAL_BUDGET + 1) == 0
         out = capsys.readouterr().out
-        assert f"::warning::initial load {site.INITIAL_BUDGET + 1:,} bytes" in out
+        assert f"::warning::initial load {statusui.INITIAL_BUDGET + 1:,} bytes" in out
         assert (tmp_path / "index.html").exists()
 
     def test_an_over_budget_pr_check_fails(self, tmp_path, monkeypatch, capsys):
-        assert self._run(tmp_path, monkeypatch, site.INITIAL_BUDGET + 1, ["--fail-over-budget"]) == 1
-        assert f"::error::initial load {site.INITIAL_BUDGET + 1:,} bytes" in capsys.readouterr().out
+        assert self._run(tmp_path, monkeypatch, statusui.INITIAL_BUDGET + 1, ["--fail-over-budget"]) == 1
+        assert f"::error::initial load {statusui.INITIAL_BUDGET + 1:,} bytes" in capsys.readouterr().out
 
     def test_an_initial_load_at_the_budget_passes_the_pr_check_unwarned(self, tmp_path, monkeypatch, capsys):
-        assert self._run(tmp_path, monkeypatch, site.INITIAL_BUDGET, ["--fail-over-budget"]) == 0
+        assert self._run(tmp_path, monkeypatch, statusui.INITIAL_BUDGET, ["--fail-over-budget"]) == 0
         assert "initial load" not in capsys.readouterr().out
+
+
+class TestVisitCounter:
+    BEACON = "static.cloudflareinsights.com/beacon.min.js"
+
+    @staticmethod
+    def _build(tmp_path, monkeypatch, argv):
+        monkeypatch.setattr(site.TownLookup, "from_csv", lambda *a: TOWNS)
+        monkeypatch.setattr(site, "read_cases", lambda: ([_case()], NOW))
+        monkeypatch.setattr(site, "SITE_DIR", tmp_path)
+        site.run(argv)
+        return {str(page.relative_to(tmp_path)): page.read_text() for page in tmp_path.rglob("*.html")}
+
+    def test_every_page_of_the_live_build_is_counted(self, tmp_path, monkeypatch):
+        pages = self._build(tmp_path, monkeypatch, ["--live"])
+        assert {"index.html", "areas.html", "zones.html", "privacy.html", "c/carlow.html"} <= set(pages)
+        assert [page for page, text in pages.items() if text.count(self.BEACON) != 1] == []
+
+    def test_no_page_of_any_other_build_is(self, tmp_path, monkeypatch):
+        pages = self._build(tmp_path, monkeypatch, [])
+        assert [page for page, text in pages.items() if self.BEACON in text] == []
+
+    def test_the_deploy_is_the_live_build(self):
+        """Without the flag the site would publish and stop counting visits, with nothing to say so."""
+        workflows = Path(__file__).resolve().parents[1] / ".github" / "workflows"
+        assert "run: uv run uisce-site --live\n" in (workflows / "pages.yml").read_text()
 
 
 @pytest.fixture(scope="module")

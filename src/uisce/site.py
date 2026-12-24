@@ -56,6 +56,7 @@ from uisce.config import (
     plausible_start,
 )
 from uisce.pipeline import check_schema_version
+from uisce.privacy import PRIVACY_WORDS
 from uisce.wsz import ZoneLookup, county_mains_km, read_zones
 
 SITE_HTML = Path(__file__).parent / "site.html"
@@ -64,18 +65,50 @@ COUNTY_HTML = Path(__file__).parent / "county.html"
 AREA_HTML = Path(__file__).parent / "area.html"
 ZONE_HTML = Path(__file__).parent / "zone.html"
 ZONES_HTML = Path(__file__).parent / "zones.html"
-PRIVACY_HTML = Path(__file__).parent / "privacy.html"
 ZONEFIND_JS = Path(__file__).parent / "zonefind.js"
 SITE_CSS = Path(__file__).parent / "site.css"
 BAR_CSS = Path(__file__).parent / "bar.css"
 AREAS_MARKER = "<!--AREAS-->"
 CANONICAL_MARKER = "<!--CANONICAL-->"
+BEACON_MARKER = "<!--BEACON-->"
+
+# How many folders below index.html a template's pages are written.
+TEMPLATE_DEPTH = {COUNTY_HTML: 1, ZONE_HTML: 1, AREA_HTML: 2}
+
+# Public: it is in the source of every live page.
+ANALYTICS_TOKEN = "38aafde3cd5b407fbeda43cd3fc4a66c"
+
+
+def footer_line(depth=0):
+    return statusui.footer_line("https://github.com/baz8080/uisce", "not affiliated with Uisce Éireann.", depth)
 
 
 def page_html(template, markers):
     """A template with the shared statusui CSS/JS and site.css inlined, then its markers."""
-    markers = dict(markers, **{"SITE-CSS": SITE_CSS.read_text(), "BAR-CSS": BAR_CSS.read_text()})
-    return statusui.assemble(template.read_text(), markers)
+    shared = {
+        "SITE-CSS": SITE_CSS.read_text(),
+        "BAR-CSS": BAR_CSS.read_text(),
+        "FOOTER": footer_line(TEMPLATE_DEPTH.get(template, 0)),
+    }
+    return statusui.assemble(template.read_text(), markers | shared)
+
+
+def privacy_html():
+    return statusui.privacy_page(
+        PRIVACY_WORDS
+        | {
+            "CANONICAL": f"{BASE_URL}/privacy.html",
+            "SITE-CSS": SITE_CSS.read_text(),
+            "BEACON": BEACON_MARKER,
+            "FOOTER": footer_line(),
+        }
+    )
+
+
+def add_visit_counter(site_dir):
+    """Only the live build calls this, so a local or test build never counts a visit."""
+    for page in site_dir.rglob("*.html"):
+        page.write_text(page.read_text().replace(BEACON_MARKER, statusui.beacon(ANALYTICS_TOKEN)))
 
 
 # The feed was first snapshotted on 2026-04-20; earlier days are unobserved
@@ -2957,11 +2990,6 @@ def select_cases(conn):
     return [as_issued(row) if row["lifted_at"] else row for row in rows]
 
 
-# index.html + data.js, what a reader downloads before touching anything. Only
-# index.html gates the first paint: it inlines the first render's data and
-# data.js loads after it. House sites rule 7 sets the 500 KB.
-INITIAL_BUDGET = 500 * 1024
-
 HISTORY_DIR = "h"
 COUNTY_SHARD_DIR = "t"
 COUNTY_DIR = "c"
@@ -3049,7 +3077,7 @@ def write_site(site, site_dir, towns=None):
     _write_index(site_dir, site, first, zones)
     sizes = _write_feeds(site_dir, site, feed)
     shard_bytes, county_shard_bytes = _write_shards(site_dir, site, history, county_data)
-    (site_dir / "privacy.html").write_text(page_html(PRIVACY_HTML, {"CANONICAL": f"{BASE_URL}/privacy.html"}))
+    (site_dir / "privacy.html").write_text(privacy_html())
 
     # The directory. Substituted rather than copied, unlike index.html: the rows
     # are the page, and generating them into a template keeps the markup and CSS
@@ -3441,8 +3469,9 @@ def run(argv=None):
     parser.add_argument(
         "--fail-over-budget",
         action="store_true",
-        help="exit 1 when the initial load is over INITIAL_BUDGET",
+        help="exit 1 when the initial load is over 500 KB",
     )
+    parser.add_argument("--live", action="store_true", help="add the visit counter, for the published site only")
     args = parser.parse_args(argv)
     towns = TownLookup.from_csv(SA_TOWNS_PATH)
     zones = ZoneLookup.from_geojson()
@@ -3459,12 +3488,14 @@ def run(argv=None):
     n_counties, n_months = len(site["counties"]), len(site["months"])
     n_towns = sum(len(c["towns"]) for c in site["counties"].values())
     written = write_site(site, SITE_DIR, towns)
+    if args.live:
+        add_visit_counter(SITE_DIR)
     print(f"Wrote {SITE_DIR}/ ({n_counties} counties, {n_towns} town breakdowns, {n_months} months)")
     # the payload is the thing this site keeps having to defend; print it every
     # build so a regression is visible in the log rather than in the field
     initial, report = statusui.size_report(
         SITE_DIR,
-        INITIAL_BUDGET,
+        statusui.INITIAL_BUDGET,
         COUNTY_DIR,
         "county pages",
         extra=[("search.js", "loaded on demand"), ("areas.html", "the directory")],
@@ -3475,11 +3506,7 @@ def run(argv=None):
         f"  {2 * n_counties} shards {written['shards']:,} bytes over {written['n_areas']} areas "
         f"(one county's breakdown and one county's history, each loaded on demand)"
     )
-    over_budget = initial > INITIAL_BUDGET
-    if over_budget:
-        # a deploy must not fail on growth alone, or stale data stays up
-        level = "error" if args.fail_over_budget else "warning"
-        print(f"::{level}::initial load {initial:,} bytes is over the {INITIAL_BUDGET:,} budget")
+    exit_code = statusui.budget_exit(initial, statusui.INITIAL_BUDGET, args.fail_over_budget)
     # the indexable surface, printed for the same reason: these pages exist to
     # be crawled, and one silently rendering empty is invisible from the field
     print(
@@ -3494,4 +3521,4 @@ def run(argv=None):
         f"  {n_cells} zone cells {cell_bytes:,} bytes, largest {largest:,} "
         f"(one loaded when a reader asks for their zone)"
     )
-    return 1 if over_budget and args.fail_over_budget else 0
+    return exit_code
