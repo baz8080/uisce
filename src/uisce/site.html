@@ -644,7 +644,7 @@ function renderCounty() {
   const splits = [
     month.scheduled_n && `${month.scheduled_n} scheduled only`,
     month.no_end_n && `${month.no_end_n} never reported an end`,
-    month.start_lost_n && `${month.start_lost_n} complete but time unknown`,
+    month.start_lost_n && `${month.start_lost_n} complete with unknown duration`,
   ].filter(Boolean);
   const endSplit = splits.length ? ` · ${splits.join(", ")}` : "";
   document.getElementById("countyview").innerHTML = `
