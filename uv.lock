@@ -221,7 +221,7 @@ wheels = [
 [[package]]
 name = "statusui"
 version = "0.1.0"
-source = { git = "https://github.com/baz8080/statusui#a920884153c59b14aec88e04d28090f072fde3f3" }
+source = { git = "https://github.com/baz8080/statusui#99b5fdca4b8b1f5dfcb9172848090e6e2feaaf2d" }
 
 [[package]]
 name = "uisce"
