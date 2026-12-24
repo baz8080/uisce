@@ -990,6 +990,9 @@ and the list of changes moved to [docs/methodology.md](../docs/methodology.md), 
 readers, and the footer keeps only the key to the letters and a link to that page. 598 px became
 91 px.
 
+The list of changes moved again, to [changes.md](changes.md), and the footer stopped mentioning it
+(Barry, 2026-12-24): a reader doesn't need to know how the numbers were corrected.
+
 Owner's call, from an audit of what the site explains where it stands. Two complaints opened it:
 the "Simply put" label read as condescending, and the lines under it often were not simple, going
 straight to words like "walking" the releases. The audit asked of each passage whether a reader
