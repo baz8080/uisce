@@ -430,8 +430,25 @@ selected, 8,843 answered, 99 left for the model (155 before).
 - the JSONL goes from 47,193 lines to 56,036 (26.5 MB to 31.0 MB).
 
 No historical gemma record changes: the no-backfill rule stands. The 113 tanker and window
-cases keep a gemma record that says the same thing; the 26 misreads above stay published
-until a run redoes them ([#160](https://github.com/baz8080/uisce/issues/160)).
+cases keep a gemma record that says the same thing; the 26 misreads above stayed published
+until 2026-12-24 ("41 misread records corrected", below).
+
+### 41 misread records corrected (2026-12-24)
+
+The 26 misreads above, and 15 of the 21 that read "until midnight on D" as the start of D
+(231693 to 231700, 231812, 231853, 232292, 232318, 238423, 240587, 240993), had a record each
+appended to the log with the answer rules-v3 gives today. No model ran, and the old records stay
+in the log. It is a one-off for these named cases: the no-backfill rule stands.
+
+Measured on the 2026-12-24 release: the national outage median goes from 12.4h to 12.2h in
+September and from 17.1h to 17.0h in October, and Mayo's in September from 11.5h to 7.8h. No
+letter moves and none of the ten longest does.
+
+Bumping the prompt was rejected: it makes all 20,500 or so records stale and needs a hand-run
+model pass and a fresh eval. Letting a rules answer replace any model record it disagrees with was
+not needed: beyond these 41 only two records differ (237463, 244190), by 20 and 10 minutes. Eight
+midnight records the rules abstain on stay as they are (232219, 232957, 233026, 234332, 239927,
+244597, 245533, 245534). All are scheduled ends.
 
 ### Measured and left out
 

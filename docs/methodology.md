@@ -95,7 +95,9 @@ A notice is listed on a zone's page if it is inside that zone. A notice in two z
 
 ## Changes to how the site measures
 
-**24 December 2026.** Some notices say the works are complete, but are dated after that. The site used to say they never reported an end. That was wrong, so they now have their own count. There are 317 of them among the outage notices since April. No letters or typical times changed.
+**24 December 2026.** The site had misread the end time on 41 notices, and they're now corrected. September's typical time went from 12.4 to 12.2 hours, and October's from 17.1 to 17.0. The biggest change was in Mayo, where September's went from 11.5 to 7.8 hours. No county's letter changed.
+
+**24 December 2026.** Some notices say the works are complete, but are dated after that. The site used to say they never reported an end. That was wrong, so they now have their own count. There are 309 of them among the outage notices since April. No letters or typical times changed.
 
 **16 December 2026.** Boil-water and do-not-consume notices now stay on the site until Uisce Éireann lifts them, closes them or takes them down. Before this, the site hid them after 14 days, assuming they had probably been lifted. But more than half of lifted notices had lasted longer than 14 days. Twelve warnings came back, the oldest from August 2022. No letters or typical times changed.
 
