@@ -386,11 +386,11 @@ class TestImplausibleStart:
         case = resolve_case(self._typo(), {}, NOW)
         assert case.start == _utc("2026-05-05T12:00:00+00:00")
 
-    def test_it_counts_as_a_notice_that_reported_no_end(self):
+    def test_its_completion_counts_as_one_that_cannot_be_timed(self):
         rows = [_case(id=1, reference_num="CAR1"), self._typo(reference_num="CAR2")]
         site = build_site(rows, NOW, TOWNS)
         month = site["counties"]["Carlow"]["months"]["2026-05"]
-        assert month["no_end_n"] == 1 and month["completed_n"] == 1
+        assert (month["start_lost_n"], month["no_end_n"], month["completed_n"]) == (1, 0, 1)
         event = next(e for e in site["history"]["Carlow"]["T1"]["events"] if e["ref"] == "CAR2")
         assert event["start"] == "2026-05-05"
         assert not {"from", "end", "hours"} & set(event)
@@ -650,7 +650,7 @@ class TestBuildSite:
         ]
         month = build_site(rows, NOW)["counties"]["Carlow"]["months"]["2026-05"]
         assert month["events"]["outage"] == 2
-        assert month["no_end_n"] == 1
+        assert (month["start_lost_n"], month["no_end_n"]) == (1, 0)
         assert month["median_completion_h"] == 24.0
         assert [d[0] for d in month["days"][3:9]] == ["", "", "", "", "", "outage"]
 
@@ -970,7 +970,7 @@ class TestPayload:
 
     def test_an_open_entry_names_its_area(self):
         county = build_site([_open()], NOW, TOWNS)["counties"]["Carlow"]
-        assert set(county["open"][0]) == {"sev", "title", "loc", "since", "area", "name", "ref"}
+        assert set(county["open"][0]) == {"sev", "title", "loc", "since", "area", "name", "ref", "url"}
         assert (county["open"][0]["area"], county["open"][0]["name"]) == ("T1", "Testtown")
 
     def test_a_month_with_nothing_resolved_omits_the_count(self):
@@ -3629,6 +3629,7 @@ class TestPayloadShape:
             "median_scheduled_h",
             "scheduled_n",
             "no_end_n",
+            "start_lost_n",
             "health_now",
             "outage_notices",
             "supply_notices",
@@ -3644,6 +3645,7 @@ class TestPayloadShape:
             "median_scheduled_h",
             "scheduled_n",
             "no_end_n",
+            "start_lost_n",
             "supply_notices",
             "planned",
             "supply_per_100km",

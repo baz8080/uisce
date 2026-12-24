@@ -9,6 +9,10 @@ that the route, the way in and the shared grouping are still there.
 import re
 from pathlib import Path
 
+from test_site import NOW, TOWNS, _case, _open
+
+from uisce.site import build_site
+
 SITE_HTML = (Path(__file__).resolve().parent.parent / "src" / "uisce" / "site.html").read_text()
 
 
@@ -39,3 +43,21 @@ def test_a_county_heading_is_a_real_link_that_stays_in_the_app():
     view = _js_function("renderOpen")
     assert 'href="c/${name.toLowerCase()}.html"' in view
     assert "if (newTab(event)) return true; goCounty(" in view
+
+
+def test_an_open_notice_carries_its_page_on_water_ie_and_a_closed_one_does_not():
+    rows = [_open(id=1, reference_num="CAR00000001"), _case(id=2, reference_num="CAR00000002")]
+    site = build_site(rows, NOW, TOWNS)
+    (entry,) = site["counties"]["Carlow"]["open"]
+    assert entry["url"] == "https://wtr.ie/CAR00000001"
+    history = {event["ref"]: event.get("url") for event in site["history"]["Carlow"]["T1"]["events"]}
+    assert history == {"CAR00000001": "https://wtr.ie/CAR00000001", "CAR00000002": None}
+
+
+def test_a_reference_water_ie_has_no_page_for_carries_no_link():
+    site = build_site([_open(reference_num="HM-12")], NOW, TOWNS)
+    assert "url" not in site["counties"]["Carlow"]["open"][0]
+
+
+def test_a_row_links_the_reference_only_where_it_has_a_page():
+    assert 'notice.url ? ` · <a href="${esc(notice.url)}">${esc(notice.ref)}</a>` : ""' in _js_function("incident")

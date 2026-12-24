@@ -404,10 +404,11 @@ function describeCell([severity], date) {
 function bar(days) { return dayCells(days, curMonth, describeCell); }
 
 function incident(notice, when) {
+  const link = notice.url ? ` · <a href="${esc(notice.url)}">${esc(notice.ref)}</a>` : "";
   return `<div class="incident">
       <span class="dot s-${notice.sev}"></span>
       <span class="t">${esc(notice.title)}</span>
-      <span class="m">${notice.loc ? esc(notice.loc) + " · " : ""}${when(notice)}</span>
+      <span class="m">${notice.loc ? esc(notice.loc) + " · " : ""}${when(notice)}${link}</span>
     </div>`;
 }
 
@@ -639,9 +640,14 @@ function renderCounty() {
   const fixTile = month.outage_notices === 0 ? "" : month.median_completion_h == null
     ? `<div class="tile"><div class="v">—</div><div class="k">no disruption has reported completion yet</div></div>`
     : `<div class="tile"><div class="v">${month.median_completion_h}h</div><div class="k">typical time to &ldquo;works complete&rdquo;</div></div>`;
-  // the "scheduled only / never reported an end" split decomposes the outage
-  // count, so it rides on that tile rather than on the duration beside it
-  const endSplit = `${month.scheduled_n ? ` · ${month.scheduled_n} scheduled only` : ""}${month.no_end_n ? `${month.scheduled_n ? "," : " ·"} ${month.no_end_n} never reported an end` : ""}`;
+  // the split by how each notice ended decomposes the outage count, so it
+  // rides on that tile rather than on the duration beside it
+  const splits = [
+    month.scheduled_n && `${month.scheduled_n} scheduled only`,
+    month.no_end_n && `${month.no_end_n} never reported an end`,
+    month.start_lost_n && `${month.start_lost_n} finished but couldn&rsquo;t be timed`,
+  ].filter(Boolean);
+  const endSplit = splits.length ? ` · ${splits.join(", ")}` : "";
   document.getElementById("countyview").innerHTML = `
     <a class="back" href="#" onclick="navigate(''); return false;">← All counties</a>
     <div class="chead">
@@ -720,10 +726,12 @@ function endBadge(record, open) {
   if (record.health && record.confirmed && open) return `<span class="badge partial">partly lifted - ${record.confirmed} of ${record.pins} notices</span>`;
   if (record.health && record.confirmed) return `<span class="badge confirmed">notice lifted</span>`;
   if (record.confirmed && !record.scheduled) return `<span class="badge confirmed">completion confirmed</span>`;
-  if (record.confirmed) return `<span class="badge partial">partly confirmed - ${record.confirmed} of ${record.pins} notices reported complete</span>`;
+  const reported = (record.confirmed || 0) + (record.start_lost || 0);
+  if (reported && record.scheduled) return `<span class="badge partial">partly confirmed - ${reported} of ${record.pins} notices reported complete</span>`;
   if (record.scheduled) return `<span class="badge sched">scheduled to end, but no completion reported</span>`;
   if (open) return record.ahead ? "" : `<span class="badge sched">still open - no end announced</span>`;
   if (record.health) return `<span class="badge none" title="No lift was published for this notice. It counts as closed because Uisce Éireann closed it or stopped listing it. It is counted as an incident.">no lift published</span>`;
+  if (reported) return `<span class="badge none" title="Uisce Éireann said the works were finished, but the notice is dated after that, so there&rsquo;s no way to tell how long they took. It is still counted as a notice.">works complete, but no way to time them</span>`;
   return `<span class="badge none" title="The notice was withdrawn without an update saying the works had finished, so there is no measured duration to report. It is still counted as a notice.">withdrawn without a completion update</span>`;
 }
 

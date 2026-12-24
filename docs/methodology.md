@@ -60,7 +60,8 @@ It is a minimum. The clock starts when the notice is published, which is usually
 Some outages are left out:
 
 - Ones that only gave a planned finish time. A plan doesn't tell you when the works actually ended.
-- Ones that never report an end, about one in ten. They tend to be shorter than average, so leaving them out makes the typical time a little longer, not shorter.
+- Ones that say the works are complete, but are dated after that. This is about one in thirty. Uisce Éireann sometimes publishes a notice late, or changes its date afterwards.
+- Ones that never report an end, about one in sixteen. They tend to be shorter than average, so leaving them out makes the typical time a little longer, not shorter.
 
 Each notice counts for 14 days at most.
 
@@ -93,6 +94,8 @@ A supply zone is the area served by one Uisce Éireann water supply. About one p
 A notice is listed on a zone's page if it is inside that zone. A notice in two zones is listed on both.
 
 ## Changes to how the site measures
+
+**24 December 2026.** Some notices say the works are complete, but are dated after that. The site used to say they never reported an end. That was wrong, so they now have their own count. There are 317 of them among the outage notices since April. No letters or typical times changed.
 
 **16 December 2026.** Boil-water and do-not-consume notices now stay on the site until Uisce Éireann lifts them, closes them or takes them down. Before this, the site hid them after 14 days, assuming they had probably been lifted. But more than half of lifted notices had lasted longer than 14 days. Twelve warnings came back, the oldest from August 2022. No letters or typical times changed.
 
