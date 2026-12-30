@@ -33,15 +33,25 @@ cleanup() {
 }
 trap cleanup EXIT
 
-curl -fL --retry 3 -sS -o "$scratch/llama.tar.gz" \
-  "https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA_TAG/llama-$LLAMA_TAG-bin-ubuntu-x64.tar.gz"
+# download URL FILE, in the time the run has left
+download() {
+  local remaining=$((deadline - SECONDS))
+  # curl reads --max-time 0 as no limit
+  if [ "$remaining" -le 0 ]; then
+    echo "out of time before a download"
+    exit 0
+  fi
+  curl -fL --retry 3 --retry-max-time "$remaining" --connect-timeout 15 --max-time "$remaining" -sS -o "$2" "$1"
+}
+
+download "https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA_TAG/llama-$LLAMA_TAG-bin-ubuntu-x64.tar.gz" \
+  "$scratch/llama.tar.gz"
 echo "$LLAMA_SHA256  $scratch/llama.tar.gz" | sha256sum -c -
 mkdir "$scratch/llama"
 tar -xzf "$scratch/llama.tar.gz" -C "$scratch/llama"
 server="$(find "$scratch/llama" -name llama-server -type f | head -1)"
 
-curl -fL --retry 3 -sS --max-time "$((deadline - SECONDS))" -o "$scratch/$MODEL_FILE" \
-  "https://huggingface.co/$MODEL_REPO/resolve/$MODEL_REVISION/$MODEL_FILE"
+download "https://huggingface.co/$MODEL_REPO/resolve/$MODEL_REVISION/$MODEL_FILE" "$scratch/$MODEL_FILE"
 echo "$MODEL_SHA256  $scratch/$MODEL_FILE" | sha256sum -c -
 
 # one slot, so every notice reuses the prompt the first one left in the cache
