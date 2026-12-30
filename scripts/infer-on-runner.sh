@@ -33,15 +33,20 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# download URL FILE, in the time the run has left
-download() {
-  local remaining=$((deadline - SECONDS))
-  # curl reads --max-time 0 as no limit
+# Sets `remaining` to the seconds left. Ends the run if there are none.
+stop_if_out_of_time() {
+  remaining=$((deadline - SECONDS))
   if [ "$remaining" -le 0 ]; then
-    echo "out of time before a download"
+    echo "ran out of time before $1"
     exit 0
   fi
-  curl -fL --retry 3 --retry-max-time "$remaining" --connect-timeout 15 --max-time "$remaining" -sS -o "$2" "$1"
+}
+
+download() {
+  local url=$1 file=$2
+  # curl reads --max-time 0 as no limit
+  stop_if_out_of_time "a download"
+  curl -fL --retry 3 --retry-max-time "$remaining" --connect-timeout 15 --max-time "$remaining" -sS -o "$file" "$url"
 }
 
 download "https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA_TAG/llama-$LLAMA_TAG-bin-ubuntu-x64.tar.gz" \
@@ -66,11 +71,7 @@ fi
 lscpu | grep "Model name"
 # Runners differ several times over in speed, so the run is cut by the clock, not
 # by a count. Each answer is on disk as it is made; the cut loses the one in flight.
-remaining=$((deadline - SECONDS))
-if [ "$remaining" -le 0 ]; then
-  echo "out of time before the first notice"
-  exit 0
-fi
+stop_if_out_of_time "reading the first notice"
 status=0
 # unbuffered: the cut would otherwise take the run's own output with it
 PYTHONUNBUFFERED=1 timeout "$remaining" uv run uisce-infer || status=$?
