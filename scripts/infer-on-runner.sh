@@ -33,15 +33,30 @@ cleanup() {
 }
 trap cleanup EXIT
 
-curl -fL --retry 3 -sS -o "$scratch/llama.tar.gz" \
-  "https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA_TAG/llama-$LLAMA_TAG-bin-ubuntu-x64.tar.gz"
+# Sets `remaining` to the seconds left. Ends the run if there are none.
+stop_if_out_of_time() {
+  remaining=$((deadline - SECONDS))
+  if [ "$remaining" -le 0 ]; then
+    echo "ran out of time before $1"
+    exit 0
+  fi
+}
+
+download() {
+  local url=$1 file=$2
+  # curl reads --max-time 0 as no limit
+  stop_if_out_of_time "a download"
+  curl -fL --retry 3 --retry-max-time "$remaining" --connect-timeout 15 --max-time "$remaining" -sS -o "$file" "$url"
+}
+
+download "https://github.com/ggml-org/llama.cpp/releases/download/$LLAMA_TAG/llama-$LLAMA_TAG-bin-ubuntu-x64.tar.gz" \
+  "$scratch/llama.tar.gz"
 echo "$LLAMA_SHA256  $scratch/llama.tar.gz" | sha256sum -c -
 mkdir "$scratch/llama"
 tar -xzf "$scratch/llama.tar.gz" -C "$scratch/llama"
 server="$(find "$scratch/llama" -name llama-server -type f | head -1)"
 
-curl -fL --retry 3 -sS --max-time "$((deadline - SECONDS))" -o "$scratch/$MODEL_FILE" \
-  "https://huggingface.co/$MODEL_REPO/resolve/$MODEL_REVISION/$MODEL_FILE"
+download "https://huggingface.co/$MODEL_REPO/resolve/$MODEL_REVISION/$MODEL_FILE" "$scratch/$MODEL_FILE"
 echo "$MODEL_SHA256  $scratch/$MODEL_FILE" | sha256sum -c -
 
 # one slot, so every notice reuses the prompt the first one left in the cache
@@ -56,11 +71,7 @@ fi
 lscpu | grep "Model name"
 # Runners differ several times over in speed, so the run is cut by the clock, not
 # by a count. Each answer is on disk as it is made; the cut loses the one in flight.
-remaining=$((deadline - SECONDS))
-if [ "$remaining" -le 0 ]; then
-  echo "out of time before the first notice"
-  exit 0
-fi
+stop_if_out_of_time "reading the first notice"
 status=0
 # unbuffered: the cut would otherwise take the run's own output with it
 PYTHONUNBUFFERED=1 timeout "$remaining" uv run uisce-infer || status=$?
