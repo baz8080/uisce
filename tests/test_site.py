@@ -16,11 +16,11 @@ from uisce.site import (
     CAP_DAYS,
     COLLECTION_START,
     COUNTY_POP,
+    LIFT_DATE_MARGIN,
     SITE_HTML,
     SUPPLY_CUTS,
     UNPLACED,
     UNPLACED_LABEL,
-    UNSEEN_LIFT_SLACK,
     Lift,
     TownLookup,
     _area_index_html,
@@ -243,7 +243,7 @@ class TestBoilNoticeFate:
         """Multi-pin lifts publish untidily; a negative duration must not result,
         and nor may a zero-length one, which drops the notice from its month."""
         lifts = {
-            ("Carlow", "boil_notice_lifted"): [Lift("somewhere", _utc("2026-04-30T00:00:00+00:00"), UNSEEN_LIFT_SLACK)]
+            ("Carlow", "boil_notice_lifted"): [Lift("somewhere", _utc("2026-04-30T00:00:00+00:00"), LIFT_DATE_MARGIN)]
         }
         outcome, (_, end) = boil_notice_fate(self._notice(), lifts, NOW)
         assert outcome == "paired"
@@ -401,7 +401,7 @@ class TestImplausibleStart:
         rows = [_case(id=1, reference_num="CAR1"), self._typo(reference_num="CAR2")]
         site = build_site(rows, NOW, TOWNS)
         month = site["counties"]["Carlow"]["months"]["2026-05"]
-        assert (month["start_lost_n"], month["no_end_n"], month["completed_n"]) == (1, 0, 1)
+        assert (month["completed_untimed_n"], month["no_end_n"], month["completed_n"]) == (1, 0, 1)
         event = next(e for e in site["history"]["Carlow"]["T1"]["events"] if e["ref"] == "CAR2")
         assert event["start"] == "2026-05-05"
         assert not {"from", "end", "hours"} & set(event)
@@ -661,7 +661,7 @@ class TestBuildSite:
         ]
         month = build_site(rows, NOW)["counties"]["Carlow"]["months"]["2026-05"]
         assert month["events"]["outage"] == 2
-        assert (month["start_lost_n"], month["no_end_n"]) == (1, 0)
+        assert (month["completed_untimed_n"], month["no_end_n"]) == (1, 0)
         assert month["median_completion_h"] == 24.0
         assert [d[0] for d in month["days"][3:9]] == ["", "", "", "", "", "outage"]
 
@@ -3629,6 +3629,7 @@ class TestPayloadShape:
             "median_scheduled_h",
             "scheduled_n",
             "no_end_n",
+            "completed_untimed_n",
             "start_lost_n",
             "health_now",
             "outage_notices",
@@ -3645,6 +3646,7 @@ class TestPayloadShape:
             "median_scheduled_h",
             "scheduled_n",
             "no_end_n",
+            "completed_untimed_n",
             "start_lost_n",
             "supply_notices",
             "planned",

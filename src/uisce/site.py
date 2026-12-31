@@ -167,9 +167,11 @@ SEV_ORDER = ["outage", "quality", "degraded", "maintenance"]
 QUALITY_CATS = {"boil_notice_issued", "consumption_notice_issued", "discolouration"}
 DEGRADED_CATS = {"water_conservation", "low_pressure"}
 IGNORE_CATS = LIFT_CATEGORIES  # a lift is good news, not an event
-# Multi-pin publishing is not tidy: Downings' lift is stamped a day before its issue.
-UNSEEN_LIFT_SLACK = timedelta(days=2)
+# A lift with no first_seen can be dated before its issue: Downings' was, by a day.
+LIFT_DATE_MARGIN = timedelta(days=2)
 ISSUE_OF = {lift: issue for issue, lift in LIFT_OF.items()}
+# For one deploy the completed-untimed count also ships under its old key, for a page loaded before the rename.
+OLD_COMPLETED_UNTIMED_KEY = "start_lost"
 
 # True drops boil notices from the site entirely. Left False: they are live
 # drinking-water warnings, and most now carry a real lift (notes/boil-notices.md).
@@ -425,9 +427,9 @@ def as_issued(row):
 
 class Lift(NamedTuple):
     scheme: str
-    when: datetime
-    # how long after the lift an issue may start and still be the one it lifts
-    slack: timedelta = timedelta(0)
+    dated_at: datetime
+    # an issue may start this long after the lift and still be the one it lifts
+    may_precede_issue_by: timedelta = timedelta(0)
 
 
 def read_lift(row):
@@ -436,12 +438,12 @@ def read_lift(row):
     scheme = norm_scheme(row["location"])
     if row["lifted_at"]:
         return Lift(scheme, parse_dt(row["lifted_at"]))
-    when = publication(row)
-    if row["work_category"] not in IGNORE_CATS or when is None:
+    published_at = publication(row)
+    if row["work_category"] not in IGNORE_CATS or published_at is None:
         return None
     if row["first_seen"]:
-        return Lift(scheme, max(when, parse_dt(row["first_seen"])))
-    return Lift(scheme, when, UNSEEN_LIFT_SLACK)
+        return Lift(scheme, max(published_at, parse_dt(row["first_seen"])))
+    return Lift(scheme, published_at, LIFT_DATE_MARGIN)
 
 
 def collect_lifts(rows):
@@ -470,7 +472,11 @@ def paired_lift(lifts, key, location, start):
     scheme = norm_scheme(location)
     if not scheme:
         return None
-    candidates = [lift.when for lift in lifts.get(key, []) if lift.scheme == scheme and lift.when >= start - lift.slack]
+    candidates = [
+        lift.dated_at
+        for lift in lifts.get(key, [])
+        if lift.scheme == scheme and lift.dated_at >= start - lift.may_precede_issue_by
+    ]
     return min(candidates) if candidates else None
 
 
@@ -653,15 +659,14 @@ class EndFigures(NamedTuple):
     observed: dict  # event key -> hours
     scheduled: list  # hours
     no_end_n: int
-    start_lost_n: int
+    completed_untimed_n: int
 
 
-def span_stats(observed_h, scheduled_h, no_end_n, start_lost_n):
+def span_stats(observed_h, scheduled_h, no_end_n, completed_untimed_n):
     """Published notice-to-end figures. `median_completion_h` is the headline and
     covers observed completions only; the scheduled figures are reported
     alongside so the split is visible rather than silently pooled, and
-    `no_end_n` counts the events that never reported an end at all, and
-    `start_lost_n` those that reported one no span can be measured to.
+    `no_end_n` counts the events that never reported an end at all.
     """
     return {
         "median_completion_h": round(statistics.median(observed_h), 1) if observed_h else None,
@@ -669,7 +674,8 @@ def span_stats(observed_h, scheduled_h, no_end_n, start_lost_n):
         "median_scheduled_h": round(statistics.median(scheduled_h), 1) if scheduled_h else None,
         "scheduled_n": len(scheduled_h),
         "no_end_n": no_end_n,
-        "start_lost_n": start_lost_n,
+        "completed_untimed_n": completed_untimed_n,
+        OLD_COMPLETED_UNTIMED_KEY + "_n": completed_untimed_n,
     }
 
 
@@ -910,12 +916,12 @@ class Case(NamedTuple):
     # "same as intervals", which is every other case.
     in_force: tuple = ()
     # Closed, or over by its own text, with no usable end: the interval is a
-    # one-second token on its publication, counted in `no_end_n` or `start_lost_n` and kept out of
-    # every duration.
-    no_end: bool = False
-    # a `no_end` case whose text did report the works complete, but with no
-    # usable start to measure from
-    start_lost: bool = False
+    # one-second token on its publication, counted in `no_end_n` or
+    # `completed_untimed_n` and kept out of every duration. A boil notice closed with no lift
+    # gets the token without the flag.
+    untimed: bool = False
+    # its text reports the works complete, but no length can be measured from its start
+    completed_untimed: bool = False
     # is_open(row, now), less what only resolve_case knows (a paired lift);
     # decided once here so the open list, the
     # history's "still open", the county page's notice text and the Atom feed
@@ -977,7 +983,7 @@ def resolve_case(row, lifts, now, shared_window=None, recurring=None):
     # a paired boil-notice lift is an observed end too; set below
     observed_end = has_end and row["end_source"] in OBSERVED_END_SOURCES
     rec = "none"
-    no_end = False
+    untimed = False
     in_force = ()  # empty: the charged intervals are the in-force ones
     back = None
     capped = False
@@ -1025,7 +1031,7 @@ def resolve_case(row, lifts, now, shared_window=None, recurring=None):
             # own text: a token that keeps its publication day on the bars. The
             # typical span charged here until 2026-10-06 was a person-hours
             # instrument (notes/statuspage-methodology.md).
-            no_end = True
+            untimed = True
             end = start + timedelta(seconds=1)
     else:
         # The span was measured from the start build.py pinned at first inference;
@@ -1072,8 +1078,8 @@ def resolve_case(row, lifts, now, shared_window=None, recurring=None):
         has_end=has_end,
         observed_end=observed_end,
         rec=rec,
-        no_end=no_end,
-        start_lost=no_end and not open_now and observed_end_utc(row) is not None,
+        untimed=untimed,
+        completed_untimed=untimed and not open_now and observed_end_utc(row) is not None,
         in_force=tuple(in_force),
         is_open=open_now,
         closed=None if open_now else closed_on(row, now, start, closed_by),
@@ -1097,9 +1103,9 @@ class Region:
         # prints a pin count instead; see event_meta in build_site.
         self.has_end = defaultdict(lambda: defaultdict(bool))
         self.observed_end = defaultdict(lambda: defaultdict(bool))
-        # OR'd the same way, and read only for the published `no_end_n` and `start_lost_n`
-        self.no_end = defaultdict(lambda: defaultdict(bool))
-        self.start_lost = defaultdict(lambda: defaultdict(bool))
+        # OR'd the same way, and read only for the published `no_end_n` and `completed_untimed_n`
+        self.untimed = defaultdict(lambda: defaultdict(bool))
+        self.completed_untimed = defaultdict(lambda: defaultdict(bool))
         # ref -> the intervals its knocking pins were *in force* over, which is
         # the charged interval for all but a lift paired past the cap. Kept apart
         # from `iv` so the marker is not silently bounded by the cap, which says
@@ -1116,8 +1122,8 @@ class Region:
         self.iv[sev][ref].extend(case.intervals)
         self.has_end[sev][ref] |= case.has_end
         self.observed_end[sev][ref] |= case.observed_end
-        self.no_end[sev][ref] |= case.no_end
-        self.start_lost[sev][ref] |= case.start_lost
+        self.untimed[sev][ref] |= case.untimed
+        self.completed_untimed[sev][ref] |= case.completed_untimed
         if knocks_grade(case.row):
             self.knock_iv[ref].extend(case.marker_intervals)
         row = case.row
@@ -1205,7 +1211,7 @@ def completion_spans(region, outage, first_pubs, lo, hi):
     silence. Events still open with no signal stay out of every figure here.
     `outage` is the region's merged outage events, keyed as `first_pubs` is.
     """
-    observed, scheduled, no_end_n, start_lost_n = {}, [], 0, 0
+    observed, scheduled, no_end_n, completed_untimed_n = {}, [], 0, 0
     for key, intervals in outage.items():
         # an empty interval list would not raise here, it would quietly
         # contribute a 0.0 and drag the published median toward zero
@@ -1216,10 +1222,10 @@ def completion_spans(region, outage, first_pubs, lo, hi):
         if not lo <= first_pubs[key] < hi:
             continue
         if not region.has_end["outage"][key]:
-            if region.start_lost["outage"][key]:
-                start_lost_n += 1
+            if region.completed_untimed["outage"][key]:
+                completed_untimed_n += 1
             else:
-                no_end_n += region.no_end["outage"][key]
+                no_end_n += region.untimed["outage"][key]
             continue
         # covered hours, not elapsed span: for a recurring event these differ,
         # and what the works took is the honest reading
@@ -1228,7 +1234,7 @@ def completion_spans(region, outage, first_pubs, lo, hi):
             observed[key] = hours
         else:
             scheduled.append(hours)
-    return EndFigures(observed, scheduled, no_end_n, start_lost_n)
+    return EndFigures(observed, scheduled, no_end_n, completed_untimed_n)
 
 
 def back_key(back):
@@ -1328,8 +1334,8 @@ def top_events(longest, event_meta, towns, area_of, shown=TOP_EVENTS_SHOWN):
             "scheduled": meta["scheduled"],
         }
         # the badge counts these as reported, as it does in the county's list
-        if meta["start_lost"]:
-            row["start_lost"] = meta["start_lost"]
+        if meta["completed_untimed"]:
+            row["completed_untimed"] = row[OLD_COMPLETED_UNTIMED_KEY] = meta["completed_untimed"]
         # an outage pin was cut at the cap, so the hours are a floor
         if meta["capped"]:
             row["capped"] = 1
@@ -1447,9 +1453,11 @@ def event_record(ref, meta, intervals, now):
         end = local_date(merged[-1][1] - timedelta(seconds=1))
         if end != record["start"]:
             record["end"] = end
-    for field in ("confirmed", "scheduled", "start_lost"):
+    for field in ("confirmed", "scheduled", "completed_untimed"):
         if meta[field]:
             record[field] = meta[field]
+    if meta["completed_untimed"]:
+        record[OLD_COMPLETED_UNTIMED_KEY] = meta["completed_untimed"]
     if meta["open"]:
         record["open"] = 1
         # water.ie shows a notice only while it is live
@@ -2109,10 +2117,10 @@ def _events_html(events, today, heading="Notice history", listed_in=None):
             bits.append("still open" if started else "not started yet")
         elif event.get("closed"):
             bits.append(f"closed {statusui.fmt_date(event['closed'], today)}")
-        elif event.get("start_lost"):
-            partly = event["start_lost"] < event["pins"]
+        elif event.get("completed_untimed"):
+            partly = event["completed_untimed"] < event["pins"]
             bits.append(
-                f"{event['start_lost']} of {event['pins']} reported complete" if partly else "reported complete"
+                f"{event['completed_untimed']} of {event['pins']} reported complete" if partly else "reported complete"
             )
         elif not event.get("confirmed") and not event.get("scheduled"):
             # the distinction event_record is careful about: no end was ever
@@ -2570,7 +2578,7 @@ def build_site(rows, now, towns=None, data_as_of=None, mains_km=None, zones=None
                 "clear_days": clear_days,
                 "days_elapsed": days_elapsed,
                 **stats,
-                **span_stats(ends.observed.values(), ends.scheduled, ends.no_end_n, ends.start_lost_n),
+                **span_stats(ends.observed.values(), ends.scheduled, ends.no_end_n, ends.completed_untimed_n),
                 # what the median and the ten longest are taken over
                 "outage_notices": notices,
                 **supply_figures(supply_pubs[county], mains_km[county], lo, hi, seen),
@@ -2645,7 +2653,7 @@ class _Events:
             # takes it, so the history and the closed list agree on the day
             meta["closed"] = case.closed
         self.intervals[key].extend(case.intervals)
-        if not case.no_end:
+        if not case.untimed:
             # a lift paired past the cap: the hours printed are the ones it stood
             meta["measured"].extend(case.marker_intervals)
         meta["capped"] |= case.capped and case.sev == "outage"
@@ -2744,7 +2752,7 @@ class _National:
         self.observed = defaultdict(list)
         self.scheduled = defaultdict(list)
         self.no_end = Counter()
-        self.start_lost = Counter()
+        self.completed_untimed = Counter()
         # month -> (hours, county, ref) of every event the observed median reads
         self.longest = defaultdict(list)
 
@@ -2753,14 +2761,14 @@ class _National:
         self.observed[month_key].extend(ends.observed.values())
         self.scheduled[month_key].extend(ends.scheduled)
         self.no_end[month_key] += ends.no_end_n
-        self.start_lost[month_key] += ends.start_lost_n
+        self.completed_untimed[month_key] += ends.completed_untimed_n
 
     def month(self, month_key):
         return span_stats(
             self.observed[month_key],
             self.scheduled[month_key],
             self.no_end[month_key],
-            self.start_lost[month_key],
+            self.completed_untimed[month_key],
         )
 
 
@@ -2772,7 +2780,7 @@ def _new_event_meta(row, case):
         "pins": 0,
         "confirmed": 0,
         "scheduled": 0,
-        "start_lost": 0,
+        "completed_untimed": 0,
         "sev": case.sev,
         "loc": row["location"] or "",
         "open": False,
@@ -2798,7 +2806,7 @@ def _add_pin_to_meta(meta, row, case):
         meta["confirmed"] += 1
     elif case.has_end:
         meta["scheduled"] += 1
-    meta["start_lost"] += case.start_lost
+    meta["completed_untimed"] += case.completed_untimed
     # the worst class any of the event's pins was put in. A burst published
     # alongside its own traffic-management notice is a burst.
     meta["sev"] = min(meta["sev"], case.sev, key=SEV_ORDER.index)
