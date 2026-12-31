@@ -7,7 +7,7 @@ completion was still reported, and the site must not say otherwise.
 import json
 
 import pytest
-from test_site import NOW, TOWNS, _app_fn, _case, _open, _run_node, _scheduled, needs_node
+from test_site import AFTER_MAY, NOW, TOWNS, _app_fn, _case, _open, _run_node, _scheduled, needs_node
 
 from uisce.site import _events_html, build_site
 
@@ -73,6 +73,8 @@ def test_one_pin_reporting_does_not_speak_for_the_other():
         ([_start_lost()], "reported complete"),
         ([_open(status="Closed")], "withdrawn without a completion update"),
         ([_scheduled(id=1), _start_lost(id=2)], "partly confirmed - 1 of 2 notices reported complete"),
+        ([_case(id=1), _case(id=2)], "completion confirmed"),
+        ([_open(id=1, status="Closed"), _case(id=2)], "partly confirmed - 1 of 2 notices reported complete"),
         (
             [_open(id=1, status="Closed"), _start_lost(id=2)],
             "partly confirmed - 1 of 2 notices reported complete",
@@ -83,3 +85,10 @@ def test_the_badge_says_what_was_reported(rows, badge):
     _, event = _built(*rows)
     program = f"{_app_fn('endBadge')}\n}}\nconsole.log(endBadge({json.dumps(event)}, false))"
     assert f">{badge}</span>" in _run_node(program)
+
+
+@needs_node
+def test_the_ten_longest_count_a_completion_with_no_usable_start_as_reported():
+    [row] = build_site([_case(id=1), _start_lost(id=2)], AFTER_MAY, TOWNS)["top"]["2026-05"]
+    program = f"{_app_fn('endBadge')}\n}}\nconsole.log(endBadge({json.dumps(row)}, false))"
+    assert ">completion confirmed</span>" in _run_node(program)
