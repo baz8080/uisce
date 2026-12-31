@@ -732,7 +732,7 @@ function endBadge(record, open) {
   if (record.confirmed) return `<span class="badge confirmed">completion confirmed</span>`;
   if (record.scheduled) return `<span class="badge sched">scheduled to end, but no completion reported</span>`;
   if (open) return record.ahead ? "" : `<span class="badge sched">still open - no end announced</span>`;
-  if (record.health) return `<span class="badge none" title="No lift was published for this notice. It counts as closed because Uisce Éireann closed it or stopped listing it. It is counted as an incident.">no lift published</span>`;
+  if (record.health) return `<span class="badge none" title="No lift was published for this notice. It counts as closed because Uisce Éireann closed it or stopped listing it. It is still counted as a notice.">no lift published</span>`;
   if (reported) return `<span class="badge none">reported complete</span>`;
   return `<span class="badge none" title="The notice was taken down without an update saying the works were complete, so we can&rsquo;t say how long they took. It is still counted as a notice.">withdrawn without a completion update</span>`;
 }
@@ -865,8 +865,8 @@ function historyBody(name) {
   const state = HISTORY_STATE[name];
   if (state !== "ok") {
     return state === "error"
-      ? `<div class="note" style="margin:0">The incident history for Co.&nbsp;${esc(name)} did not load. Reloading the page usually fixes it.</div>`
-      : `<div class="note" style="margin:0">Loading the incident history for Co.&nbsp;${esc(name)}…</div>`;
+      ? `<div class="note" style="margin:0">The notices for Co.&nbsp;${esc(name)} did not load. Reloading the page usually fixes it.</div>`
+      : `<div class="note" style="margin:0">Loading the notices for Co.&nbsp;${esc(name)}…</div>`;
   }
   const area = HISTORY[name][areaCode];
   const events = area ? area.events : [];

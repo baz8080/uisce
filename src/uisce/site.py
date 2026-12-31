@@ -433,8 +433,11 @@ class Lift(NamedTuple):
 
 
 def read_lift(row):
-    """The Lift a row records, or None. A separate lift case often carries its
-    issue's start_date, so it is dated by its first sighting where there is one."""
+    """The Lift a row records, or None. It is a notice the feed retitled as its
+    own lift, or a separate lift case. A separate case often carries its issue's
+    start_date, so it is dated by its first sighting where that is later. One
+    with no first sighting keeps its start_date, which may be up to
+    LIFT_DATE_MARGIN before its issue's."""
     scheme = norm_scheme(row["location"])
     if row["lifted_at"]:
         return Lift(scheme, parse_dt(row["lifted_at"]))
@@ -909,11 +912,9 @@ class Case(NamedTuple):
     has_end: bool
     observed_end: bool
     rec: str = "none"  # recurrence outcome, for the build report
-    # When the notice actually stood, as opposed to what it charges. They differ
-    # only for a lift paired past CAP_DAYS: the charge is capped, but the lift is
-    # evidence the notice was in force to the end of it, and the health marker
-    # answers to the evidence rather than to the accrual ceiling. Empty means
-    # "same as intervals", which is every other case.
+    # When the notice stood, as opposed to what it charges. A lift sets it, and
+    # so does a notice still standing. Past CAP_DAYS it runs on where the charge
+    # stops. Empty means "same as intervals".
     in_force: tuple = ()
     # Closed, or over by its own text, with no usable end: the interval is a
     # one-second token on its publication, counted in `no_end_n` or
@@ -1096,20 +1097,17 @@ class Region:
     def __init__(self):
         self.sev_iv = defaultdict(list)
         self.iv = defaultdict(lambda: defaultdict(list))
-        # both are OR'd across an event's pins, which is what the monthly median
-        # wants (does this event carry *an* end signal at all?) but not what a
-        # per-event badge wants: DON00115765 has 18 pins of which 1 reported a
-        # completion, and the OR would call the whole thing observed. The top ten
-        # prints a pin count instead; see event_meta in build_site.
+        # Each is true if any pin of the event has it, which suits the monthly
+        # median. The end badge counts pins instead (_add_pin_to_meta):
+        # DON00115765 has 18 pins and 1 reported a completion.
         self.has_end = defaultdict(lambda: defaultdict(bool))
         self.observed_end = defaultdict(lambda: defaultdict(bool))
         # OR'd the same way, and read only for the published `no_end_n` and `completed_untimed_n`
         self.untimed = defaultdict(lambda: defaultdict(bool))
         self.completed_untimed = defaultdict(lambda: defaultdict(bool))
-        # ref -> the intervals its knocking pins were *in force* over, which is
-        # the charged interval for all but a lift paired past the cap. Kept apart
-        # from `iv` so the marker is not silently bounded by the cap, which says
-        # how far a notice may run, not how long a warning stood.
+        # ref -> the intervals its knocking pins were in force over. Kept apart
+        # from `iv` because the cap limits what a notice charges, not how long
+        # its warning stood.
         self.knock_iv = defaultdict(list)
         self.open_now = {}  # ref -> case (dedups multi-pin events)
         self.unstated = set()  # refs with an open pin that states no end
@@ -1254,12 +1252,9 @@ def region_month(region, month_key, now):
     events = region.events()
     counts = {sev: sum(1 for iv in events[sev].values() if overlaps(iv, eff_lo, eff_hi)) for sev in SEV_ORDER}
 
-    # Health-relevant quality notices — boil water, do not drink, do not consume
-    # — published beside the grade rather than inside it. Counted over the months
-    # each notice was *in force*, not the months it charged: a lift paired past
-    # CAP_DAYS caps what its notice charges, and reading the marker off that
-    # interval dropped the warning from months the lift itself proves the notice
-    # was standing. See Region.knock_iv.
+    # Boil water, do not drink and do not consume notices, published beside the
+    # grade. Counted over the months each was in force, not the months it
+    # charged, which stop at CAP_DAYS. See Region.knock_iv.
     knock = region.knock_events()
     health_n = sum(1 for iv in knock.values() if overlaps(iv, eff_lo, eff_hi))
     # How many of those are standing *right now*. A right-now snapshot on a
@@ -1291,9 +1286,8 @@ def resolved_by_month(region, shown=None):
     """
     by_month = defaultdict(list)
     for ref, event in region.resolved.items():
-        # an event with a pin still open is open, whatever its siblings say; a
-        # close before collection began (a standing notice capped years ago) is
-        # in no month the site shows
+        # An event with a pin still open is open. A close before collection
+        # began is in no month the site shows.
         if ref not in region.open_now and event["closed"] >= local_date(COLLECTION_START):
             by_month[event["closed"][:7]].append(event)
     out = {}
@@ -2654,7 +2648,7 @@ class _Events:
             meta["closed"] = case.closed
         self.intervals[key].extend(case.intervals)
         if not case.untimed:
-            # a lift paired past the cap: the hours printed are the ones it stood
+            # past the cap, the hours printed are the ones the notice stood
             meta["measured"].extend(case.marker_intervals)
         meta["capped"] |= case.capped and case.sev == "outage"
 
@@ -2798,9 +2792,9 @@ def _add_pin_to_meta(meta, row, case):
     meta["planned"] &= row["work_type"] == "Planned"
     # the build that first saw any pin; NULL on every case before the column
     meta["seen"] = min(meta["seen"], row["first_seen"] or row["start_date"])
-    # the earliest publication across the event's pins, which is what
-    # "started this month" means for the completion median. Not
-    # setdefault: rows arrive in id order, not start_date order.
+    # The earliest publication across the event's pins. The completion median
+    # reads it as "started this month". Not the first pin's: rows arrive in id
+    # order, not start_date order.
     meta["first_pub"] = min(meta["first_pub"], case.start)
     if case.observed_end:
         meta["confirmed"] += 1
