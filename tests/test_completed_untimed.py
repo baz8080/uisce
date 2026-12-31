@@ -100,3 +100,11 @@ def test_the_badge_reads_a_cached_shard_from_before_the_rename():
     event["start_lost"] = event.pop("completed_untimed")
     program = f"{_app_fn('endBadge')}\n}}\nconsole.log(endBadge({json.dumps(event)}, false))"
     assert "1 of 2 notices reported complete" in _run_node(program)
+
+
+def test_a_page_loaded_before_the_rename_still_finds_the_count_under_its_old_key():
+    month, event = _built(_completed_untimed())
+    [row] = build_site([_case(id=1), _completed_untimed(id=2)], AFTER_MAY, TOWNS)["top"]["2026-05"]
+    assert month["start_lost_n"] == month["completed_untimed_n"] == 1
+    assert event["start_lost"] == event["completed_untimed"] == 1
+    assert row["start_lost"] == row["completed_untimed"] == 1

@@ -724,7 +724,7 @@ function countyShardBody(name) {
 function endBadge(record, open) {
   if (record.health && record.confirmed && open) return `<span class="badge partial">partly lifted - ${record.confirmed} of ${record.pins} notices</span>`;
   if (record.health && record.confirmed) return `<span class="badge confirmed">notice lifted</span>`;
-  // for one deploy: a cached shard can still carry the old name, start_lost
+  // a shard cached before the rename has the old key; remove after one deploy
   const completedUntimed = record.completed_untimed ?? record.start_lost ?? 0;
   const reported = (record.confirmed || 0) + completedUntimed;
   const someSilent = !open && reported < record.pins;

@@ -167,9 +167,11 @@ SEV_ORDER = ["outage", "quality", "degraded", "maintenance"]
 QUALITY_CATS = {"boil_notice_issued", "consumption_notice_issued", "discolouration"}
 DEGRADED_CATS = {"water_conservation", "low_pressure"}
 IGNORE_CATS = LIFT_CATEGORIES  # a lift is good news, not an event
-# The feed can date a lift up to about two days before the notice it lifts.
-LIFT_DATED_BY_START_MARGIN = timedelta(days=2)
+# A lift with no first_seen can be dated before its issue: Downings' was, by a day.
+LIFT_DATE_MARGIN = timedelta(days=2)
 ISSUE_OF = {lift: issue for issue, lift in LIFT_OF.items()}
+# For one deploy the count also ships under its old key, which a page loaded before the rename reads.
+OLD_COMPLETED_UNTIMED_KEY = "start_lost"
 
 # True drops boil notices from the site entirely. Left False: they are live
 # drinking-water warnings, and most now carry a real lift (notes/boil-notices.md).
@@ -440,7 +442,7 @@ def read_lift(row):
         return None
     if row["first_seen"]:
         return Lift(scheme, max(published_at, parse_dt(row["first_seen"])))
-    return Lift(scheme, published_at, LIFT_DATED_BY_START_MARGIN)
+    return Lift(scheme, published_at, LIFT_DATE_MARGIN)
 
 
 def collect_lifts(rows):
@@ -672,6 +674,7 @@ def span_stats(observed_h, scheduled_h, no_end_n, completed_untimed_n):
         "scheduled_n": len(scheduled_h),
         "no_end_n": no_end_n,
         "completed_untimed_n": completed_untimed_n,
+        OLD_COMPLETED_UNTIMED_KEY + "_n": completed_untimed_n,
     }
 
 
@@ -915,6 +918,7 @@ class Case(NamedTuple):
     # one-second token on its publication, counted in `no_end_n` or
     # `completed_untimed_n` and kept out of every duration.
     untimed: bool = False
+    # its text reports the works complete, but no length can be measured from its start
     completed_untimed: bool = False
     # is_open(row, now), less what only resolve_case knows (a paired lift);
     # decided once here so the open list, the
@@ -1329,7 +1333,7 @@ def top_events(longest, event_meta, towns, area_of, shown=TOP_EVENTS_SHOWN):
         }
         # the badge counts these as reported, as it does in the county's list
         if meta["completed_untimed"]:
-            row["completed_untimed"] = meta["completed_untimed"]
+            row["completed_untimed"] = row[OLD_COMPLETED_UNTIMED_KEY] = meta["completed_untimed"]
         # an outage pin was cut at the cap, so the hours are a floor
         if meta["capped"]:
             row["capped"] = 1
@@ -1450,6 +1454,8 @@ def event_record(ref, meta, intervals, now):
     for field in ("confirmed", "scheduled", "completed_untimed"):
         if meta[field]:
             record[field] = meta[field]
+    if meta["completed_untimed"]:
+        record[OLD_COMPLETED_UNTIMED_KEY] = meta["completed_untimed"]
     if meta["open"]:
         record["open"] = 1
         # water.ie shows a notice only while it is live

@@ -16,7 +16,7 @@ from uisce.site import (
     CAP_DAYS,
     COLLECTION_START,
     COUNTY_POP,
-    LIFT_DATED_BY_START_MARGIN,
+    LIFT_DATE_MARGIN,
     SITE_HTML,
     SUPPLY_CUTS,
     UNPLACED,
@@ -243,9 +243,7 @@ class TestBoilNoticeFate:
         """Multi-pin lifts publish untidily; a negative duration must not result,
         and nor may a zero-length one, which drops the notice from its month."""
         lifts = {
-            ("Carlow", "boil_notice_lifted"): [
-                Lift("somewhere", _utc("2026-04-30T00:00:00+00:00"), LIFT_DATED_BY_START_MARGIN)
-            ]
+            ("Carlow", "boil_notice_lifted"): [Lift("somewhere", _utc("2026-04-30T00:00:00+00:00"), LIFT_DATE_MARGIN)]
         }
         outcome, (_, end) = boil_notice_fate(self._notice(), lifts, NOW)
         assert outcome == "paired"
@@ -3632,6 +3630,7 @@ class TestPayloadShape:
             "scheduled_n",
             "no_end_n",
             "completed_untimed_n",
+            "start_lost_n",
             "health_now",
             "outage_notices",
             "supply_notices",
@@ -3648,6 +3647,7 @@ class TestPayloadShape:
             "scheduled_n",
             "no_end_n",
             "completed_untimed_n",
+            "start_lost_n",
             "supply_notices",
             "planned",
             "supply_per_100km",
