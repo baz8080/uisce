@@ -170,7 +170,7 @@ IGNORE_CATS = LIFT_CATEGORIES  # a lift is good news, not an event
 # A lift with no first_seen can be dated before its issue: Downings' was, by a day.
 LIFT_DATE_MARGIN = timedelta(days=2)
 ISSUE_OF = {lift: issue for issue, lift in LIFT_OF.items()}
-# For one deploy the count also ships under its old key, which a page loaded before the rename reads.
+# For one deploy the completed-untimed count also ships under its old key, for a page loaded before the rename.
 OLD_COMPLETED_UNTIMED_KEY = "start_lost"
 
 # True drops boil notices from the site entirely. Left False: they are live
@@ -428,6 +428,7 @@ def as_issued(row):
 class Lift(NamedTuple):
     scheme: str
     dated_at: datetime
+    # an issue may start this long after the lift and still be the one it lifts
     may_precede_issue_by: timedelta = timedelta(0)
 
 
@@ -916,7 +917,8 @@ class Case(NamedTuple):
     in_force: tuple = ()
     # Closed, or over by its own text, with no usable end: the interval is a
     # one-second token on its publication, counted in `no_end_n` or
-    # `completed_untimed_n` and kept out of every duration.
+    # `completed_untimed_n` and kept out of every duration. A boil notice closed with no lift
+    # gets the token without the flag.
     untimed: bool = False
     # its text reports the works complete, but no length can be measured from its start
     completed_untimed: bool = False
