@@ -71,8 +71,8 @@ class TestTheSite:
 
     def test_a_separate_lift_dates_from_its_first_sighting(self):
         # Inishturk, 247182: published in October carrying the August issue's date
-        assert read_lift(_retitled(lifted_at=None, first_seen=LIFTED_AT)).when.isoformat() == LIFTED_AT
-        assert read_lift(_retitled(lifted_at=None)).when.isoformat() == ISSUED_AT
+        assert read_lift(_retitled(lifted_at=None, first_seen=LIFTED_AT)).dated_at.isoformat() == LIFTED_AT
+        assert read_lift(_retitled(lifted_at=None)).dated_at.isoformat() == ISSUED_AT
 
     @pytest.mark.parametrize(
         "lift", [as_issued(_retitled()), _retitled(lifted_at=None, first_seen=LIFTED_AT)], ids=["retitled", "separate"]
