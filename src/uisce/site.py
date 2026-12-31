@@ -1327,6 +1327,9 @@ def top_events(longest, event_meta, towns, area_of, shown=TOP_EVENTS_SHOWN):
             "confirmed": meta["confirmed"],
             "scheduled": meta["scheduled"],
         }
+        # the badge counts these as reported, as it does in the county's list
+        if meta["start_lost"]:
+            row["start_lost"] = meta["start_lost"]
         # an outage pin was cut at the cap, so the hours are a floor
         if meta["capped"]:
             row["capped"] = 1
