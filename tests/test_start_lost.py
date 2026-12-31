@@ -73,6 +73,8 @@ def test_one_pin_reporting_does_not_speak_for_the_other():
         ([_start_lost()], "reported complete"),
         ([_open(status="Closed")], "withdrawn without a completion update"),
         ([_scheduled(id=1), _start_lost(id=2)], "partly confirmed - 1 of 2 notices reported complete"),
+        ([_case(id=1), _case(id=2)], "completion confirmed"),
+        ([_open(id=1, status="Closed"), _case(id=2)], "partly confirmed - 1 of 2 notices reported complete"),
         (
             [_open(id=1, status="Closed"), _start_lost(id=2)],
             "partly confirmed - 1 of 2 notices reported complete",
