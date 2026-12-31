@@ -67,7 +67,7 @@ uv run uisce-pipeline
 Two options for working without the paid geocoding step:
 
 * `uisce-pipeline --skip-geocode` — refresh cases from the ArcGIS feed but skip LocationIQ; new coordinates get placeholder geocode rows (retried on the next real run). Handy for seeing the current source data quickly. Don't publish the result — those cases have no location yet.
-* `uisce-backfill` — re-derive the computed columns (trimmed title, `work_category`, `work_type`) on the existing `out/uisce.db` with no network at all. Run it after editing the category rules to re-apply them to data you've already downloaded.
+* `uisce-backfill` — re-derive the computed columns (trimmed title, `lifted_at`, `work_category`, `work_type`, `reduced_pressure`) on the existing `out/uisce.db` with no network at all. Run it after editing the category rules to re-apply them to data you've already downloaded.
 
 ## Building the status site
 

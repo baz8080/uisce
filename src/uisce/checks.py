@@ -1,4 +1,4 @@
-"""The data build's checks that nothing else watches, written as issues.
+"""Checks the data build runs on what nothing else watches, written as issues.
 
     uv run uisce-check        # writes out/checks/*.md, one per finding
 

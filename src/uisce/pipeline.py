@@ -896,7 +896,8 @@ UNMATCHED_SHOWN = 15
 
 
 def stamp_lifted_at(conn):
-    """Stamp the build that first saw a standing notice retitled as its own lift.
+    """Stamp the build that first saw a standing notice retitled as its own lift,
+    and clear the stamp from one whose title is no longer a lift.
 
     The feed edits the notice in place and leaves start_date at the issue, so
     this is the only record of when it was lifted. Runs before
@@ -1023,9 +1024,10 @@ def skip_geocoding(cases, db_path=DB_PATH):
 def backfill(db_path=DB_PATH):
     """Re-derive the computed columns (trimmed title, lifted_at, work_category,
     work_type, reduced_pressure) on an existing DB. It reads only the DB and
-    data/lifted_at.csv: no download, mapping or geocoding. So it's safe to
-    re-run on its own after editing the category rules. stamp_lifted_at comes
-    before backfill_work_category because it reads the last build's category."""
+    data/lifted_at.csv, with no download, mapping or geocoding, so it's safe to
+    re-run after editing the category rules. The order matters:
+    stamp_lifted_at reads the last build's category, and backfill_lifted_at
+    the new one."""
     with sqlite3.connect(db_path) as conn:
         check_schema_version(conn, db_path)
         normalise_legacy_empty_strings(conn)
