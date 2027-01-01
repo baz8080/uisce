@@ -3186,8 +3186,7 @@ def _write_search(site_dir, site, towns, history, zones, area_zones):
         + ";"
     )
     (site_dir / "search.js").write_text(search)
-    search_bytes = len(search.encode())
-    return search_bytes
+    return len(search.encode())
 
 
 def _write_area_index(site_dir, history, towns):

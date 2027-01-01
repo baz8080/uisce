@@ -884,12 +884,11 @@ def unmatched_categories(conn):
     outages") for why this must be printed on every backfill rather than
     handled as a one-off cleanup.
     """
-    counts = Counter(
+    return Counter(
         prefix
         for (title,) in conn.execute("SELECT title FROM cases")
         if classify_category(title) is None and (prefix := _title_category(title))
     )
-    return counts
 
 
 UNMATCHED_SHOWN = 15
