@@ -138,9 +138,9 @@ It lives in `resolve_case` in `site.py`, in the branch for a notice with no end 
 
 The two branches differed only in three rare cases, and none of them changes the site today. The site was built before and after the change from the 31 December 2026 database, with the clock and the hash seed fixed. All 1,688 files match byte for byte. In the three cases a boil notice is now treated like a do-not-consume notice:
 
-- A notice that says it was over before it was published gets the one-second token. It is no longer matched to a later lift, and an open one no longer runs to now.
+- A notice that says it was already over when it was published gets the one-second token. It is no longer matched to a later lift, and an open one no longer runs to now.
 - An open notice with a future start date gets the one-second token on that day, instead of no length at all.
-- A notice closed with no lift is marked `untimed`, so its one second isn't shown as a length. If its text reports completion, the history says "reported complete".
+- A notice closed with no lift is marked `untimed`, so its one second isn't shown as a length. If its text reports completion, the history says "reported complete". A do-not-consume notice would use that end.
 
 Turned down: keeping both branches with a comment on how they differ. A reader had to compare them line by line to find that they barely do. Reopen this if boil and do-not-consume notices start being published differently.
 
