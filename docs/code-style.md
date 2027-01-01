@@ -16,7 +16,7 @@ Look here before writing one. All are in `site.py` unless named otherwise.
 
 ## Code copied between repos
 
-Some files here are close copies of files in another repo. If you fix a bug in one, check the other.
+Some files here share code with files in another repo. If you fix a bug in one, check the other.
 
 - `tests/test_ui_globals.py`: in esb and lifts
 
