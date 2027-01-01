@@ -45,7 +45,7 @@ The distinction that matters downstream: `end_source` separates an **observed** 
 
 The only genuinely intricate part. It runs in four stages:
 
-**a. Each case becomes an interval.** `resolve_case` maps one row to a `Case`: a severity class from `classify`, a start and end (or one interval per night for a repeating window), whether it is open and when it closed. All the awkward rules live here: boil notices routed through `boil_notice_fate`, open cases running to now under a cap, no-signal cases getting a token one-second footprint. It is deliberately pure, because it is the same answer regardless of who is counting.
+**a. Each case becomes an interval.** `resolve_case` maps one row to a `Case`: a severity class from `classify`, a start and end (or one interval per night for a repeating window), whether it is open and when it closed. All the awkward rules live here: boil and do-not-consume notices ended only by a lift, open cases running to now under a cap, no-signal cases getting a token one-second footprint. It is deliberately pure, because it is the same answer regardless of who is counting.
 
 **b. Cases accumulate into regions.** A `Region` is interval accounting for one grouping: counts by severity, day coverage, end signals. A county and an area within it are the *same object*; every case is added twice, once to its county and once to the area its pin was placed in.
 

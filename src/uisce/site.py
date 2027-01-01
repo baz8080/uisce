@@ -327,52 +327,10 @@ def norm_scheme(location):
     return " ".join(w for w in cleaned.split() if w not in SCHEME_NOISE)
 
 
-def boil_notice_fate(row, lifts, now):
-    """What a boil-notice case contributes to the metrics: the whole policy, in one place.
-
-    Boil notices cannot end themselves. The notice text never states its own end
-    (`end_source` is `not_found` for every one of them): the feed retitles the notice as
-    its own lift, or publishes the lift as a separate case. So the LLM extraction is
-    structurally irrelevant here — the only real end signal is the lift.
-
-    Returns (outcome, fate), where `fate` is None or an (in_force, end) pair —
-    the intervals the health marker stands over and the end the notice may charge
-    to, which stops at CAP_DAYS; `()` leaves the first to resolve_case. One shape
-    for every outcome, so a caller never has to ask which one it got.
-      "paired"  — a matching lift was found; `in_force` carries the real end and
-                  `end` is that end capped (see charged_end).
-      "accrue"  — no lift, and is_open: charged to now or the cap. A notice whose own
-                  text says it was lifted (case 221165) is not is_open.
-      "closed_no_signal" — closed with no lift; `fate` is None.
-
-    See notes/boil-notices.md for the measurements behind this.
-    """
-    start = publication(row)
-    # No ended_by_publication guard, unlike the do-not-consume pairing in
-    # resolve_case, and the asymmetry is deliberate rather than missed: it can
-    # only fire on a case carrying an extracted end, and this class never has
-    # one — end_source was `not_found` for all 35 on file at 2026-08-18, and
-    # structurally so, because the lift replaces this notice's text or is a
-    # case of its own. Adding the guard would mean a fourth outcome
-    # to protect against zero cases. If a prompt version ever starts extracting
-    # ends here, add it then.
-    pairing = lift_pairing(row, lifts, start)
-    if pairing is not None:
-        return "paired", pairing
-    if not is_open(row, now):
-        return "closed_no_signal", None
-    # an advance-dated notice would otherwise run from its start back to now
-    return "accrue", ((), charged_end(max(now, start), start))
-
-
 def lift_pairing(row, lifts, start):
     """(in-force intervals, charged end) for a notice a lift closes, else None.
 
-    The only place the pairing key is built and the two clamps applied, because
-    the two classes that pair are published alike and have already drifted apart
-    once here: the cap reached one branch and not the other, and a lift beyond it
-    charged its whole span. What still differs between them is what happens when
-    nothing pairs, and that stays with each caller.
+    The only place the pairing key is built and the two clamps applied.
     """
     cat = row["work_category"]
     if cat not in LIFT_OF:
@@ -918,8 +876,7 @@ class Case(NamedTuple):
     in_force: tuple = ()
     # Closed, or over by its own text, with no usable end: the interval is a
     # one-second token on its publication, counted in `no_end_n` or
-    # `completed_untimed_n` and kept out of every duration. A boil notice closed with no lift
-    # gets the token without the flag.
+    # `completed_untimed_n` and kept out of every duration.
     untimed: bool = False
     # its text reports the works complete, but no length can be measured from its start
     completed_untimed: bool = False
@@ -980,8 +937,9 @@ def resolve_case(row, lifts, now, shared_window=None, recurring=None):
     cap = timedelta(days=CAP_DAYS)
 
     notice_to_end = measured_span(row)
-    has_end = notice_to_end is not None
-    # a paired boil-notice lift is an observed end too; set below
+    # A boil notice never states its own end: only a lift can end it.
+    has_end = notice_to_end is not None and row["work_category"] != "boil_notice_issued"
+    # a paired lift is an observed end too; set below
     observed_end = has_end and row["end_source"] in OBSERVED_END_SOURCES
     rec = "none"
     untimed = False
@@ -991,30 +949,9 @@ def resolve_case(row, lifts, now, shared_window=None, recurring=None):
     open_now = is_open(row, now)
     closed_by = None  # when a lift closed it, for closed_on
 
-    if row["work_category"] == "boil_notice_issued":
-        # This class never ends itself; boil_notice_fate owns the whole decision.
-        outcome, fate = boil_notice_fate(row, lifts, now)
-        # a lift is a real, observed event, not a schedule
-        has_end = outcome == "paired"
-        observed_end = has_end
-        open_now = open_now and not has_end
-        if fate is None:
-            # closed with no lift: token footprint, as for any no-signal case
-            end = start + timedelta(seconds=1)
-        else:
-            in_force, end = fate
-            if has_end:
-                closed_by = in_force[-1][1]
-    elif not has_end:
-        # A do-not-consume notice cannot state its own end either, so pairing a
-        # lift is strictly more information than running to the cap.
-        #
-        # `already_over` gates the pairing and the accrual below it alike, which
-        # is why it is read once here rather than inside the second branch only.
-        # A notice whose own text reported an end before it was even published
-        # did not then run on until some later lift, so pairing it to one would
-        # fabricate precisely the downtime ended_by_publication exists to refuse.
-        # The lift is still a real lift; it just ends a notice already over.
+    if not has_end:
+        # A lift is better evidence than running to the cap. But a notice whose own text
+        # says it was already over can't have run on until a later lift.
         already_over = ended_by_publication(row)
         pairing = None if already_over else lift_pairing(row, lifts, start)
         if pairing is not None:
@@ -1043,10 +980,8 @@ def resolve_case(row, lifts, now, shared_window=None, recurring=None):
             start = parse_dt(row["end_input_start_date"])
         capped = timedelta(seconds=notice_to_end) > cap
         end = start + min(timedelta(seconds=notice_to_end), cap)
-        # Recurrence lives strictly under has_end, which keeps it away from the
-        # branches above: a boil notice's end is a paired lift and never its own
-        # text, and the no-signal branches own the 532 cases whose span build.py
-        # nulled because the notice was published after its own works window.
+        # Only here, so the 532 notices published after their own works window keep
+        # their token.
         windows, rec = recurring_intervals(row, start, end, shared_window)
         if windows:
             return Case(
