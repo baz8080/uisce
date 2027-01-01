@@ -29,7 +29,6 @@ from uisce.site import (
     _events_html,
     area_index,
     back_key,
-    boil_notice_fate,
     build_site,
     classify,
     closed_on,
@@ -185,7 +184,7 @@ class TestClassify:
         assert classify(_case(work_category=None, work_type="Unplanned")) == "maintenance"
 
 
-class TestBoilNoticeFate:
+class TestBoilNotices:
     """The whole boil-notice policy. See notes/boil-notices.md."""
 
     def _notice(self, **overrides):
@@ -203,15 +202,16 @@ class TestBoilNoticeFate:
 
     def test_paired_lift_gives_the_real_end(self):
         lifts = {("Carlow", "boil_notice_lifted"): [Lift("somewhere", _utc("2026-05-04T09:00:00+00:00"))]}
-        outcome, (_, end) = boil_notice_fate(self._notice(), lifts, NOW)
-        assert outcome == "paired"
-        assert end == _utc("2026-05-04T09:00:00+00:00")
+        case = resolve_case(self._notice(), lifts, NOW)
+        assert case.has_end and case.observed_end
+        assert not case.is_open
+        assert case.intervals == [(case.start, _utc("2026-05-04T09:00:00+00:00"))]
 
     def test_recent_unpaired_notice_still_accrues(self):
         """9 days old at NOW: 'Open' is plausible, so it runs to now."""
-        outcome, (_, end) = boil_notice_fate(self._notice(), {}, NOW)
-        assert outcome == "accrue"
-        assert end == NOW
+        case = resolve_case(self._notice(), {}, NOW)
+        assert case.is_open
+        assert case.intervals == [(case.start, NOW)]
 
     def test_an_old_open_notice_charges_to_the_cap_and_warns_to_now(self):
         old = self._notice(start_date="2026-01-01T00:00:00+00:00")
@@ -231,13 +231,40 @@ class TestBoilNoticeFate:
         """Exclusion must not beat a real end signal."""
         old = self._notice(start_date="2026-01-01T00:00:00+00:00")
         lifts = {("Carlow", "boil_notice_lifted"): [Lift("somewhere", _utc("2026-01-05T00:00:00+00:00"))]}
-        outcome, (_, end) = boil_notice_fate(old, lifts, NOW)
-        assert outcome == "paired"
-        assert end == _utc("2026-01-05T00:00:00+00:00")
+        case = resolve_case(old, lifts, NOW)
+        assert case.observed_end
+        assert case.intervals == [(case.start, _utc("2026-01-05T00:00:00+00:00"))]
 
     def test_closed_notice_without_a_lift_gets_no_end(self):
-        closed = self._notice(status="Closed")
-        assert boil_notice_fate(closed, {}, NOW) == ("closed_no_signal", None)
+        case = resolve_case(self._notice(status="Closed"), {}, NOW)
+        assert not case.has_end
+        assert case.untimed
+        assert case.intervals == [(case.start, case.start + timedelta(seconds=1))]
+
+    def test_a_notice_already_over_by_its_own_text_pairs_with_no_later_lift(self):
+        lifted = self._notice(end_source="lifted_immediate")
+        lifts = {("Carlow", "boil_notice_lifted"): [Lift("somewhere", _utc("2026-05-04T09:00:00+00:00"))]}
+        case = resolve_case(lifted, lifts, NOW)
+        assert not case.has_end
+        assert case.untimed
+        assert case.intervals == [(case.start, case.start + timedelta(seconds=1))]
+
+    def test_an_end_read_from_its_own_text_is_not_used(self):
+        timed = self._notice(
+            end_source="scheduled_end_with_time", end_local_date="2026-05-08", notice_to_end_seconds=7 * 24 * 3600
+        )
+        case = resolve_case(timed, {}, NOW)
+        assert not case.has_end
+        assert case.intervals == [(case.start, NOW)]
+
+    def test_a_lift_ends_a_notice_whose_text_names_a_later_end(self):
+        timed = self._notice(
+            end_source="scheduled_end_with_time", end_local_date="2026-05-08", notice_to_end_seconds=7 * 24 * 3600
+        )
+        lifts = {("Carlow", "boil_notice_lifted"): [Lift("somewhere", _utc("2026-05-04T09:00:00+00:00"))]}
+        case = resolve_case(timed, lifts, NOW)
+        assert not case.is_open
+        assert case.intervals == [(case.start, _utc("2026-05-04T09:00:00+00:00"))]
 
     def test_lift_before_the_pin_start_clamps_to_the_token_second(self):
         """Multi-pin lifts publish untidily; a negative duration must not result,
@@ -245,29 +272,23 @@ class TestBoilNoticeFate:
         lifts = {
             ("Carlow", "boil_notice_lifted"): [Lift("somewhere", _utc("2026-04-30T00:00:00+00:00"), LIFT_DATE_MARGIN)]
         }
-        outcome, (_, end) = boil_notice_fate(self._notice(), lifts, NOW)
-        assert outcome == "paired"
-        assert end == _utc("2026-05-01T00:00:01+00:00")
+        case = resolve_case(self._notice(), lifts, NOW)
+        assert case.observed_end
+        assert case.intervals == [(case.start, case.start + timedelta(seconds=1))]
 
-    def test_a_late_lift_reports_the_real_end_uncapped(self):
-        """`boil_notice_fate` answers when the notice ended, which is a different
-        question from what it may charge. The cap is the caller's (`charged_end`),
-        so this reports the lift itself — which is what lets the health marker
-        stand on the evidence while the arithmetic stays bounded."""
+    def test_a_late_lift_warns_to_the_lift_and_charges_to_the_cap(self):
         lifts = {("Carlow", "boil_notice_lifted"): [Lift("somewhere", _utc("2026-05-21T00:00:00+00:00"))]}
-        outcome, (in_force, end) = boil_notice_fate(self._notice(), lifts, NOW)
-        assert outcome == "paired"
-        # the marker stands to the lift itself, 20 days out...
-        assert in_force == [(_utc("2026-05-01T00:00:00+00:00"), _utc("2026-05-21T00:00:00+00:00"))]
-        # ...while the charge stops at the cap
-        assert end == _utc("2026-05-01T00:00:00+00:00") + timedelta(days=CAP_DAYS)
+        case = resolve_case(self._notice(), lifts, NOW)
+        assert case.marker_intervals == ((case.start, _utc("2026-05-21T00:00:00+00:00")),)
+        assert case.intervals == [(case.start, case.start + timedelta(days=CAP_DAYS))]
 
     def test_a_lift_of_the_other_kind_never_pairs(self):
         """A do-not-consume lift for the same scheme is a different notice's end;
         pairing across kinds would close a boil notice a lift never mentioned."""
         lifts = {("Carlow", "consumption_notice_lifted"): [Lift("somewhere", _utc("2026-05-04T09:00:00+00:00"))]}
-        outcome, _ = boil_notice_fate(self._notice(), lifts, NOW)
-        assert outcome == "accrue"
+        case = resolve_case(self._notice(), lifts, NOW)
+        assert case.is_open
+        assert case.intervals == [(case.start, NOW)]
 
     def test_an_advance_dated_notice_never_accrues_backwards(self):
         """The other end of the same clamp. The feed publishes notices dated ahead
@@ -275,9 +296,9 @@ class TestBoilNoticeFate:
         end before the start, which the clipped county arithmetic never sees but
         the area history prints as "-240h so far"."""
         future = self._notice(start_date="2026-05-20T00:00:00+00:00")
-        outcome, (_, end) = boil_notice_fate(future, {}, NOW)
-        assert outcome == "accrue"
-        assert end == _utc("2026-05-20T00:00:00+00:00")
+        case = resolve_case(future, {}, NOW)
+        assert case.is_open and case.ahead
+        assert case.intervals == [(case.start, case.start + timedelta(seconds=1))]
 
 
 class TestCountGrade:
@@ -762,7 +783,7 @@ class TestBuildSite:
         )
         months = build_site([issue, lift], NOW)["counties"]["Carlow"]["months"]
         # the cap itself (21 April + 14 days, not the 9 May lift) is asserted at
-        # the boil_notice_fate level; here the event stays confined to the
+        # the resolve_case level; here the event stays confined to the
         # months the charge touches, and colours no bar in either
         assert [months[ym]["events"]["quality"] for ym in ("2026-04", "2026-05")] == [1, 1]
         assert not any(d[0] == "quality" for m in months.values() for d in m["days"])
@@ -1018,7 +1039,9 @@ class TestVanished:
 
     def test_a_vanished_boil_notice_is_closed_with_no_signal(self):
         row = self._row(work_category="boil_notice_issued", title="Boil Water Notice - Carlow")
-        assert boil_notice_fate(row, {}, NOW)[0] == "closed_no_signal"
+        case = resolve_case(row, {}, NOW)
+        assert not case.is_open
+        assert case.untimed
 
 
 class TestOpenReading:
@@ -2097,8 +2120,7 @@ class TestRecurrenceGuard:
         assert len(case.intervals) == 1
 
     def test_a_boil_notice_never_expands_even_when_a_window_is_claimed(self):
-        """boil_notice_fate owns that class outright: its end is a paired lift,
-        never its own text."""
+        """Its end is a paired lift, never its own text."""
         case = self._resolve(
             _recurring(
                 work_category="boil_notice_issued",
@@ -2879,6 +2901,7 @@ class TestAreaHistory:
             work_category="boil_notice_issued",
             boil_water_notice=1,
             status="Open",
+            end_source="not_found",
             notice_to_end_seconds=None,
             location="Ardfinnan Public Water Supply",
             reference_num="TIP1",

@@ -126,11 +126,23 @@ Accruing those stale notices fabricated roughly 37 merged days of quality time a
 
 ## The policy
 
-All of it lives in `boil_notice_fate()` in `site.py`, deliberately in one function, because this was previously smeared across three files (`pipeline.py` derived the category from the title, `build.py` nulled the duration, `site.py` held the fallback branch) and no one of them knew what the others assumed. Three outcomes:
+It lives in `resolve_case` in `site.py`, in the branch for a notice with no end of its own, which do-not-consume notices share (see "Boil notices share the do-not-consume branch" below). Three outcomes:
 
 - **paired** — a matching lift exists; use it as the real end.
 - **accrue** — no lift, still `Open`, and its text does not say it was lifted. Warns to now, and charges to `CAP_DAYS` at most. (Until 2026-12-16 one older than `CAP_DAYS` was dropped.)
-- **closed_no_signal** — closed with no lift; token 1-second footprint, as for any no-signal case, so its start day still colours.
+- **closed_no_signal** — closed with no lift, or its own text says it was already over; token 1-second footprint, as for any no-signal case, so its start day still colours.
+
+### Boil notices share the do-not-consume branch (2027-01-01)
+
+**Decision (Barry, 2027-01-01, issue #197).** `boil_notice_fate` is gone. Boil notices now go through the same branch as do-not-consume notices. If there's a lift, it ends the notice. If not, an open notice runs to now. Otherwise it gets a one-second token. As before, an end read from its own text is not used.
+
+The two branches differed only in three rare cases, and none of them changes the site today. The site was built before and after the change from the 31 December 2026 database, with the clock and the hash seed fixed. All 1,688 files match byte for byte. In the three cases a boil notice is now treated like a do-not-consume notice:
+
+- A notice that says it was already over when it was published gets the one-second token. It is no longer matched to a later lift, and an open one no longer runs to now.
+- An open notice with a future start date gets the one-second token on that day, instead of no length at all.
+- A notice closed with no lift is marked `untimed`, so its one second isn't shown as a length. If its text reports completion, the history says "reported complete". A do-not-consume notice would use that end.
+
+Turned down: keeping both branches with a comment on how they differ. A reader had to compare them line by line to find that they barely do. Reopen this if boil and do-not-consume notices start being published differently.
 
 `IGNORE_BOIL_NOTICES` (default `False`) drops the class from the metrics entirely. This is a **defensible position, not a panic switch** — with 1 of 23 notices carrying a real end, what survives is a handful of events resting on a status flag we know goes stale. It is left off so genuinely-live notices still surface to users, which is arguably the class's main value: a current boil notice matters to a reader even if its duration is unmeasurable. Flip it if the class stays this thin as history grows.
 
@@ -155,4 +167,4 @@ The labelling consequence is recorded in [end-time-eval.md](end-time-eval.md): a
 2. **Separate lift case**, `start_date` = issue date, real lift date only in an "Effective Date of Lifting" line (232518).
 3. **Notice case updated in place**, title unchanged, description overwritten with lift text (221165).
 
-Pattern 3 is the one that escapes title-based filtering, and it is why `boil_notice_fate` keys on age and pairing rather than trusting `work_category` alone to have caught every lift.
+Pattern 3 is the one that escapes title-based filtering, and it is why the notice's own text is checked (`ended_by_publication`) rather than trusting `work_category` alone to have caught every lift.
