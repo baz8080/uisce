@@ -250,10 +250,21 @@ class TestBoilNotices:
         assert case.intervals == [(case.start, case.start + timedelta(seconds=1))]
 
     def test_an_end_read_from_its_own_text_is_not_used(self):
-        timed = self._notice(end_source="completion_update", notice_to_end_seconds=3600)
+        timed = self._notice(
+            end_source="scheduled_end_with_time", end_local_date="2026-05-08", notice_to_end_seconds=7 * 24 * 3600
+        )
         case = resolve_case(timed, {}, NOW)
         assert not case.has_end
         assert case.intervals == [(case.start, NOW)]
+
+    def test_a_lift_ends_a_notice_whose_text_names_a_later_end(self):
+        timed = self._notice(
+            end_source="scheduled_end_with_time", end_local_date="2026-05-08", notice_to_end_seconds=7 * 24 * 3600
+        )
+        lifts = {("Carlow", "boil_notice_lifted"): [Lift("somewhere", _utc("2026-05-04T09:00:00+00:00"))]}
+        case = resolve_case(timed, lifts, NOW)
+        assert not case.is_open
+        assert case.intervals == [(case.start, _utc("2026-05-04T09:00:00+00:00"))]
 
     def test_lift_before_the_pin_start_clamps_to_the_token_second(self):
         """Multi-pin lifts publish untidily; a negative duration must not result,

@@ -134,13 +134,13 @@ It lives in `resolve_case` in `site.py`, in the branch for a notice with no end 
 
 ### Boil notices share the do-not-consume branch (2027-01-01)
 
-**Decision (Barry, 2027-01-01, issue #197).** `boil_notice_fate` is gone. A boil notice goes through the same branch as a do-not-consume notice: pair it with a lift, else run it to now, else give it a one-second token. Its own text is never read for an end, as before.
+**Decision (Barry, 2027-01-01, issue #197).** `boil_notice_fate` is gone. Boil notices now go through the same branch as do-not-consume notices. If there's a lift, it ends the notice. If not, an open notice runs to now. Otherwise it gets a one-second token. As before, an end read from its own text is not used.
 
-The two branches did the same thing apart from three rare cases, and none of the three changes the site today. Two builds of the 31 December 2026 database, with the clock and the hash seed fixed, are byte-identical across all 1,688 files. The three cases now read as a do-not-consume notice does:
+The two branches differed only in three rare cases, and none of them changes the site today. The site was built before and after the change from the 31 December 2026 database, with the clock and the hash seed fixed. All 1,688 files match byte for byte. In the three cases a boil notice is now treated like a do-not-consume notice:
 
-- A notice whose own text says it was already over no longer pairs with a later lift. It gets the token.
-- An open notice dated ahead gets the token on its start day, not a zero-length span.
-- A notice closed with no lift is marked `untimed`, so its one second is not printed as a length.
+- A notice that says it was over before it was published gets the one-second token. It is no longer matched to a later lift, and an open one no longer runs to now.
+- An open notice with a future start date gets the one-second token on that day, instead of no length at all.
+- A notice closed with no lift is marked `untimed`, so its one second isn't shown as a length. If its text reports completion, the history says "reported complete".
 
 Turned down: keeping both branches with a comment on how they differ. A reader had to compare them line by line to find that they barely do. Reopen this if boil and do-not-consume notices start being published differently.
 

@@ -330,7 +330,7 @@ def norm_scheme(location):
 def lift_pairing(row, lifts, start):
     """(in-force intervals, charged end) for a notice a lift closes, else None.
 
-    The only place the pairing key is built and the two clamps applied.
+    The only place the pairing key is built, and paired_end and charged_end applied.
     """
     cat = row["work_category"]
     if cat not in LIFT_OF:
@@ -939,7 +939,7 @@ def resolve_case(row, lifts, now, shared_window=None, recurring=None):
     notice_to_end = measured_span(row)
     # A boil notice never states its own end: only a lift can end it.
     has_end = notice_to_end is not None and row["work_category"] != "boil_notice_issued"
-    # a paired lift is an observed end too; set below
+    # a matching lift is an observed end too; set below
     observed_end = has_end and row["end_source"] in OBSERVED_END_SOURCES
     rec = "none"
     untimed = False
@@ -950,9 +950,9 @@ def resolve_case(row, lifts, now, shared_window=None, recurring=None):
     closed_by = None  # when a lift closed it, for closed_on
 
     if not has_end:
-        # A lift is better evidence than running to the cap. But a notice whose own text
-        # says it was already over can't have run on until a later lift.
-        already_over = ended_by_publication(row)
+        # A notice that says it was already over can't have lasted until a later lift.
+        # A measured span means its stated end came after it was published.
+        already_over = notice_to_end is None and ended_by_publication(row)
         pairing = None if already_over else lift_pairing(row, lifts, start)
         if pairing is not None:
             # a lift is a real, observed end, not a schedule
@@ -980,8 +980,8 @@ def resolve_case(row, lifts, now, shared_window=None, recurring=None):
             start = parse_dt(row["end_input_start_date"])
         capped = timedelta(seconds=notice_to_end) > cap
         end = start + min(timedelta(seconds=notice_to_end), cap)
-        # Only here, so the 532 notices published after their own works window keep
-        # their token.
+        # Only here: the 532 notices published after their own works window still
+        # get the one-second token.
         windows, rec = recurring_intervals(row, start, end, shared_window)
         if windows:
             return Case(
