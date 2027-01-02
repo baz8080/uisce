@@ -14,6 +14,12 @@ Look here before writing one. All are in `site.py` unless named otherwise.
   `statusui.slug`, never by a new slugger.
 - `notice_url` for the link to a notice on water.ie; `html.escape` for every value put into a page.
 
+## Code copied between repos
+
+Some files here share code with files in another repo. If you fix a bug in one, check the other.
+
+- `tests/test_ui_globals.py`: in esb and lifts
+
 ## CSS
 
 - Colours are `statusui`'s custom properties, in its `base.css`. A new colour is added there.
